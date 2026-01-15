@@ -25,6 +25,7 @@ export function Sidebar() {
 
     const navItems = [
         { name: 'Home', href: '/', icon: 'house.fill' },
+        { name: 'Discover', href: '/discover', icon: 'compass.fill' },
         { name: 'Train', href: '/train', icon: 'dumbbell.fill' },
         { name: 'Post', href: '/post', icon: 'plus.circle.fill' },
         { name: 'Stats', href: '/stats', icon: 'chart.bar.fill' },

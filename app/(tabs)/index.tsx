@@ -1,10 +1,11 @@
-import React from 'react';
-import { StyleSheet, FlatList, View, Platform } from 'react-native';
+import React, { useEffect } from 'react';
+import { StyleSheet, FlatList, View, Platform, useWindowDimensions } from 'react-native';
 import { ThemedView } from '@/components/themed-view';
-import { FeedHeader } from '@/components/feed/feed-header';
+import { FeedHeader } from '@/components/headers/feed-header';
 import { StoriesRow } from '@/components/feed/stories-row';
 import { PostCard } from '@/components/feed/post-card';
 import { Post, Story } from '@/types';
+import { useNavigation } from '@/components/navigation/navigation-context';
 
 // Sample Data
 const STORIES: Story[] = [
@@ -55,6 +56,15 @@ const POSTS: Post[] = [
 ];
 
 export default function HomeScreen() {
+  const { width } = useWindowDimensions();
+  const isLargeScreen = width >= 1024;
+  const { setHideHeader } = useNavigation();
+
+  // Ensure header is visible on Home screen
+  useEffect(() => {
+    setHideHeader(false);
+  }, [setHideHeader]);
+
   return (
     <ThemedView style={styles.container}>
       <FlatList
@@ -62,7 +72,10 @@ export default function HomeScreen() {
         keyExtractor={(item) => item.id}
         ListHeaderComponent={<StoriesRow stories={STORIES} />}
         renderItem={({ item }) => <PostCard post={item} />}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          isLargeScreen && { paddingHorizontal: '5%' }
+        ]}
         showsVerticalScrollIndicator={false}
       />
     </ThemedView>
@@ -72,6 +85,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+
   },
   listContent: {
     paddingBottom: 100, // Space for tab bar

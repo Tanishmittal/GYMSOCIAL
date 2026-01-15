@@ -32,3 +32,37 @@ export interface Post {
     commentsCount: number;
     hasLiked?: boolean;
 }
+
+export interface Gym {
+    id: string;
+    name: string;
+    imageUrl: string;
+    badge?: string;
+    rating: number;
+    distance: string;
+    tags: string[];
+}
+
+export interface Trainer {
+    id: string;
+    name: string;
+    avatar: string;
+    specialty: string;
+    rating: number;
+}
+
+export interface FollowableUser {
+    id: string;
+    name: string;
+    avatar: string;
+    mutualCount: number;
+    isFollowing?: boolean;
+}
+
+export interface Workout {
+    id: string;
+    title: string;
+    imageUrl: string;
+    duration: string;
+    difficulty: 'Beginner' | 'Mid' | 'Advanced' | 'Pro' | string;
+}

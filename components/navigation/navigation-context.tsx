@@ -4,17 +4,26 @@ interface NavigationContextType {
     isSidebarVisible: boolean;
     toggleSidebar: () => void;
     setSidebarVisible: (visible: boolean) => void;
+    hideHeader: boolean;
+    setHideHeader: (hide: boolean) => void;
 }
 
 const NavigationContext = createContext<NavigationContextType | undefined>(undefined);
 
 export function NavigationProvider({ children }: { children: ReactNode }) {
-    const [isSidebarVisible, setSidebarVisible] = useState(true);
+    const [isSidebarVisible, setSidebarVisible] = useState(false);
+    const [hideHeader, setHideHeader] = useState(false);
 
     const toggleSidebar = () => setSidebarVisible((prev) => !prev);
 
     return (
-        <NavigationContext.Provider value={{ isSidebarVisible, toggleSidebar, setSidebarVisible }}>
+        <NavigationContext.Provider value={{
+            isSidebarVisible,
+            toggleSidebar,
+            setSidebarVisible,
+            hideHeader,
+            setHideHeader
+        }}>
             {children}
         </NavigationContext.Provider>
     );
@@ -27,3 +36,4 @@ export function useNavigation() {
     }
     return context;
 }
+
