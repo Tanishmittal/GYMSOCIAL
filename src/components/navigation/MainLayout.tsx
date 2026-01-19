@@ -1,11 +1,10 @@
-import React from 'react';
-import { View, Platform, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
-import { Sidebar } from './Sidebar.web';
-import { RightSidebar } from './RightSidebar.web';
-import { WebHeader } from '@/components/headers/web-header.web';
 import { FeedHeader } from '@/components/headers/feed-header';
-import { NavigationProvider, useNavigation } from './navigation-context';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { WebHeader } from '@/components/headers/web-header.web';
+import React from 'react';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useNavigation } from './navigation-context';
+import { RightSidebar } from './RightSidebar.web';
+import { Sidebar } from './Sidebar.web';
 
 interface MainLayoutProps {
     children: React.ReactNode;

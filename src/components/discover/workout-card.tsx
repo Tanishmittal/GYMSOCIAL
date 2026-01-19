@@ -1,10 +1,9 @@
-import React from 'react';
-import { StyleSheet, View, Image, TouchableOpacity } from 'react-native';
 import { ThemedText } from '@/components/ui/themed-text';
-import { Badge } from '@/components/ui/badge';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { Workout } from '@/types';
 import { LinearGradient } from 'expo-linear-gradient';
+import React from 'react';
+import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 interface WorkoutCardProps {
     workout: Workout;

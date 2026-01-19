@@ -36,7 +36,7 @@ const WORKOUTS: Workout[] = [
     { id: 'w1', title: 'Full Body HIIT', imageUrl: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800', duration: '45 min', difficulty: 'Advanced' },
     { id: 'w2', title: 'Power Lifting', imageUrl: 'https://images.unsplash.com/photo-1526506118085-60ce8714f8c5?w=800', duration: '60 min', difficulty: 'Pro' },
     { id: 'w3', title: 'Morning Flow', imageUrl: 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=800', duration: '30 min', difficulty: 'Beginner' },
-    { id: 'w4', title: 'Upper Body Blast', imageUrl: 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=800', duration: '40 min', difficulty: 'Mid' },
+    { id: 'w4', title: 'Upper Body Blast', imageUrl: 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=800', duration: '40 min', difficulty: 'Intermediate' },
 ];
 
 const TRENDING_POSTS: Post[] = [

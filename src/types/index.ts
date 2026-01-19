@@ -25,7 +25,7 @@ export interface Post {
     stats?: {
         label: string;
         value: string;
-        type: 'weight' | 'strength' | 'cardio' | 'plyometrics' | string;
+        type: 'weight' | 'strength' | 'cardio' | 'plyometrics' | 'duration' | 'reps';
     }[];
     content: string;
     likesCount: number;
@@ -64,5 +64,5 @@ export interface Workout {
     title: string;
     imageUrl: string;
     duration: string;
-    difficulty: 'Beginner' | 'Mid' | 'Advanced' | 'Pro' | string;
+    difficulty: 'Beginner' | 'Intermediate' | 'Advanced' | 'Pro';
 }

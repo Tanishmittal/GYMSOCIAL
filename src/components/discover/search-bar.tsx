@@ -1,7 +1,7 @@
-import React from 'react';
-import { StyleSheet, View, TextInput, Platform } from 'react-native';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import React from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 interface SearchBarProps {
     placeholder?: string;

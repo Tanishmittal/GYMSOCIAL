@@ -1,7 +1,7 @@
-import React from 'react';
-import { StyleSheet, ScrollView, Pressable, View } from 'react-native';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import React from 'react';
+import { Pressable, ScrollView, StyleSheet } from 'react-native';
 
 interface FilterChipsProps {
     filters: string[];
@@ -11,10 +11,7 @@ interface FilterChipsProps {
 
 export function FilterChips({ filters, activeFilter, onSelect }: FilterChipsProps) {
     const activeBg = useThemeColor({}, 'primary');
-    const activeText = useThemeColor({}, 'background');
-    const inactiveBg = useThemeColor({}, 'card');
     const inactiveText = useThemeColor({}, 'secondary');
-    const borderColor = useThemeColor({}, 'border');
 
     return (
         <ScrollView
