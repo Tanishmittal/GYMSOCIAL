@@ -113,7 +113,7 @@ export default function TrainScreen() {
                             />
                         ))}
                         <TouchableOpacity style={[styles.addRoutineCard, { borderColor: borderColor, borderStyle: 'dashed' }]}>
-                            <Ionicons name="plus" size={32} color={secondaryText} />
+                            <Ionicons name="add" size={32} color={secondaryText} />
                             <ThemedText style={{ color: secondaryText, marginTop: 8, fontWeight: '500' }}>New Routine</ThemedText>
                         </TouchableOpacity>
                     </ScrollView>

@@ -1,15 +1,15 @@
-import React, { useState } from 'react';
-import { StyleSheet, ScrollView, View, FlatList, useWindowDimensions } from 'react-native';
-import { ThemedView } from '@/components/themed-view';
-import { SearchBar } from '@/components/discover/search-bar';
+import { DiscoverPostCard } from '@/components/discover/discover-post-card';
 import { FilterChips } from '@/components/discover/filter-chips';
-import { SectionHeader } from '@/components/discover/section-header';
 import { GymCard } from '@/components/discover/gym-card';
+import { SearchBar } from '@/components/discover/search-bar';
+import { SectionHeader } from '@/components/discover/section-header';
 import { TrainerCard } from '@/components/discover/trainer-card';
 import { UserFollowCard } from '@/components/discover/user-follow-card';
 import { WorkoutCard } from '@/components/discover/workout-card';
-import { DiscoverPostCard } from '@/components/discover/discover-post-card';
-import { Gym, Trainer, FollowableUser, Workout, Post } from '@/types';
+import { ThemedView } from '@/components/themed-view';
+import { FollowableUser, Gym, Post, Trainer, Workout } from '@/types';
+import React, { useState } from 'react';
+import { FlatList, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 // Sample Data
 const FILTERS = ['All', 'Gyms', 'Trainers', 'Workouts', 'People', 'Posts'];
@@ -43,7 +43,7 @@ const TRENDING_POSTS: Post[] = [
     {
         id: 'p1',
         userId: 'u1',
-        user: { name: 'Mike P.', avatar: 'https://images.unsplash.com/photo-1599566150163-29194dcaad36?w=200' },
+        user: { id: 'u1', name: 'Mike P.', avatar: 'https://images.unsplash.com/photo-1599566150163-29194dcaad36?w=200' },
         timeAgo: '2h',
         imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800',
         likesCount: 124,
@@ -53,7 +53,7 @@ const TRENDING_POSTS: Post[] = [
     {
         id: 'p2',
         userId: 'u2',
-        user: { name: 'Sarah Strong', avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200' },
+        user: { id: 'u2', name: 'Sarah Strong', avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200' },
         timeAgo: '4h',
         imageUrl: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800',
         likesCount: 256,
@@ -63,7 +63,7 @@ const TRENDING_POSTS: Post[] = [
     {
         id: 'p3',
         userId: 'u3',
-        user: { name: 'Leo Fit', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200' },
+        user: { id: 'u3', name: 'Leo Fit', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200' },
         timeAgo: '5h',
         imageUrl: 'https://images.unsplash.com/photo-1526506118085-60ce8714f8c5?w=800',
         likesCount: 89,
@@ -73,7 +73,7 @@ const TRENDING_POSTS: Post[] = [
     {
         id: 'p4',
         userId: 'u4',
-        user: { name: 'Marc Muscle', avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200' },
+        user: { id: 'u4', name: 'Marc Muscle', avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200' },
         timeAgo: '6h',
         imageUrl: 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=800',
         likesCount: 156,

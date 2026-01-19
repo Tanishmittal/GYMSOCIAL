@@ -68,7 +68,7 @@ export default function BookGymScreen() {
                     </View>
                     <ThemedText type="title" style={styles.successTitle}>Booking Confirmed!</ThemedText>
                     <ThemedText style={styles.successSubtext}>
-                        You're all set for your session at Iron Peak Fitness.
+                        You&apos;re all set for your session at Iron Peak Fitness.
                     </ThemedText>
 
                     <View style={[styles.summaryCard, { backgroundColor: cardColor, borderColor }]}>

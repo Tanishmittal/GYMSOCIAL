@@ -107,7 +107,7 @@ export default function LogNutritionScreen() {
 
                 {/* Meals Section */}
                 <View style={styles.section}>
-                    <ThemedText style={styles.sectionTitle}>Today's Meals</ThemedText>
+                    <ThemedText style={styles.sectionTitle}>Today&apos;s Meals</ThemedText>
 
                     {['Breakfast', 'Lunch', 'Dinner', 'Snacks'].map((mealType) => {
                         const mealItems = meals.filter(m => m.type === mealType);

@@ -1,18 +1,17 @@
-import React, { useEffect } from 'react';
-import { StyleSheet, FlatList, View, Platform, useWindowDimensions } from 'react-native';
-import { ThemedView } from '@/components/themed-view';
-import { FeedHeader } from '@/components/headers/feed-header';
-import { StoriesRow } from '@/components/feed/stories-row';
 import { PostCard } from '@/components/feed/post-card';
-import { Post, Story } from '@/types';
+import { StoriesRow } from '@/components/feed/stories-row';
 import { useNavigation } from '@/components/navigation/navigation-context';
+import { ThemedView } from '@/components/themed-view';
+import { Post, Story } from '@/types';
+import React, { useEffect } from 'react';
+import { FlatList, StyleSheet, useWindowDimensions } from 'react-native';
 
 // Sample Data
 const STORIES: Story[] = [
-  { id: '1', userId: 'u1', user: { name: 'Coach Sarah', avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200' }, imageUrl: '' },
-  { id: '2', userId: 'u2', user: { name: 'Mike P.', avatar: 'https://images.unsplash.com/photo-1599566150163-29194dcaad36?w=200' }, imageUrl: '' },
-  { id: '3', userId: 'u3', user: { name: 'Flex Gym', avatar: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=200' }, imageUrl: '' },
-  { id: '4', userId: 'u4', user: { name: 'Jessica R.', avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=200' }, imageUrl: '' },
+  { id: '1', userId: 'u1', user: { id: 'u1', name: 'Coach Sarah', avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200' }, imageUrl: '' },
+  { id: '2', userId: 'u2', user: { id: 'u2', name: 'Mike P.', avatar: 'https://images.unsplash.com/photo-1599566150163-29194dcaad36?w=200' }, imageUrl: '' },
+  { id: '3', userId: 'u3', user: { id: 'u3', name: 'Flex Gym', avatar: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=200' }, imageUrl: '' },
+  { id: '4', userId: 'u4', user: { id: 'u4', name: 'Jessica R.', avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=200' }, imageUrl: '' },
 ];
 
 const POSTS: Post[] = [
@@ -20,6 +19,7 @@ const POSTS: Post[] = [
     id: 'p1',
     userId: 'u2',
     user: {
+      id: 'u2',
       name: 'Mike P.',
       avatar: 'https://images.unsplash.com/photo-1599566150163-29194dcaad36?w=200',
       location: 'Venice Beach Gym'
@@ -39,6 +39,7 @@ const POSTS: Post[] = [
     id: 'p2',
     userId: 'u1',
     user: {
+      id: 'u1',
       name: 'Coach Sarah',
       avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200',
       isVerified: true,
