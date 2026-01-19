@@ -1,12 +1,12 @@
-import React, { useState } from 'react';
-import { StyleSheet, View, Pressable, ScrollView } from 'react-native';
+import { WeeklySplit } from '@/components/myfitness/weekly-split';
+import { WorkoutHeatmap } from '@/components/myfitness/workout-heatmap';
+import { IconSymbol } from '@/components/ui/icon-symbol';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { WorkoutHeatmap } from './workout-heatmap';
-import { ProgressPhotos } from './progress-photos';
+import React, { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ActiveChallenges } from './active-challenges';
-import { WeeklySplit } from './weekly-split';
+import { ProgressPhotos } from './progress-photos';
 import { UserPostGrid } from './user-post-grid';
 
 const TABS = [

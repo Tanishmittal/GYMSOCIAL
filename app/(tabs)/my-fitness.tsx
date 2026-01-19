@@ -1,8 +1,8 @@
 import { PrSection } from '@/components/myfitness/pr-section';
 import { RoutineCard } from '@/components/myfitness/routine-card';
 import { StatsOverview } from '@/components/myfitness/stats-overview';
-import { WeeklySplit } from '@/components/profile/weekly-split';
-import { WorkoutHeatmap } from '@/components/profile/workout-heatmap';
+import { WeeklySplit } from '@/components/myfitness/weekly-split';
+import { WorkoutHeatmap } from '@/components/myfitness/workout-heatmap';
 import { ThemedText } from '@/components/ui/themed-text';
 import { ThemedView } from '@/components/ui/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';

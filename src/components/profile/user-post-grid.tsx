@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
-import { StyleSheet, View, Pressable, Image, useWindowDimensions, ScrollView } from 'react-native';
+import { WeeklySplit } from '@/components/myfitness/weekly-split';
+import { WorkoutHeatmap } from '@/components/myfitness/workout-heatmap';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { WorkoutHeatmap } from './workout-heatmap';
-import { ProgressPhotos } from './progress-photos';
+import React, { useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ActiveChallenges } from './active-challenges';
-import { WeeklySplit } from './weekly-split';
+import { ProgressPhotos } from './progress-photos';
 
 const POSTS = [
     'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=400',
