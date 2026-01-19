@@ -1,7 +1,7 @@
 import { PostCard } from '@/components/feed/post-card';
 import { StoriesRow } from '@/components/feed/stories-row';
 import { useNavigation } from '@/components/navigation/navigation-context';
-import { ThemedView } from '@/components/themed-view';
+import { ThemedView } from '@/components/ui/themed-view';
 import { Post, Story } from '@/types';
 import React, { useEffect } from 'react';
 import { FlatList, StyleSheet, useWindowDimensions } from 'react-native';

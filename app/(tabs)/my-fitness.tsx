@@ -1,10 +1,10 @@
+import { PrSection } from '@/components/myfitness/pr-section';
+import { RoutineCard } from '@/components/myfitness/routine-card';
+import { StatsOverview } from '@/components/myfitness/stats-overview';
 import { WeeklySplit } from '@/components/profile/weekly-split';
 import { WorkoutHeatmap } from '@/components/profile/workout-heatmap';
-import { PrSection } from '@/components/stats/pr-section';
-import { StatsOverview } from '@/components/stats/stats-overview';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { RoutineCard } from '@/components/train/routine-card';
+import { ThemedText } from '@/components/ui/themed-text';
+import { ThemedView } from '@/components/ui/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';

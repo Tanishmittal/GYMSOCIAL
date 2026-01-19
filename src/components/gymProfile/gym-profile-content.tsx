@@ -10,7 +10,7 @@ import { ReviewsSection } from '@/components/gymProfile/reviews-section';
 import { StatsRow } from '@/components/gymProfile/stats-row';
 import { TrainersCarousel } from '@/components/gymProfile/trainers-carousel';
 import { UpcomingEvents } from '@/components/gymProfile/upcoming-events';
-import { ThemedText } from '@/components/themed-text';
+import { ThemedText } from '@/components/ui/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';

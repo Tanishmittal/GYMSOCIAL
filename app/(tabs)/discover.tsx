@@ -6,7 +6,7 @@ import { SectionHeader } from '@/components/discover/section-header';
 import { TrainerCard } from '@/components/discover/trainer-card';
 import { UserFollowCard } from '@/components/discover/user-follow-card';
 import { WorkoutCard } from '@/components/discover/workout-card';
-import { ThemedView } from '@/components/themed-view';
+import { ThemedView } from '@/components/ui/themed-view';
 import { FollowableUser, Gym, Post, Trainer, Workout } from '@/types';
 import React, { useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
