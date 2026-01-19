@@ -1,13 +1,15 @@
-import React, { useEffect } from 'react';
-import { StyleSheet, ScrollView, useWindowDimensions } from 'react-native';
-import { ThemedView } from '@/components/themed-view';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ProfileInfo } from '@/components/profile/profile-info';
-import { AchievementBadges } from '@/components/profile/achievement-badges';
-import { PersonalRecords } from '@/components/profile/personal-records';
-import { UserPostGrid } from '@/components/profile/user-post-grid';
 import { ProfileHeader } from '@/components/headers/profile-header';
 import { useNavigation } from '@/components/navigation/navigation-context';
+import { AchievementBadges } from '@/components/profile/achievement-badges';
+import { PersonalRecords } from '@/components/profile/personal-records';
+import { ProfileInfo } from '@/components/profile/profile-info';
+import { UserPostGrid } from '@/components/profile/user-post-grid';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { useRouter } from 'expo-router';
+import React, { useEffect } from 'react';
+import { ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const MOCK_USER = {
     name: 'Marcus Rivera',
@@ -21,6 +23,7 @@ const MOCK_USER = {
 };
 
 export default function ProfileScreen() {
+    const router = useRouter();
     const insets = useSafeAreaInsets();
     const { width } = useWindowDimensions();
     const { setHideHeader } = useNavigation();
@@ -37,6 +40,7 @@ export default function ProfileScreen() {
         <ThemedView style={[styles.container, { paddingTop: insets.top }]}>
             <ProfileHeader username={MOCK_USER.username} />
 
+
             <ScrollView
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={[
@@ -44,7 +48,20 @@ export default function ProfileScreen() {
                     isLargeScreen && { paddingHorizontal: '5%' }
                 ]}
             >
-                <ProfileInfo user={MOCK_USER} />
+                <View style={{ paddingHorizontal: 20, marginBottom: 16 }}>
+                    <TouchableOpacity
+                        style={styles.listGymButton}
+                        onPress={() => router.push('/create-gym')}
+                    >
+                        <ThemedText style={styles.listGymText}>+ List Your Gym</ThemedText>
+                    </TouchableOpacity>
+                </View>
+
+                <ProfileInfo
+                    user={MOCK_USER}
+                    isOwner={true}
+                    onEditProfile={() => router.push('/edit-profile')}
+                />
                 <AchievementBadges />
                 <PersonalRecords />
                 <UserPostGrid />
@@ -56,6 +73,18 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
+    },
+    listGymButton: {
+        backgroundColor: '#101828',
+        paddingVertical: 12,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    listGymText: {
+        color: '#FFF',
+        fontWeight: 'bold',
+        fontSize: 14,
     },
     scrollContent: {
         paddingBottom: 100,

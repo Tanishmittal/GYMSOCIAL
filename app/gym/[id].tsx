@@ -1,21 +1,7 @@
-import React, { useState } from 'react';
-import { StyleSheet, ScrollView, View, Platform, TouchableOpacity } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { GymHeader } from '@/components/gymProfile/gym-header';
-import { GymInfoCard } from '@/components/gymProfile/gym-info-card';
-import { StatsRow } from '@/components/gymProfile/stats-row';
-import { PhotoGallery } from '@/components/gymProfile/photo-gallery';
-import { TrainersCarousel } from '@/components/gymProfile/trainers-carousel';
-import { MembershipPricing } from '@/components/gymProfile/membership-pricing';
-import { ClassCard } from '@/components/gymProfile/class-card';
-import { AmenitiesGrid } from '@/components/gymProfile/amenities-grid';
-import { EquipmentInventory } from '@/components/gymProfile/equipment-inventory';
-import { UpcomingEvents } from '@/components/gymProfile/upcoming-events';
-import { ReviewsSection } from '@/components/gymProfile/reviews-section';
-import { FAQSection } from '@/components/gymProfile/faq-section';
-import { ThemedText } from '@/components/themed-text';
-import { useThemeColor } from '@/hooks/use-theme-color';
+import { GymProfileContent } from '@/components/gymProfile/gym-profile-content';
 import { MainLayout } from '@/components/navigation/MainLayout';
+import React from 'react';
+import { StyleSheet } from 'react-native';
 
 // Mock Data
 const GYM_DATA = {
@@ -75,122 +61,10 @@ const GYM_DATA = {
     ]
 };
 
-const TABS = ['Overview', 'Classes/Events', 'Gallery', 'Trainers', 'Reviews'];
-
 export default function GymProfileScreen() {
-    const { id } = useLocalSearchParams();
-    const [activeTab, setActiveTab] = useState('Overview');
-
-    const primaryColor = useThemeColor({}, 'primary');
-    const backgroundColor = useThemeColor({}, 'background');
-    const borderColor = useThemeColor({}, 'border');
-    const secondaryText = useThemeColor({}, 'secondary');
-
     return (
         <MainLayout hideHeaderOnMobile={true}>
-            <ScrollView
-                style={[styles.container, { backgroundColor }]}
-                showsVerticalScrollIndicator={false}
-            >
-                {/* Header Static Section */}
-                <GymHeader imageUrl={GYM_DATA.headerUrl} />
-                <GymInfoCard
-                    name={GYM_DATA.name}
-                    location={GYM_DATA.location}
-                    rating={GYM_DATA.rating}
-                    logoUrl={GYM_DATA.logoUrl}
-                />
-
-                {/* About Section - Moved outside TabView as requested */}
-                <View style={styles.section}>
-                    <ThemedText style={styles.sectionTitle}>About</ThemedText>
-                    <ThemedText style={styles.aboutText}>{GYM_DATA.about}</ThemedText>
-                </View>
-
-                <TouchableOpacity style={[styles.bookButton, { backgroundColor: '#101828' }]}>
-                    <ThemedText style={styles.bookButtonText}>Book a Session</ThemedText>
-                </TouchableOpacity>
-
-                <StatsRow
-                    followers={GYM_DATA.followers}
-                    classesCount={GYM_DATA.classesCount}
-                    access={GYM_DATA.access}
-                />
-
-                {/* Tab Bar */}
-                <View style={[styles.tabBar, { borderBottomColor: borderColor }]}>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                        {TABS.map((tab) => (
-                            <TouchableOpacity
-                                key={tab}
-                                onPress={() => setActiveTab(tab)}
-                                style={[
-                                    styles.tabItem,
-                                    activeTab === tab && { borderBottomColor: primaryColor, borderBottomWidth: 2 }
-                                ]}
-                            >
-                                <ThemedText style={[
-                                    styles.tabLabel,
-                                    { color: activeTab === tab ? primaryColor : secondaryText },
-                                    activeTab === tab && { fontWeight: 'bold' }
-                                ]}>
-                                    {tab}
-                                </ThemedText>
-                            </TouchableOpacity>
-                        ))}
-                    </ScrollView>
-                </View>
-
-                {/* Tab Content */}
-                <View style={styles.tabContent}>
-                    {activeTab === 'Overview' && (
-                        <>
-                            <MembershipPricing options={GYM_DATA.pricing as any} />
-                            <AmenitiesGrid amenities={GYM_DATA.amenities as any} />
-                            <EquipmentInventory equipment={GYM_DATA.equipment} />
-                            <FAQSection faqs={GYM_DATA.faqs} />
-                        </>
-                    )}
-
-                    {activeTab === 'Classes/Events' && (
-                        <>
-                            <View style={styles.section}>
-                                <View style={styles.row}>
-                                    <ThemedText style={styles.sectionTitle}>Today's Classes</ThemedText>
-                                    <ThemedText style={[styles.seeAll, { color: primaryColor }]}>FULL SCHEDULE</ThemedText>
-                                </View>
-                                {GYM_DATA.classes.map(c => (
-                                    <ClassCard key={c.id} classItem={c} />
-                                ))}
-                            </View>
-                            <UpcomingEvents events={GYM_DATA.events} />
-                        </>
-                    )}
-
-                    {activeTab === 'Gallery' && (
-                        <View style={{ marginTop: 24 }}>
-                            <PhotoGallery images={GYM_DATA.gallery} />
-                            {/* We could potentially show a grid here instead of a carousel for the gallery tab */}
-                        </View>
-                    )}
-
-                    {activeTab === 'Trainers' && (
-                        <View style={{ marginTop: 12 }}>
-                            <TrainersCarousel trainers={GYM_DATA.trainers as any} />
-                        </View>
-                    )}
-
-                    {activeTab === 'Reviews' && (
-                        <ReviewsSection
-                            reviews={GYM_DATA.reviews}
-                            averageRating={GYM_DATA.rating}
-                            totalReviews={124}
-                        />
-                    )}
-                </View>
-
-                <View style={{ height: 100 }} />
-            </ScrollView>
+            <GymProfileContent data={GYM_DATA} />
         </MainLayout>
     );
 }
@@ -198,59 +72,5 @@ export default function GymProfileScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-    },
-    bookButton: {
-        marginHorizontal: 20,
-        marginTop: 20,
-        paddingVertical: 16,
-        borderRadius: 14,
-        alignItems: 'center',
-    },
-    bookButtonText: {
-        color: '#FFFFFF',
-        fontWeight: 'bold',
-        fontSize: 16,
-    },
-    tabBar: {
-        flexDirection: 'row',
-        paddingHorizontal: 20,
-        marginTop: 24,
-        borderBottomWidth: 1,
-    },
-    tabItem: {
-        paddingVertical: 12,
-        marginRight: 12,
-    },
-    tabLabel: {
-        fontSize: 14,
-        fontWeight: '500',
-    },
-    tabContent: {
-        minHeight: 400,
-    },
-    section: {
-        marginTop: 24,
-        paddingHorizontal: 20,
-    },
-    sectionTitle: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        marginBottom: 12,
-    },
-    aboutText: {
-        fontSize: 14,
-        color: '#667085',
-        lineHeight: 22,
-    },
-    row: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 8,
-    },
-    seeAll: {
-        fontSize: 12,
-        fontWeight: 'bold',
-        letterSpacing: 1,
     },
 });

@@ -1,11 +1,11 @@
-import React from 'react';
-import { StyleSheet, View, Image, TouchableOpacity, Dimensions } from 'react-native';
-import { Avatar } from '../ui/avatar';
-import { Badge } from '../ui/badge';
-import { ThemedText } from '../themed-text';
-import { IconSymbol } from '../ui/icon-symbol';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { Post } from '@/types';
+import React from 'react';
+import { Dimensions, Image, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ThemedText } from '../themed-text';
+import { Avatar } from '../ui/avatar';
+import { Badge } from '../ui/badge';
+import { IconSymbol } from '../ui/icon-symbol';
 
 const { width } = Dimensions.get('window');
 
@@ -136,10 +136,12 @@ const styles = StyleSheet.create({
         position: 'relative',
         width: '100%',
         aspectRatio: 1,
+        maxHeight: 400,
     },
     image: {
         width: '100%',
         height: '100%',
+        objectFit: 'contain',
     },
     achievementOverlay: {
         position: 'absolute',

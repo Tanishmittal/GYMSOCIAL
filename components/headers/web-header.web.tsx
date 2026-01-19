@@ -1,15 +1,19 @@
+import { useThemeColor } from '@/hooks/use-theme-color';
+import { useRouter } from 'expo-router';
 import React from 'react';
-import { StyleSheet, View, Platform, TouchableOpacity, TextInput, useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { useNavigation } from '../navigation/navigation-context';
 import { ThemedText } from '../themed-text';
 import { IconSymbol } from '../ui/icon-symbol';
-import { useThemeColor } from '@/hooks/use-theme-color';
 
 export function WebHeader() {
+    const router = useRouter();
     const { width } = useWindowDimensions();
     const backgroundColor = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const iconColor = useThemeColor({}, 'icon');
     const tintColor = useThemeColor({}, 'tint');
+    const { setChatOpen } = useNavigation();
     const placeholderColor = '#8E8E93';
 
     if (Platform.OS !== 'web') return null;
@@ -32,16 +36,16 @@ export function WebHeader() {
             </View>
 
             <View style={styles.rightSection}>
-                <TouchableOpacity style={styles.iconButton}>
+                <TouchableOpacity style={styles.iconButton} onPress={() => setChatOpen(true)}>
                     <IconSymbol name="paperplane.fill" size={20} color={iconColor} />
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.iconButton}>
+                <TouchableOpacity style={styles.iconButton} onPress={() => router.push('/notifications')}>
                     <IconSymbol name="bell.fill" size={26} color={iconColor} />
                 </TouchableOpacity>
-                <View style={styles.userBadge}>
+                <TouchableOpacity style={styles.userBadge} onPress={() => router.push('/profile')}>
                     <View style={[styles.avatarPlaceholder, { backgroundColor: tintColor }]} />
-                    {width > 1200 && <ThemedText style={styles.userName}>Alex Johnson</ThemedText>}
-                </View>
+                    {width > 1200 && <ThemedText style={styles.userName}>Marcus Rivera</ThemedText>}
+                </TouchableOpacity>
             </View>
         </View>
     );

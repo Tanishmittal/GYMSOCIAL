@@ -1,8 +1,9 @@
+import { useThemeColor } from '@/hooks/use-theme-color';
+import { useRouter } from 'expo-router';
 import React from 'react';
-import { StyleSheet, View, Pressable } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '../themed-text';
 import { IconSymbol } from '../ui/icon-symbol';
-import { useThemeColor } from '@/hooks/use-theme-color';
 
 interface ProfileHeaderProps {
     username: string;
@@ -11,18 +12,19 @@ interface ProfileHeaderProps {
 export function ProfileHeader({ username }: ProfileHeaderProps) {
     const iconColor = useThemeColor({}, 'icon');
     const border = useThemeColor({}, 'border');
+    const router = useRouter();
 
     return (
         <View style={[styles.header, { borderBottomColor: border, borderBottomWidth: 1 }]}>
-            <Pressable style={styles.headerLeft}>
+            <Pressable style={styles.headerLeft} onPress={() => router.back()}>
                 <IconSymbol name="chevron.left" size={24} color={iconColor} />
             </Pressable>
             <ThemedText style={styles.username}>{username}</ThemedText>
             <View style={styles.headerRight}>
-                <Pressable style={styles.headerIcon}>
+                <Pressable style={styles.headerIcon} onPress={() => router.push('/notifications')}>
                     <IconSymbol name="bell.fill" size={22} color={iconColor} />
                 </Pressable>
-                <Pressable style={styles.headerIcon}>
+                <Pressable style={styles.headerIcon} onPress={() => router.push('/settings')}>
                     <IconSymbol name="ellipsis" size={22} color={iconColor} />
                 </Pressable>
             </View>

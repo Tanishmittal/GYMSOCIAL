@@ -2,8 +2,8 @@ import { Tabs } from 'expo-router';
 import React from 'react';
 import { Platform } from 'react-native';
 
-import { TabBar } from '@/components/navigation/TabBar.native';
 import { MainLayout } from '@/components/navigation/MainLayout';
+import { TabBar } from '@/components/navigation/TabBar.native';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
@@ -34,9 +34,9 @@ export default function TabLayout() {
           }}
         />
         <Tabs.Screen
-          name="train"
+          name="my-fitness"
           options={{
-            title: 'Train',
+            title: 'MyFitness',
             tabBarIcon: 'dumbbell.fill' as any,
           }}
         />
@@ -45,13 +45,6 @@ export default function TabLayout() {
           options={{
             title: 'Post',
             tabBarIcon: 'plus.circle.fill' as any,
-          }}
-        />
-        <Tabs.Screen
-          name="stats"
-          options={{
-            title: 'Stats',
-            tabBarIcon: 'chart.bar.fill' as any,
           }}
         />
         <Tabs.Screen

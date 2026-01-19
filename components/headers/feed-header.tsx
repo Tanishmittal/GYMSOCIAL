@@ -1,16 +1,18 @@
-import React from 'react';
-import { StyleSheet, View, TouchableOpacity, Platform, useWindowDimensions } from 'react-native';
-import { ThemedText } from '../themed-text';
-import { IconSymbol } from '../ui/icon-symbol';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { useRouter } from 'expo-router';
+import React from 'react';
+import { Platform, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '../navigation/navigation-context';
+import { ThemedText } from '../themed-text';
+import { IconSymbol } from '../ui/icon-symbol';
 
 export function FeedHeader() {
     const insets = useSafeAreaInsets();
     const { width } = useWindowDimensions();
     const iconColor = useThemeColor({}, 'highFive');
     const { toggleSidebar } = useNavigation();
+    const router = useRouter();
 
     const isLargeScreen = Platform.OS === 'web' && width >= 1024;
 
@@ -35,11 +37,10 @@ export function FeedHeader() {
             </View>
 
             <View style={styles.rightSection}>
-
-                <TouchableOpacity style={styles.iconButton}>
+                <TouchableOpacity style={styles.iconButton} onPress={() => router.push('/messages')}>
                     <IconSymbol name="paperplane.fill" size={20} color={iconColor} />
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.iconButton}>
+                <TouchableOpacity style={styles.iconButton} onPress={() => router.push('/notifications')}>
                     <IconSymbol name="bell.fill" size={26} color={iconColor} />
                 </TouchableOpacity>
             </View>

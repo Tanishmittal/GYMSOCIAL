@@ -1,16 +1,16 @@
-import React from 'react';
-import { StyleSheet, View, Pressable, Platform, TouchableOpacity, useWindowDimensions, TextInput } from 'react-native';
-import { useRouter, usePathname } from 'expo-router';
-import { IconSymbol } from '../ui/icon-symbol';
-import { ThemedText } from '../themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { usePathname, useRouter } from 'expo-router';
+import React from 'react';
+import { Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { ThemedText } from '../themed-text';
+import { IconSymbol } from '../ui/icon-symbol';
 import { useNavigation } from './navigation-context';
 
 export function Sidebar() {
     const router = useRouter();
     const pathname = usePathname();
     const { width } = useWindowDimensions();
-    const { isSidebarVisible, toggleSidebar } = useNavigation();
+    const { isSidebarVisible, toggleSidebar, setChatOpen } = useNavigation();
 
     const isLargeScreen = width >= 1024;
     const shouldShow = isLargeScreen || isSidebarVisible;
@@ -26,9 +26,9 @@ export function Sidebar() {
     const navItems = [
         { name: 'Home', href: '/', icon: 'house.fill' },
         { name: 'Discover', href: '/discover', icon: 'compass.fill' },
-        { name: 'Train', href: '/train', icon: 'dumbbell.fill' },
+        { name: 'MyFitness', href: '/my-fitness', icon: 'dumbbell.fill' },
+        { name: 'Messages', href: '/messages', icon: 'paperplane.fill', isChat: true },
         { name: 'Post', href: '/post', icon: 'plus.circle.fill' },
-        { name: 'Stats', href: '/stats', icon: 'chart.bar.fill' },
         { name: 'Profile', href: '/profile', icon: 'person.fill' },
     ];
 
@@ -61,7 +61,11 @@ export function Sidebar() {
                         <Pressable
                             key={item.href}
                             onPress={() => {
-                                router.push(item.href as any);
+                                if (item.isChat && isLargeScreen) {
+                                    setChatOpen(true);
+                                } else {
+                                    router.push(item.href as any);
+                                }
                                 if (!isLargeScreen) toggleSidebar();
                             }}
                             style={({ hovered, pressed }) => [

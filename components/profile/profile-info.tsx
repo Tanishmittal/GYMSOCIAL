@@ -1,8 +1,8 @@
+import { useThemeColor } from '@/hooks/use-theme-color';
 import React from 'react';
-import { StyleSheet, View, Pressable, Platform } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '../themed-text';
 import { Avatar } from '../ui/avatar';
-import { useThemeColor } from '@/hooks/use-theme-color';
 import { IconSymbol } from '../ui/icon-symbol';
 
 interface ProfileInfoProps {
@@ -16,9 +16,11 @@ interface ProfileInfoProps {
         following: string;
         isVerified?: boolean;
     };
+    isOwner?: boolean;
+    onEditProfile?: () => void;
 }
 
-export function ProfileInfo({ user }: ProfileInfoProps) {
+export function ProfileInfo({ user, isOwner, onEditProfile }: ProfileInfoProps) {
     const primaryColor = useThemeColor({}, 'primary');
     const secondaryColor = useThemeColor({}, 'secondary');
     const badgeBg = useThemeColor({}, 'badgeBg');
@@ -53,15 +55,34 @@ export function ProfileInfo({ user }: ProfileInfoProps) {
             </View>
 
             <View style={styles.actionRow}>
-                <Pressable style={[styles.primaryButton, { backgroundColor: primaryColor }]}>
-                    <ThemedText style={styles.primaryButtonText}>Follow</ThemedText>
-                </Pressable>
-                <Pressable style={[styles.secondaryButton, { backgroundColor: badgeBg }]}>
-                    <ThemedText style={[styles.secondaryButtonText, { color: badgeText }]}>Message</ThemedText>
-                </Pressable>
-                <Pressable style={[styles.iconButton, { backgroundColor: badgeBg }]}>
-                    <IconSymbol name="person.badge.plus" size={20} color={badgeText} />
-                </Pressable>
+                {isOwner ? (
+                    <>
+                        <Pressable
+                            style={[styles.primaryButton, { backgroundColor: primaryColor }]}
+                            onPress={onEditProfile}
+                        >
+                            <ThemedText style={styles.primaryButtonText}>Edit Profile</ThemedText>
+                        </Pressable>
+                        <Pressable style={[styles.secondaryButton, { backgroundColor: badgeBg }]}>
+                            <ThemedText style={[styles.secondaryButtonText, { color: badgeText }]}>Share Profile</ThemedText>
+                        </Pressable>
+                        <Pressable style={[styles.iconButton, { backgroundColor: badgeBg }]}>
+                            <IconSymbol name="plus" size={20} color={badgeText} />
+                        </Pressable>
+                    </>
+                ) : (
+                    <>
+                        <Pressable style={[styles.primaryButton, { backgroundColor: primaryColor }]}>
+                            <ThemedText style={styles.primaryButtonText}>Follow</ThemedText>
+                        </Pressable>
+                        <Pressable style={[styles.secondaryButton, { backgroundColor: badgeBg }]}>
+                            <ThemedText style={[styles.secondaryButtonText, { color: badgeText }]}>Message</ThemedText>
+                        </Pressable>
+                        <Pressable style={[styles.iconButton, { backgroundColor: badgeBg }]}>
+                            <IconSymbol name="person.badge.plus" size={20} color={badgeText} />
+                        </Pressable>
+                    </>
+                )}
             </View>
         </View>
     );

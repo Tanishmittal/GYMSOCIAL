@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, ReactNode, useContext, useState } from 'react';
 
 interface NavigationContextType {
     isSidebarVisible: boolean;
@@ -6,6 +6,10 @@ interface NavigationContextType {
     setSidebarVisible: (visible: boolean) => void;
     hideHeader: boolean;
     setHideHeader: (hide: boolean) => void;
+    isChatOpen: boolean;
+    setChatOpen: (open: boolean) => void;
+    activeConvoId: string | null;
+    setActiveConvoId: (id: string | null) => void;
 }
 
 const NavigationContext = createContext<NavigationContextType | undefined>(undefined);
@@ -13,6 +17,8 @@ const NavigationContext = createContext<NavigationContextType | undefined>(undef
 export function NavigationProvider({ children }: { children: ReactNode }) {
     const [isSidebarVisible, setSidebarVisible] = useState(false);
     const [hideHeader, setHideHeader] = useState(false);
+    const [isChatOpen, setChatOpen] = useState(false);
+    const [activeConvoId, setActiveConvoId] = useState<string | null>(null);
 
     const toggleSidebar = () => setSidebarVisible((prev) => !prev);
 
@@ -22,7 +28,11 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
             toggleSidebar,
             setSidebarVisible,
             hideHeader,
-            setHideHeader
+            setHideHeader,
+            isChatOpen,
+            setChatOpen,
+            activeConvoId,
+            setActiveConvoId
         }}>
             {children}
         </NavigationContext.Provider>
