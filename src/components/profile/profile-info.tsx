@@ -1,9 +1,10 @@
-import { useThemeColor } from '@/hooks/use-theme-color';
-import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { ThemedText } from '@/components/ui/themed-text';
 import { Avatar } from '@/components/ui/avatar';
 import { IconSymbol } from '@/components/ui/icon-symbol';
+import { ThemedText } from '@/components/ui/themed-text';
+import { useThemeColor } from '@/hooks/use-theme-color';
+import { useRouter } from 'expo-router';
+import React from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 interface ProfileInfoProps {
     user: {
@@ -18,14 +19,24 @@ interface ProfileInfoProps {
     };
     isOwner?: boolean;
     onEditProfile?: () => void;
+    onFollow?: () => void;
+    onMessage?: () => void;
 }
 
-export function ProfileInfo({ user, isOwner, onEditProfile }: ProfileInfoProps) {
+export function ProfileInfo({ user, isOwner, onEditProfile, onFollow, onMessage }: ProfileInfoProps) {
     const primaryColor = useThemeColor({}, 'primary');
     const secondaryColor = useThemeColor({}, 'secondary');
     const badgeBg = useThemeColor({}, 'badgeBg');
     const badgeText = useThemeColor({}, 'badgeText');
     const textColor = useThemeColor({}, 'text');
+    const router = useRouter();
+
+    const handleRelationsPress = (type: 'followers' | 'following') => {
+        router.push({
+            pathname: '/user/relations',
+            params: { type, username: user.username }
+        });
+    };
 
     return (
         <View style={styles.container}>
@@ -38,14 +49,14 @@ export function ProfileInfo({ user, isOwner, onEditProfile }: ProfileInfoProps) 
                     <ThemedText style={[styles.title, { color: secondaryColor }]}>{user.title}</ThemedText>
 
                     <View style={styles.statsRow}>
-                        <View style={styles.statItem}>
+                        <Pressable style={styles.statItem} onPress={() => handleRelationsPress('followers')}>
                             <ThemedText style={styles.statValue}>{user.followers}</ThemedText>
                             <ThemedText style={[styles.statLabel, { color: secondaryColor }]}>FOLLOWERS</ThemedText>
-                        </View>
-                        <View style={styles.statItem}>
+                        </Pressable>
+                        <Pressable style={styles.statItem} onPress={() => handleRelationsPress('following')}>
                             <ThemedText style={styles.statValue}>{user.following}</ThemedText>
                             <ThemedText style={[styles.statLabel, { color: secondaryColor }]}>FOLLOWING</ThemedText>
-                        </View>
+                        </Pressable>
                     </View>
                 </View>
             </View>
@@ -72,10 +83,10 @@ export function ProfileInfo({ user, isOwner, onEditProfile }: ProfileInfoProps) 
                     </>
                 ) : (
                     <>
-                        <Pressable style={[styles.primaryButton, { backgroundColor: primaryColor }]}>
+                        <Pressable style={[styles.primaryButton, { backgroundColor: primaryColor }]} onPress={onFollow}>
                             <ThemedText style={styles.primaryButtonText}>Follow</ThemedText>
                         </Pressable>
-                        <Pressable style={[styles.secondaryButton, { backgroundColor: badgeBg }]}>
+                        <Pressable style={[styles.secondaryButton, { backgroundColor: badgeBg }]} onPress={onMessage}>
                             <ThemedText style={[styles.secondaryButtonText, { color: badgeText }]}>Message</ThemedText>
                         </Pressable>
                         <Pressable style={[styles.iconButton, { backgroundColor: badgeBg }]}>

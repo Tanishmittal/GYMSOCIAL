@@ -1,10 +1,14 @@
 import { ThemedText } from '@/components/ui/themed-text';
 import { ThemedView } from '@/components/ui/themed-view';
+import { EmptyState } from '@/components/ui/empty-state';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { useAuth } from '@/services/auth-context';
+import { AppNotification, NotificationsService } from '@/services/notifications.service';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+    ActivityIndicator,
     Image,
     ScrollView,
     StyleSheet,
@@ -15,65 +19,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type NotificationType = 'like' | 'comment' | 'follow' | 'booking' | 'system';
 
-interface Notification {
-    id: string;
-    type: NotificationType;
-    user?: {
-        name: string;
-        avatar: string;
-    };
-    content: string;
-    time: string;
-    isUnread: boolean;
-    postImage?: string;
-}
-
-const MOCK_NOTIFICATIONS: Notification[] = [
-    {
-        id: '1',
-        type: 'follow',
-        user: { name: 'Sarah Wilson', avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=200' },
-        content: 'started following you',
-        time: '2m',
-        isUnread: true
-    },
-    {
-        id: '2',
-        type: 'like',
-        user: { name: 'Alex Johnson', avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200' },
-        content: 'liked your workout post',
-        time: '15m',
-        isUnread: true,
-        postImage: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=200'
-    },
-    {
-        id: '3',
-        type: 'booking',
-        content: 'Your session at Gold\'s Gym is confirmed!',
-        time: '1h',
-        isUnread: false
-    },
-    {
-        id: '4',
-        type: 'comment',
-        user: { name: 'David Smith', avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=200' },
-        content: 'commented: "Incredible volume! Keep it up 🔥"',
-        time: '3h',
-        isUnread: false,
-        postImage: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=200'
-    },
-    {
-        id: '5',
-        type: 'system',
-        content: 'New Achievement! You\'ve completed 10 workouts this month.',
-        time: '5h',
-        isUnread: false
-    }
-];
-
 export default function NotificationsScreen() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
+    const { user, loading: authLoading } = useAuth();
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [items, setItems] = useState<AppNotification[]>([]);
 
     const primaryColor = useThemeColor({}, 'primary');
     const backgroundColor = useThemeColor({}, 'background');
@@ -93,6 +45,71 @@ export default function NotificationsScreen() {
         }
     };
 
+    useEffect(() => {
+        if (authLoading) return;
+        if (!user) {
+            setLoading(false);
+            setItems([]);
+            return;
+        }
+
+        let mounted = true;
+        (async () => {
+            setLoading(true);
+            setError(null);
+            const res = await NotificationsService.listForCurrentUser(50);
+            if (!mounted) return;
+            if (res.error) {
+                // @ts-ignore
+                setError(res.error.message || 'Failed to load notifications');
+                setItems([]);
+            } else {
+                setItems(res.data ?? []);
+            }
+            setLoading(false);
+        })();
+
+        return () => {
+            mounted = false;
+        };
+    }, [authLoading, user?.id]);
+
+    if (authLoading || loading) {
+        return (
+            <ThemedView style={styles.container}>
+                <View style={[styles.header, { paddingTop: insets.top, borderBottomColor: borderColor }]}>
+                    <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+                        <Ionicons name="chevron-back" size={24} color={textColor} />
+                    </TouchableOpacity>
+                    <ThemedText style={styles.headerTitle}>Notifications</ThemedText>
+                    <View style={styles.backButton} />
+                </View>
+                <View style={styles.loadingContainer}>
+                    <ActivityIndicator size="large" />
+                    <ThemedText style={styles.loadingText}>Loading notifications...</ThemedText>
+                </View>
+            </ThemedView>
+        );
+    }
+
+    if (!user) {
+        return (
+            <ThemedView style={styles.container}>
+                <View style={[styles.header, { paddingTop: insets.top, borderBottomColor: borderColor }]}>
+                    <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+                        <Ionicons name="chevron-back" size={24} color={textColor} />
+                    </TouchableOpacity>
+                    <ThemedText style={styles.headerTitle}>Notifications</ThemedText>
+                    <View style={styles.backButton} />
+                </View>
+                <EmptyState
+                    title="Sign in to see notifications"
+                    description="Likes, comments, follows, and system updates will appear here."
+                />
+            </ThemedView>
+        );
+    }
+
     return (
         <ThemedView style={styles.container}>
             <View style={[styles.header, { paddingTop: insets.top, borderBottomColor: borderColor }]}>
@@ -106,54 +123,80 @@ export default function NotificationsScreen() {
             </View>
 
             <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-                {MOCK_NOTIFICATIONS.map((item) => {
-                    const icon = getIcon(item.type);
-                    return (
-                        <TouchableOpacity
-                            key={item.id}
-                            style={[
-                                styles.notificationItem,
-                                { borderBottomColor: borderColor },
-                                item.isUnread && { backgroundColor: primaryColor + '05' }
-                            ]}
-                        >
-                            <View style={styles.itemLeft}>
-                                <View style={styles.iconWrapper}>
-                                    {item.user ? (
-                                        <Image source={{ uri: item.user.avatar }} style={styles.userAvatar} />
-                                    ) : (
-                                        <View style={[styles.typeIcon, { backgroundColor: icon.color + '15' }]}>
-                                            <Ionicons name={icon.name as any} size={20} color={icon.color} />
-                                        </View>
-                                    )}
-                                    {item.user && (
-                                        <View style={[styles.miniIcon, { backgroundColor: icon.color }]}>
-                                            <Ionicons name={icon.name as any} size={8} color="#FFF" />
-                                        </View>
-                                    )}
-                                </View>
-
-                                <View style={styles.contentWrapper}>
-                                    <View style={styles.textRow}>
-                                        <ThemedText style={styles.contentText}>
-                                            {item.user && <ThemedText style={styles.userName}>{item.user.name} </ThemedText>}
-                                            {item.content}
-                                        </ThemedText>
+                {error ? (
+                    <EmptyState
+                        title="Failed to load notifications"
+                        description={error}
+                        actionLabel="Retry"
+                        onActionPress={async () => {
+                            setLoading(true);
+                            setError(null);
+                            const res = await NotificationsService.listForCurrentUser(50);
+                            if (res.error) {
+                                // @ts-ignore
+                                setError(res.error.message || 'Failed to load notifications');
+                                setItems([]);
+                            } else {
+                                setItems(res.data ?? []);
+                            }
+                            setLoading(false);
+                        }}
+                    />
+                ) : items.length === 0 ? (
+                    <EmptyState
+                        title="No notifications yet"
+                        description="When someone likes, comments, or follows you, you’ll see it here."
+                    />
+                ) : (
+                    items.map((item) => {
+                        const icon = getIcon(item.type as NotificationType);
+                        return (
+                            <TouchableOpacity
+                                key={item.id}
+                                style={[
+                                    styles.notificationItem,
+                                    { borderBottomColor: borderColor },
+                                    item.isUnread && { backgroundColor: primaryColor + '05' }
+                                ]}
+                            >
+                                <View style={styles.itemLeft}>
+                                    <View style={styles.iconWrapper}>
+                                        {item.actor?.avatar ? (
+                                            <Image source={{ uri: item.actor.avatar }} style={styles.userAvatar} />
+                                        ) : (
+                                            <View style={[styles.typeIcon, { backgroundColor: icon.color + '15' }]}>
+                                                <Ionicons name={icon.name as any} size={20} color={icon.color} />
+                                            </View>
+                                        )}
+                                        {item.actor?.avatar && (
+                                            <View style={[styles.miniIcon, { backgroundColor: icon.color }]}>
+                                                <Ionicons name={icon.name as any} size={8} color="#FFF" />
+                                            </View>
+                                        )}
                                     </View>
-                                    <ThemedText style={[styles.timeText, { color: secondaryText }]}>{item.time}</ThemedText>
+
+                                    <View style={styles.contentWrapper}>
+                                        <View style={styles.textRow}>
+                                            <ThemedText style={styles.contentText}>
+                                                {item.actor?.name && <ThemedText style={styles.userName}>{item.actor.name} </ThemedText>}
+                                                {item.content}
+                                            </ThemedText>
+                                        </View>
+                                        <ThemedText style={[styles.timeText, { color: secondaryText }]}>{item.time}</ThemedText>
+                                    </View>
                                 </View>
-                            </View>
 
-                            {item.postImage && (
-                                <Image source={{ uri: item.postImage }} style={styles.postThumbnail} />
-                            )}
+                                {item.postImage && (
+                                    <Image source={{ uri: item.postImage }} style={styles.postThumbnail} />
+                                )}
 
-                            {item.isUnread && (
-                                <View style={[styles.unreadDot, { backgroundColor: primaryColor }]} />
-                            )}
-                        </TouchableOpacity>
-                    );
-                })}
+                                {item.isUnread && (
+                                    <View style={[styles.unreadDot, { backgroundColor: primaryColor }]} />
+                                )}
+                            </TouchableOpacity>
+                        );
+                    })
+                )}
             </ScrollView>
         </ThemedView>
     );
@@ -162,6 +205,16 @@ export default function NotificationsScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
+    },
+    loadingContainer: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 12,
+        paddingHorizontal: 20,
+    },
+    loadingText: {
+        opacity: 0.7,
     },
     header: {
         flexDirection: 'row',

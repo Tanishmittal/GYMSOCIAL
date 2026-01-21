@@ -1,30 +1,43 @@
-import { useThemeColor } from '@/hooks/use-theme-color';
-import { Post } from '@/types';
-import React from 'react';
-import { Dimensions, Image, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { ThemedText } from '@/components/ui/themed-text';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { IconSymbol } from '@/components/ui/icon-symbol';
-
-const { width } = Dimensions.get('window');
+import { ThemedText } from '@/components/ui/themed-text';
+import { useThemeColor } from '@/hooks/use-theme-color';
+import { useAuth } from '@/services/auth-context';
+import { Post } from '@/types';
+import { useRouter } from 'expo-router';
+import React, { useState } from 'react';
+import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { CommentSheet } from './comment-sheet';
+import { PostActionMenu } from './post-action-menu';
 
 interface PostCardProps {
     post: Post;
+    onCommentPosted?: () => void;
 }
 
-export function PostCard({ post }: PostCardProps) {
+export function PostCard({ post, onCommentPosted }: PostCardProps) {
     const textColor = useThemeColor({}, 'text');
     const secondaryColor = useThemeColor({}, 'secondary');
     const cardBg = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const accentColor = useThemeColor({}, 'accent');
+    const highFiveColor = useThemeColor({}, 'highFive');
+    const router = useRouter();
+    const { user } = useAuth();
+    const currentUserId = user?.id ?? null;
+    const [isCommentSheetVisible, setCommentSheetVisible] = useState(false);
+    const [isActionMenuVisible, setActionMenuVisible] = useState(false);
+
+    const handleUserPress = () => {
+        router.push({ pathname: '/user/[id]', params: { id: post.userId } });
+    };
 
     return (
         <View style={[styles.container, { backgroundColor: cardBg, borderColor }]}>
             {/* Header */}
             <View style={styles.header}>
-                <View style={styles.userInfo}>
+                <TouchableOpacity style={styles.userInfo} onPress={handleUserPress}>
                     <Avatar source={post.user.avatar} size={40} />
                     <View style={styles.userText}>
                         <View style={styles.nameRow}>
@@ -37,8 +50,8 @@ export function PostCard({ post }: PostCardProps) {
                             {post.timeAgo} • {post.location || post.user.location}
                         </ThemedText>
                     </View>
-                </View>
-                <TouchableOpacity>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setActionMenuVisible(true)}>
                     <IconSymbol name="ellipsis" size={20} color={secondaryColor} />
                 </TouchableOpacity>
             </View>
@@ -74,13 +87,16 @@ export function PostCard({ post }: PostCardProps) {
             </View>
 
             {/* Engagement Bar */}
-            <View style={styles.engagementBar}>
+            <View style={[styles.engagementBar, { borderTopColor: borderColor }]}>
                 <View style={styles.leftEngagement}>
                     <TouchableOpacity style={styles.engagementItem}>
                         <IconSymbol name="hand.raised.fill" size={20} color={secondaryColor} />
                         <ThemedText style={[styles.engagementCount, { color: secondaryColor }]}>{post.likesCount}</ThemedText>
                     </TouchableOpacity>
-                    <TouchableOpacity style={styles.engagementItem}>
+                    <TouchableOpacity
+                        style={styles.engagementItem}
+                        onPress={() => setCommentSheetVisible(true)}
+                    >
                         <IconSymbol name="message.fill" size={20} color={secondaryColor} />
                         <ThemedText style={[styles.engagementCount, { color: secondaryColor }]}>{post.commentsCount}</ThemedText>
                     </TouchableOpacity>
@@ -89,10 +105,23 @@ export function PostCard({ post }: PostCardProps) {
                     </TouchableOpacity>
                 </View>
 
-                <TouchableOpacity style={[styles.highFiveButton, { backgroundColor: '#101828' }]}>
+                <TouchableOpacity style={[styles.highFiveButton, { backgroundColor: highFiveColor }]}>
                     <ThemedText style={styles.highFiveText}>High-Five</ThemedText>
                 </TouchableOpacity>
             </View>
+
+            <CommentSheet
+                isVisible={isCommentSheetVisible}
+                onClose={() => setCommentSheetVisible(false)}
+                postTitle={post.content}
+                postId={post.id}
+                currentUserId={currentUserId}
+                onCommentPosted={onCommentPosted}
+            />
+            <PostActionMenu
+                isVisible={isActionMenuVisible}
+                onClose={() => setActionMenuVisible(false)}
+            />
         </View>
     );
 }
@@ -170,7 +199,7 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         padding: 12,
         borderTopWidth: 1,
-        borderTopColor: '#F2F4F7',
+        // borderTopColor is now applied dynamically via style prop
     },
     leftEngagement: {
         flexDirection: 'row',

@@ -1,8 +1,9 @@
-import { useThemeColor } from '@/hooks/use-theme-color';
-import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/ui/themed-text';
+import { useThemeColor } from '@/hooks/use-theme-color';
+import { FitnessService } from '@/services/fitness.service';
+import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 interface StatStepProps {
     label: string;
@@ -26,24 +27,52 @@ function StatBox({ label, value, icon, color }: StatStepProps) {
     );
 }
 
-export function StatsOverview() {
+interface StatsOverviewProps {
+    userId?: string;
+}
+
+export function StatsOverview({ userId }: StatsOverviewProps) {
+    const [stats, setStats] = useState({ workouts: 0, volume: 0, hours: 0 });
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        if (!userId) return;
+
+        const loadStats = async () => {
+            setLoading(true);
+            const { data } = await FitnessService.getWorkoutStats(userId);
+            if (data) setStats(data);
+            setLoading(false);
+        };
+
+        loadStats();
+    }, [userId]);
+
+    if (loading) {
+        return (
+            <View style={[styles.container, { justifyContent: 'center' }]}>
+                <ActivityIndicator color="#7F56D9" />
+            </View>
+        );
+    }
+
     return (
         <View style={styles.container}>
             <StatBox
                 label="Workouts"
-                value="14"
+                value={String(stats.workouts)}
                 icon="barbell"
                 color="#7F56D9"
             />
             <StatBox
                 label="Volume (kg)"
-                value="142k"
+                value={stats.volume > 1000 ? `${(stats.volume / 1000).toFixed(1)}k` : String(stats.volume)}
                 icon="stats-chart"
                 color="#F04438"
             />
             <StatBox
                 label="Hours"
-                value="22.5"
+                value={String(stats.hours)}
                 icon="time"
                 color="#12B76A"
             />

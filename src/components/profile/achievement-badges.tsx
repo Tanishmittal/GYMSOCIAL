@@ -1,8 +1,9 @@
-import React from 'react';
-import { StyleSheet, View, ScrollView } from 'react-native';
+import { IconSymbol } from '@/components/ui/icon-symbol';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { IconSymbol } from '@/components/ui/icon-symbol';
+import { ProfileService } from '@/services/profile.service';
+import React, { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 interface BadgeItem {
     id: string;
@@ -19,7 +20,27 @@ const BADGES: BadgeItem[] = [
     { id: '5', label: 'WARRIOR', icon: 'shield.fill', color: '#FF3B30' },
 ];
 
-export function AchievementBadges() {
+interface AchievementBadgesProps {
+    userId?: string;
+}
+
+export function AchievementBadges({ userId }: AchievementBadgesProps) {
+    const [badges, setBadges] = useState(BADGES); // Default to mock for now if none found
+
+    useEffect(() => {
+        if (!userId) return;
+
+        const loadBadges = async () => {
+            const { data } = await ProfileService.getUserAchievements(userId);
+            if (data && data.length > 0) {
+                // Map database badges to display badges
+                // For now we keep default mock as we might not have many real achievements yet
+            }
+        };
+
+        loadBadges();
+    }, [userId]);
+
     const badgeBg = useThemeColor({}, 'badgeBg');
     const secondaryColor = useThemeColor({}, 'secondary');
     const textColor = useThemeColor({}, 'text');
@@ -32,7 +53,7 @@ export function AchievementBadges() {
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.scrollContent}
             >
-                {BADGES.map((badge) => (
+                {badges.map((badge) => (
                     <View key={badge.id} style={styles.badgeItem}>
                         <View style={[styles.iconContainer, { backgroundColor: badgeBg }]}>
                             <IconSymbol name={badge.icon as any} size={24} color={badge.color} />

@@ -27,17 +27,7 @@ const STEP_TITLES = {
     additional: 'Policies & FAQs',
 };
 
-const AMENITIES_LIST = [
-    'Sauna', 'Pool', 'WiFi', 'Parking', 'Showers', 'Lockers',
-    'Smoothie Bar', 'Towel Service', 'Steam Room', 'Cold Plunge',
-    'Physiotherapy', 'Childcare', '24/7 Access'
-];
-
-const EQUIPMENT_LIST = [
-    'Squat Racks', 'Dumbbells', 'Treadmills', 'Bench Press',
-    'Kettlebells', 'Rowing Machines', 'Ellipticals', 'Cable Machines',
-    'Olympic Platforms', 'Boxing Ring', 'Turf Area', 'Free Weights'
-];
+import { AMENITIES_LIST, EQUIPMENT_LIST } from '@/constants/config';
 
 export default function CreateGymScreen() {
     const router = useRouter();

@@ -52,7 +52,7 @@ const MAPPING = {
   'chevron.up': { family: 'MaterialIcons', name: 'keyboard-arrow-up' },
   'heart': { family: 'MaterialIcons', name: 'favorite-border' },
   'square.and.arrow.up': { family: 'MaterialIcons', name: 'ios-share' },
-  'sun.max.fill': { family: 'MaterialIcons', name: 'light_mode' },
+  'sun.max.fill': { family: 'MaterialIcons', name: 'light-mode' },
   'star.square.fill': { family: 'MaterialIcons', name: 'stars' },
   'shield.fill': { family: 'MaterialIcons', name: 'shield' },
   'person.badge.plus': { family: 'MaterialIcons', name: 'person-add-alt-1' },
@@ -62,6 +62,10 @@ const MAPPING = {
   'play.fill': { family: 'MaterialIcons', name: 'play-arrow' },
   'mappin.and.ellipse': { family: 'MaterialIcons', name: 'location-on' },
   'plus': { family: 'MaterialIcons', name: 'add' },
+  'medal.fill': { family: 'MaterialIcons', name: 'military-tech' },
+  'timer': { family: 'MaterialIcons', name: 'timer' },
+  'checkmark': { family: 'MaterialIcons', name: 'check' },
+  'pause.fill': { family: 'MaterialIcons', name: 'pause' },
 } as const;
 
 /**
@@ -83,13 +87,15 @@ export function IconSymbol({
 
   if (!icon) return null;
 
-  if (icon.family === 'FontAwesome6') {
-    return <FontAwesome6 color={color} size={size} name={icon.name as any} style={style} />;
+  // Use switch for better type narrowing
+  switch (icon.family) {
+    case 'FontAwesome6':
+      return <FontAwesome6 color={color} size={size} name={icon.name} style={style} />;
+    case 'AntDesign':
+      return <AntDesign color={color} size={size} name={icon.name} style={style} />;
+    case 'MaterialIcons':
+      return <MaterialIcons color={color} size={size} name={icon.name} style={style} />;
+    default:
+      return null;
   }
-
-  if (icon.family === 'AntDesign') {
-    return <AntDesign color={color} size={size} name={icon.name as any} style={style} />;
-  }
-
-  return <MaterialIcons color={color} size={size} name={icon.name as any} style={style} />;
 }

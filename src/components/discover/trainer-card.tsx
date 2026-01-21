@@ -1,9 +1,11 @@
-import React from 'react';
-import { StyleSheet, View, Image, TouchableOpacity } from 'react-native';
-import { ThemedText } from '@/components/ui/themed-text';
 import { IconSymbol } from '@/components/ui/icon-symbol';
+import { ThemedText } from '@/components/ui/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { Trainer } from '@/types';
+import React from 'react';
+import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
+
+import { useRouter } from 'expo-router';
 
 interface TrainerCardProps {
     trainer: Trainer;
@@ -14,13 +16,21 @@ export function TrainerCard({ trainer, fullWidth }: TrainerCardProps) {
     const cardBg = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const secondaryColor = useThemeColor({}, 'secondary');
+    const router = useRouter();
+
+    const handlePress = () => {
+        router.push({ pathname: '/trainer/[id]', params: { id: trainer.id } });
+    };
 
     return (
-        <TouchableOpacity style={[
-            styles.container,
-            { backgroundColor: cardBg, borderColor },
-            fullWidth && styles.fullWidth
-        ]}>
+        <TouchableOpacity
+            onPress={handlePress}
+            style={[
+                styles.container,
+                { backgroundColor: cardBg, borderColor },
+                fullWidth && styles.fullWidth
+            ]}
+        >
             <Image
                 source={{ uri: trainer.avatar }}
                 style={[styles.avatar, fullWidth && styles.avatarFullWidth]}

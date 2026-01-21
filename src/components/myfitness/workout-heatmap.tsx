@@ -1,23 +1,9 @@
-import React from 'react';
-import { StyleSheet, View, ScrollView } from 'react-native';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { FitnessService } from '@/services/fitness.service';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
-// Generate mock data for the last 16 weeks (4 months)
-const generateHeatmapData = () => {
-    const data: number[][] = [];
-    for (let week = 0; week < 16; week++) {
-        const weekData: number[] = [];
-        for (let day = 0; day < 7; day++) {
-            // Random intensity 0-4 (0 = no workout, 4 = intense)
-            weekData.push(Math.floor(Math.random() * 5));
-        }
-        data.push(weekData);
-    }
-    return data;
-};
-
-const HEATMAP_DATA = generateHeatmapData();
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 const getColor = (intensity: number, accentColor: string) => {
@@ -26,7 +12,44 @@ const getColor = (intensity: number, accentColor: string) => {
     return `rgba(127, 86, 217, ${opacity})`;
 };
 
-export function WorkoutHeatmap() {
+interface WorkoutHeatmapProps {
+    userId?: string;
+}
+
+export function WorkoutHeatmap({ userId }: WorkoutHeatmapProps) {
+    const [heatmapData, setHeatmapData] = useState<number[][]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        if (!userId) return;
+
+        const loadHeatmap = async () => {
+            setLoading(true);
+            const { data } = await FitnessService.getHeatmapData(userId);
+            if (data) {
+                // Map database counts to the 16x7 grid
+                const grid: number[][] = [];
+                const now = new Date();
+
+                for (let w = 15; w >= 0; w--) {
+                    const weekData: number[] = [];
+                    for (let d = 0; d < 7; d++) {
+                        // Calculate date for this cell
+                        const date = new Date(now);
+                        date.setDate(date.getDate() - (w * 7 + (6 - d)));
+                        const dateString = date.toISOString().split('T')[0];
+                        weekData.push(data[dateString] || 0);
+                    }
+                    grid.push(weekData);
+                }
+                setHeatmapData(grid);
+            }
+            setLoading(false);
+        };
+
+        loadHeatmap();
+    }, [userId]);
+
     const textColor = useThemeColor({}, 'text');
     const secondaryColor = useThemeColor({}, 'secondary');
     const accentColor = useThemeColor({}, 'accent');
@@ -51,19 +74,25 @@ export function WorkoutHeatmap() {
                 {/* Heatmap grid */}
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.gridScroll}>
                     <View style={styles.grid}>
-                        {HEATMAP_DATA.map((week, weekIndex) => (
-                            <View key={weekIndex} style={styles.weekColumn}>
-                                {week.map((intensity, dayIndex) => (
-                                    <View
-                                        key={dayIndex}
-                                        style={[
-                                            styles.cell,
-                                            { backgroundColor: getColor(intensity, accentColor) }
-                                        ]}
-                                    />
-                                ))}
+                        {loading ? (
+                            <View style={{ height: 120, justifyContent: 'center', width: 300 }}>
+                                <ActivityIndicator color={accentColor} />
                             </View>
-                        ))}
+                        ) : (
+                            heatmapData.map((week, weekIndex) => (
+                                <View key={weekIndex} style={styles.weekColumn}>
+                                    {week.map((intensity, dayIndex) => (
+                                        <View
+                                            key={dayIndex}
+                                            style={[
+                                                styles.cell,
+                                                { backgroundColor: getColor(intensity, accentColor) }
+                                            ]}
+                                        />
+                                    ))}
+                                </View>
+                            ))
+                        )}
                     </View>
                 </ScrollView>
             </View>

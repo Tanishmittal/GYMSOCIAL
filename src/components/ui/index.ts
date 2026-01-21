@@ -7,4 +7,5 @@ export { IconSymbol } from './icon-symbol';
 export { default as ParallaxScrollView } from './parallax-scroll-view';
 export { ThemedText } from './themed-text';
 export { ThemedView } from './themed-view';
+export { EmptyState } from './empty-state';
 

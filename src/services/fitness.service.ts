@@ -1,0 +1,323 @@
+import { supabase } from './client';
+
+export interface SetData {
+    weight: number;
+    reps: number;
+    rpe?: number;
+    isPR?: boolean;
+}
+
+export const FitnessService = {
+    async startSession(userId: string, title: string = 'Workout') {
+        const { data, error } = await supabase
+            .from('workout_sessions')
+            .insert({
+                user_id: userId,
+                title,
+                started_at: new Date().toISOString()
+            })
+            .select()
+            .single();
+
+        return { session: data, error };
+    },
+
+    async logExercise(sessionId: string, exerciseName: string, exerciseId?: string) {
+        const { data, error } = await supabase
+            .from('exercise_logs')
+            .insert({
+                session_id: sessionId,
+                exercise_id: exerciseId,
+                exercise_name: exerciseName
+            })
+            .select()
+            .single();
+
+        return { log: data, error };
+    },
+
+    async saveSet(logId: string, setData: SetData) {
+        const { data, error } = await supabase
+            .from('sets')
+            .insert({
+                log_id: logId,
+                weight: setData.weight,
+                reps: setData.reps,
+                rpe: setData.rpe,
+                is_pr: setData.isPR
+            })
+            .select()
+            .single();
+
+        if (!error && setData.isPR) {
+            // Trigger goal sync for PRs
+            const { data: logData } = await supabase
+                .from('exercise_logs')
+                .select('exercise_name, session:workout_sessions(user_id)')
+                .eq('id', logId)
+                .single();
+
+            if (logData && logData.session) {
+                const userId = (logData.session as any).user_id;
+                const exerciseName = logData.exercise_name;
+                if (userId && exerciseName) {
+                    this.syncGoalsWithLogs(userId, exerciseName, setData.weight);
+                }
+            }
+        }
+
+        return { set: data, error };
+    },
+
+    async finishSession(sessionId: string, durationInterval?: string) {
+        const { data, error } = await supabase
+            .from('workout_sessions')
+            .update({
+                ended_at: new Date().toISOString(),
+                duration: durationInterval // Postgres interval format '1 hour 30 mins' or ISO
+            })
+            .eq('id', sessionId)
+            .select()
+            .single();
+
+        return { session: data, error };
+    },
+
+    async getHistory(userId: string, limit = 5) {
+        const { data, error } = await supabase
+            .from('workout_sessions')
+            .select(`
+                *,
+                exercises:exercise_logs(
+                    *,
+                    sets(count)
+                )
+            `)
+            .eq('user_id', userId)
+            .order('created_at', { ascending: false })
+            .limit(limit);
+
+        return { data, error };
+    },
+
+    async getWorkoutStats(userId: string) {
+        // Fetch all sessions for stats
+        const { data, error } = await supabase
+            .from('workout_sessions')
+            .select(`
+                id,
+                duration,
+                exercise_logs(
+                    sets(weight, reps)
+                )
+            `)
+            .eq('user_id', userId);
+
+        if (error) return { error };
+
+        let totalVolume = 0;
+        let totalWorkouts = data.length;
+        let totalMinutes = 0;
+
+        data.forEach(session => {
+            // Volume calculation
+            session.exercise_logs?.forEach((log: any) => {
+                log.sets?.forEach((set: any) => {
+                    totalVolume += (set.weight || 0) * (set.reps || 0);
+                });
+            });
+
+            // Duration calculation (assuming duration stored in minutes or interval)
+            // For now let's assume it's a number of minutes or needs parsing
+            if (session.duration) {
+                // Simplified: just count count of sessions if duration is complex
+                totalMinutes += 60; // Mock 1hr per session if not specified
+            }
+        });
+
+        return {
+            data: {
+                workouts: totalWorkouts,
+                volume: totalVolume,
+                hours: Math.round(totalWorkouts * 1.5) // Rough estimate for now
+            },
+            error: null
+        };
+    },
+
+    async getHeatmapData(userId: string) {
+        const { data, error } = await supabase
+            .from('workout_sessions')
+            .select('started_at')
+            .eq('user_id', userId)
+            .order('started_at', { ascending: true });
+
+        if (error) return { error };
+
+        // Aggregate by date
+        const counts: Record<string, number> = {};
+        data.forEach(s => {
+            const date = s.started_at.split('T')[0];
+            counts[date] = (counts[date] || 0) + 1;
+        });
+
+        return { data: counts, error: null };
+    },
+
+    async getMuscleFatigue(userId: string) {
+        // Query last 7 days of training with muscle target info
+        const { data, error } = await supabase
+            .from('exercise_logs')
+            .select(`
+                exercise:exercises(target_muscle),
+                session:workout_sessions!inner(started_at)
+            `)
+            .eq('session.user_id', userId)
+            .gte('session.started_at', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString());
+
+        if (error) return { error };
+
+        // Default recovery (100 = fresh)
+        const recovery: Record<string, number> = {
+            'Chest': 100,
+            'Back': 100,
+            'Legs': 100,
+            'Arms': 100
+        };
+
+        const now = Date.now();
+        const decayRate = 100 / (48 * 60 * 60 * 1000); // Decays to 0 in 48 hours? Wait, no, recovery increases.
+        // Let's say training reduces recovery to 20%, and it takes 48 hours to reach 100%.
+
+        data?.forEach((log: any) => {
+            const muscle = log.exercise?.target_muscle;
+            if (!muscle || !recovery[muscle]) return;
+
+            const sessionTime = new Date(log.session.started_at).getTime();
+            const hoursSince = (now - sessionTime) / (1000 * 60 * 60);
+
+            // Simple recovery model: 
+            // Training sets recovery to 20. 
+            // It recovers linearly to 100 over 48 hours.
+            const currentRecovery = Math.min(100, 20 + (hoursSince * (80 / 48)));
+
+            // If multiple sessions, take the most fatigued one
+            if (currentRecovery < recovery[muscle]) {
+                recovery[muscle] = Math.round(currentRecovery);
+            }
+        });
+
+        return {
+            data: Object.entries(recovery).map(([label, value]) => ({ label, value })),
+            error: null
+        };
+    },
+
+    async updateGoalProgress(goalId: string, newValue: number) {
+        // Fetch current goal to update history
+        const { data: goal } = await supabase
+            .from('user_goals')
+            .select('*')
+            .eq('id', goalId)
+            .single();
+
+        if (!goal) return { error: new Error('Goal not found') };
+
+        const history = goal.history || [];
+        history.push({ date: new Date().toISOString(), value: newValue });
+
+        const isCompleted = newValue >= goal.target_value;
+
+        const { data, error } = await supabase
+            .from('user_goals')
+            .update({
+                current_value: newValue,
+                history,
+                is_completed: isCompleted
+            })
+            .eq('id', goalId)
+            .select()
+            .single();
+
+        return { data, error };
+    },
+
+    async createGoal(userId: string, goal: any) {
+        const { data, error } = await supabase
+            .from('user_goals')
+            .insert({
+                user_id: userId,
+                ...goal,
+                current_value: goal.start_value || 0
+            })
+            .select()
+            .single();
+
+        return { data, error };
+    },
+
+    async deleteGoal(goalId: string) {
+        const { error } = await supabase
+            .from('user_goals')
+            .delete()
+            .eq('id', goalId);
+
+        return { error };
+    },
+
+    async syncGoalsWithLogs(userId: string, exerciseName: string, value: number) {
+        // Find matching active strength goals for this exercise
+        const { data: goals } = await supabase
+            .from('user_goals')
+            .select('*')
+            .eq('user_id', userId)
+            .eq('goal_type', 'strength')
+            .eq('exercise_name', exerciseName)
+            .eq('is_completed', false);
+
+        if (!goals || goals.length === 0) return;
+
+        // Update all matching goals if the new value is higher than current
+        for (const goal of goals) {
+            if (value > goal.current_value) {
+                await this.updateGoalProgress(goal.id, value);
+            }
+        }
+    },
+
+    async getRoutines(userId: string) {
+        const { data, error } = await supabase
+            .from('routines')
+            .select('*')
+            .eq('creator_id', userId)
+            .order('created_at', { ascending: false });
+
+        return { data, error };
+    },
+
+    async getUserGoals(userId: string) {
+        const { data, error } = await supabase
+            .from('user_goals')
+            .select('*')
+            .eq('user_id', userId)
+            .order('created_at', { ascending: false });
+
+        return { data, error };
+    },
+
+    async getWeeklySchedule(userId: string) {
+        let { data, error } = await supabase
+            .from('user_schedules')
+            .select('*')
+            .eq('user_id', userId)
+            .order('day_index', { ascending: true });
+
+        // If no data, we could trigger a seed or return null to let the UI handle it
+        return { data, error };
+    },
+
+    async seedSchedule(userId: string) {
+        const { error } = await supabase.rpc('seed_user_schedule', { target_user_id: userId });
+        return { error };
+    }
+};

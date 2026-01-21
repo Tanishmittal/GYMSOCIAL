@@ -1,9 +1,12 @@
 import { ThemedText } from '@/components/ui/themed-text';
 import { ThemedView } from '@/components/ui/themed-view';
+import { NUTRITION_DEFAULTS } from '@/constants/config';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { useAuth } from '@/services/auth-context';
+import { MealLog, NutritionService } from '@/services/nutrition.service';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
     ScrollView,
     StyleSheet,
@@ -12,26 +15,63 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-
-
 interface Meal {
     id: string;
     name: string;
     calories: number;
     protein: number;
+    type: string;
 }
 
-const INITIAL_MEALS = [
-    { id: '1', name: 'Eggs & Avocado Toast', calories: 450, protein: 24, type: 'Breakfast' },
-    { id: '2', name: 'Chicken Breast & Rice', calories: 600, protein: 45, type: 'Lunch' },
-];
+function MacroItem({ label, value, target, unit, color }: any) {
+    const percent = Math.min((parseInt(value) / parseInt(target)) * 100, 100);
+    return (
+        <View style={styles.macroItemRow}>
+            <View style={styles.macroInfo}>
+                <ThemedText style={styles.macroLabel}>{label}</ThemedText>
+                <ThemedText style={styles.macroValue}>{value}/{target}{unit}</ThemedText>
+            </View>
+            <View style={styles.progressBarBase}>
+                <View style={[styles.progressBarFill, { width: `${percent}%`, backgroundColor: color }]} />
+            </View>
+        </View>
+    );
+}
 
 export default function LogNutritionScreen() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
+    const { user } = useAuth();
 
     const [waterGlasses, setWaterGlasses] = useState(4);
-    const [meals, setMeals] = useState(INITIAL_MEALS);
+    const [meals, setMeals] = useState<MealLog[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    const today = new Date().toISOString().split('T')[0];
+
+    useEffect(() => {
+        if (!user) return;
+
+        const loadNutrition = async () => {
+            setLoading(true);
+            const { data } = await NutritionService.getDailyLogs(user.id, today);
+            if (data) setMeals(data);
+            setLoading(false);
+        };
+
+        loadNutrition();
+    }, [user, today]);
+
+    const stats = useMemo(() => {
+        return meals.reduce((acc, log) => ({
+            calories: acc.calories + log.calories,
+            protein: acc.protein + log.protein,
+            carbs: acc.carbs + log.carbs,
+            fats: acc.fats + log.fats
+        }), { calories: 0, protein: 0, carbs: 0, fats: 0 });
+    }, [meals]);
+
+    const totalCals = stats.calories;
 
     const primaryColor = useThemeColor({}, 'primary');
     const backgroundColor = useThemeColor({}, 'background');
@@ -40,9 +80,8 @@ export default function LogNutritionScreen() {
     const secondaryText = useThemeColor({}, 'secondary');
     const accentColor = useThemeColor({}, 'accent');
 
-    const totalCals = meals.reduce((sum, m) => sum + m.calories, 0);
-    const targetCals = 2500;
-    const progressPercent = (totalCals / targetCals) * 100;
+    const targetCals = NUTRITION_DEFAULTS.targetCalories;
+    const progressPercent = Math.min((totalCals / targetCals) * 100, 100);
 
     return (
         <ThemedView style={styles.container}>
@@ -72,9 +111,9 @@ export default function LogNutritionScreen() {
                         </View>
 
                         <View style={styles.macrosList}>
-                            <MacroItem label="Protein" value="124" target="180" unit="g" color="#F04438" />
-                            <MacroItem label="Carbs" value="185" target="250" unit="g" color="#12B76A" />
-                            <MacroItem label="Fats" value="52" target="80" unit="g" color="#FDB022" />
+                            <MacroItem label="Protein" value={stats.protein.toString()} target={NUTRITION_DEFAULTS.targetProtein.toString()} unit="g" color="#F04438" />
+                            <MacroItem label="Carbs" value={stats.carbs.toString()} target={NUTRITION_DEFAULTS.targetCarbs.toString()} unit="g" color="#12B76A" />
+                            <MacroItem label="Fats" value={stats.fats.toString()} target={NUTRITION_DEFAULTS.targetFats.toString()} unit="g" color="#FDB022" />
                         </View>
                     </View>
                 </View>
@@ -83,7 +122,7 @@ export default function LogNutritionScreen() {
                 <View style={styles.section}>
                     <View style={styles.sectionHeader}>
                         <ThemedText style={styles.sectionTitle}>Water Tracker</ThemedText>
-                        <ThemedText style={{ color: secondaryText }}>{waterGlasses * 250}ml / 3000ml</ThemedText>
+                        <ThemedText style={{ color: secondaryText }}>{waterGlasses * 250}ml / {NUTRITION_DEFAULTS.waterGoalMl}ml</ThemedText>
                     </View>
                     <View style={styles.waterRow}>
                         {Array.from({ length: 12 }).map((_, i) => (
@@ -109,7 +148,7 @@ export default function LogNutritionScreen() {
                     <ThemedText style={styles.sectionTitle}>Today&apos;s Meals</ThemedText>
 
                     {['Breakfast', 'Lunch', 'Dinner', 'Snacks'].map((mealType) => {
-                        const mealItems = meals.filter(m => m.type === mealType);
+                        const mealItems = meals.filter(m => m.meal_type === mealType);
                         return (
                             <View key={mealType} style={styles.mealGroup}>
                                 <View style={styles.mealHeader}>
@@ -120,7 +159,7 @@ export default function LogNutritionScreen() {
                                 </View>
 
                                 {mealItems.length > 0 ? (
-                                    mealItems.map(item => (
+                                    mealItems.map((item) => (
                                         <View key={item.id} style={[styles.mealItem, { borderBottomColor: borderColor }]}>
                                             <View>
                                                 <ThemedText style={styles.mealName}>{item.name}</ThemedText>
@@ -145,20 +184,6 @@ export default function LogNutritionScreen() {
     );
 }
 
-function MacroItem({ label, value, target, unit, color }: any) {
-    const percent = Math.min((parseInt(value) / parseInt(target)) * 100, 100);
-    return (
-        <View style={styles.macroItemRow}>
-            <View style={styles.macroInfo}>
-                <ThemedText style={styles.macroLabel}>{label}</ThemedText>
-                <ThemedText style={styles.macroValue}>{value}/{target}{unit}</ThemedText>
-            </View>
-            <View style={styles.progressBarBase}>
-                <View style={[styles.progressBarFill, { width: `${percent}%`, backgroundColor: color }]} />
-            </View>
-        </View>
-    );
-}
 
 const styles = StyleSheet.create({
     container: {

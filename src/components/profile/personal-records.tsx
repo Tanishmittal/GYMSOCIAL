@@ -1,7 +1,9 @@
-import React from 'react';
-import { StyleSheet, View, ScrollView, Pressable } from 'react-native';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { ProfileService } from '@/services/profile.service';
+import { useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 interface RecordItem {
     id: string;
@@ -11,13 +13,28 @@ interface RecordItem {
     date: string;
 }
 
-const RECORDS: RecordItem[] = [
-    { id: '1', exercise: 'BENCH PRESS', value: '225', unit: 'lbs', date: 'OCT 2023' },
-    { id: '2', exercise: 'DEADLIFT', value: '405', unit: 'lbs', date: 'NOV 2023' },
-    { id: '3', exercise: '5K RUN', value: '21:40', unit: '', date: 'SEP 2023' },
-];
+interface PersonalRecordsProps {
+    userId?: string;
+}
 
-export function PersonalRecords() {
+export function PersonalRecords({ userId }: PersonalRecordsProps) {
+    const router = useRouter();
+    const [records, setRecords] = useState<RecordItem[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        if (!userId) return;
+
+        const loadPRs = async () => {
+            setLoading(true);
+            const { data } = await ProfileService.getUserPRs(userId);
+            if (data) setRecords(data as RecordItem[]);
+            setLoading(false);
+        };
+
+        loadPRs();
+    }, [userId]);
+
     const cardBg = useThemeColor({}, 'card');
     const border = useThemeColor({}, 'border');
     const secondaryColor = useThemeColor({}, 'secondary');
@@ -36,16 +53,26 @@ export function PersonalRecords() {
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.scrollContent}
             >
-                {RECORDS.map((record) => (
-                    <View key={record.id} style={[styles.recordCard, { backgroundColor: cardBg, borderColor: border }]}>
-                        <ThemedText style={[styles.exerciseLabel, { color: secondaryColor }]}>{record.exercise}</ThemedText>
-                        <View style={styles.valueRow}>
-                            <ThemedText style={styles.recordValue}>{record.value}</ThemedText>
-                            {record.unit ? <ThemedText style={[styles.recordUnit, { color: secondaryColor }]}>{record.unit}</ThemedText> : null}
-                        </View>
-                        <ThemedText style={styles.recordDate}>{record.date}</ThemedText>
-                    </View>
-                ))}
+                {loading ? (
+                    <ActivityIndicator style={{ padding: 20 }} />
+                ) : records.length === 0 ? (
+                    <ThemedText style={{ paddingHorizontal: 20, opacity: 0.6 }}>No records yet</ThemedText>
+                ) : (
+                    records.map((record) => (
+                        <Pressable
+                            key={record.id}
+                            style={[styles.recordCard, { backgroundColor: cardBg, borderColor: border }]}
+                            onPress={() => router.push({ pathname: '/record/[id]', params: { id: record.id, name: record.exercise } })}
+                        >
+                            <ThemedText style={[styles.exerciseLabel, { color: secondaryColor }]}>{record.exercise}</ThemedText>
+                            <View style={styles.valueRow}>
+                                <ThemedText style={styles.recordValue}>{record.value}</ThemedText>
+                                {record.unit ? <ThemedText style={[styles.recordUnit, { color: secondaryColor }]}>{record.unit}</ThemedText> : null}
+                            </View>
+                            <ThemedText style={styles.recordDate}>{record.date}</ThemedText>
+                        </Pressable>
+                    ))
+                )}
             </ScrollView>
         </View>
     );

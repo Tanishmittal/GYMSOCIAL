@@ -1,9 +1,9 @@
-import React from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { Avatar } from '@/components/ui/avatar';
+import { IconSymbol } from '@/components/ui/icon-symbol';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { IconSymbol } from '@/components/ui/icon-symbol';
+import React from 'react';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 
 interface StoryCircleProps {
     user?: {
@@ -11,14 +11,17 @@ interface StoryCircleProps {
         avatar: string;
     };
     isAddButton?: boolean;
+    onPress?: () => void;
 }
 
-export function StoryCircle({ user, isAddButton = false }: StoryCircleProps) {
+export function StoryCircle({ user, isAddButton = false, onPress }: StoryCircleProps) {
     const accentColor = useThemeColor({}, 'accent');
     const textColor = useThemeColor({}, 'secondary');
 
+    if (!isAddButton && !user) return null;
+
     return (
-        <TouchableOpacity style={styles.container}>
+        <TouchableOpacity style={styles.container} onPress={onPress}>
             <View style={[
                 styles.avatarContainer,
                 !isAddButton && { borderColor: accentColor, borderWidth: 2 }

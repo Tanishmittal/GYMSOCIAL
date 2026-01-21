@@ -1,10 +1,12 @@
 import { ThemedText } from '@/components/ui/themed-text';
 import { ThemedView } from '@/components/ui/themed-view';
+import { EmptyState } from '@/components/ui/empty-state';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+    ActivityIndicator,
     Image,
     ScrollView,
     StyleSheet,
@@ -13,70 +15,17 @@ import {
     View
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-interface Conversation {
-    id: string;
-    user: {
-        name: string;
-        avatar: string;
-        isOnline: boolean;
-    };
-    lastMessage: string;
-    time: string;
-    unreadCount: number;
-}
-
-const MOCK_CONVERSATIONS: Conversation[] = [
-    {
-        id: '1',
-        user: {
-            name: 'Sarah Wilson',
-            avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=200',
-            isOnline: true
-        },
-        lastMessage: 'Definitely down for legs tomorrow! 🦵',
-        time: '2m',
-        unreadCount: 2
-    },
-    {
-        id: '2',
-        user: {
-            name: 'Alex Johnson',
-            avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200',
-            isOnline: false
-        },
-        lastMessage: 'What\'s your routine for chest day?',
-        time: '45m',
-        unreadCount: 0
-    },
-    {
-        id: '3',
-        user: {
-            name: 'David Smith',
-            avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=200',
-            isOnline: true
-        },
-        lastMessage: 'Bro, you killed that PR! 🔥',
-        time: '2h',
-        unreadCount: 0
-    },
-    {
-        id: '4',
-        user: {
-            name: 'Iron Paradise Gym',
-            avatar: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=200',
-            isOnline: true
-        },
-        lastMessage: 'New class scheduled: Powerlifting 101',
-        time: '5h',
-        unreadCount: 0
-    }
-];
+import { useAuth } from '@/services/auth-context';
+import { ConversationItem, MessagesService } from '@/services/messages.service';
 
 export default function MessagesInboxScreen() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
     const [search, setSearch] = useState('');
+    const { user, loading: authLoading } = useAuth();
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [conversations, setConversations] = useState<ConversationItem[]>([]);
 
     const primaryColor = useThemeColor({}, 'primary');
     const backgroundColor = useThemeColor({}, 'background');
@@ -84,6 +33,41 @@ export default function MessagesInboxScreen() {
     const textColor = useThemeColor({}, 'text');
     const borderColor = useThemeColor({}, 'border');
     const secondaryText = useThemeColor({}, 'secondary');
+
+    useEffect(() => {
+        if (authLoading) return;
+        if (!user) {
+            setLoading(false);
+            setConversations([]);
+            return;
+        }
+
+        let mounted = true;
+        (async () => {
+            setLoading(true);
+            setError(null);
+            const res = await MessagesService.listConversations(200);
+            if (!mounted) return;
+            if (res.error) {
+                // @ts-ignore
+                setError(res.error.message || 'Failed to load messages');
+                setConversations([]);
+            } else {
+                setConversations(res.data ?? []);
+            }
+            setLoading(false);
+        })();
+
+        return () => {
+            mounted = false;
+        };
+    }, [authLoading, user?.id]);
+
+    const filtered = useMemo(() => {
+        const q = search.trim().toLowerCase();
+        if (!q) return conversations;
+        return conversations.filter((c) => c.user.name.toLowerCase().includes(q));
+    }, [conversations, search]);
 
     return (
         <ThemedView style={styles.container}>
@@ -111,42 +95,77 @@ export default function MessagesInboxScreen() {
             </View>
 
             <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-                {/* Active Conversations */}
-                {MOCK_CONVERSATIONS.map((conv) => (
-                    <TouchableOpacity
-                        key={conv.id}
-                        style={[styles.convItem, { borderBottomColor: borderColor }]}
-                        onPress={() => router.push(`/messages/${conv.id}`)}
-                    >
-                        <View style={styles.avatarWrapper}>
-                            <Image source={{ uri: conv.user.avatar }} style={styles.avatar} />
-                            {conv.user.isOnline && (
-                                <View style={[styles.onlineIndicator, { borderColor: backgroundColor }]} />
-                            )}
-                        </View>
-
-                        <View style={styles.convContent}>
-                            <View style={styles.convHeader}>
-                                <ThemedText style={styles.userName}>{conv.user.name}</ThemedText>
-                                <ThemedText style={[styles.timeText, { color: secondaryText }]}>{conv.time}</ThemedText>
-                            </View>
-                            <View style={styles.convFooter}>
-                                <ThemedText
-                                    style={[styles.lastMessage, conv.unreadCount > 0 && { fontWeight: '600', color: textColor }]}
-                                    numberOfLines={1}
-                                >
-                                    {conv.lastMessage}
-                                </ThemedText>
-                                {conv.unreadCount > 0 && (
-                                    <View style={[styles.unreadBadge, { backgroundColor: primaryColor }]}>
-                                        <ThemedText style={styles.unreadText}>{conv.unreadCount}</ThemedText>
-                                    </View>
+                {authLoading || loading ? (
+                    <View style={styles.loadingContainer}>
+                        <ActivityIndicator size="large" />
+                        <ThemedText style={styles.loadingText}>Loading messages...</ThemedText>
+                    </View>
+                ) : !user ? (
+                    <EmptyState
+                        title="Sign in to view messages"
+                        description="Your conversations will appear here once you’re signed in."
+                    />
+                ) : error ? (
+                    <EmptyState
+                        title="Couldn’t load messages"
+                        description={error}
+                        actionLabel="Retry"
+                        onActionPress={async () => {
+                            setLoading(true);
+                            setError(null);
+                            const res = await MessagesService.listConversations(200);
+                            if (res.error) {
+                                // @ts-ignore
+                                setError(res.error.message || 'Failed to load messages');
+                                setConversations([]);
+                            } else {
+                                setConversations(res.data ?? []);
+                            }
+                            setLoading(false);
+                        }}
+                    />
+                ) : filtered.length === 0 ? (
+                    <EmptyState
+                        title="No conversations yet"
+                        description="Start chatting with a friend or trainer."
+                    />
+                ) : (
+                    filtered.map((conv) => (
+                        <TouchableOpacity
+                            key={conv.id}
+                            style={[styles.convItem, { borderBottomColor: borderColor }]}
+                            onPress={() => router.push(`/messages/${conv.id}`)}
+                        >
+                            <View style={styles.avatarWrapper}>
+                                <Image source={{ uri: conv.user.avatar }} style={styles.avatar} />
+                                {conv.user.isOnline && (
+                                    <View style={[styles.onlineIndicator, { borderColor: backgroundColor }]} />
                                 )}
                             </View>
-                        </View>
-                        <Ionicons name="chevron-forward" size={16} color={borderColor} />
-                    </TouchableOpacity>
-                ))}
+
+                            <View style={styles.convContent}>
+                                <View style={styles.convHeader}>
+                                    <ThemedText style={styles.userName}>{conv.user.name}</ThemedText>
+                                    <ThemedText style={[styles.timeText, { color: secondaryText }]}>{conv.time}</ThemedText>
+                                </View>
+                                <View style={styles.convFooter}>
+                                    <ThemedText
+                                        style={[styles.lastMessage, conv.unreadCount > 0 && { fontWeight: '600', color: textColor }]}
+                                        numberOfLines={1}
+                                    >
+                                        {conv.lastMessage}
+                                    </ThemedText>
+                                    {conv.unreadCount > 0 && (
+                                        <View style={[styles.unreadBadge, { backgroundColor: primaryColor }]}>
+                                            <ThemedText style={styles.unreadText}>{conv.unreadCount}</ThemedText>
+                                        </View>
+                                    )}
+                                </View>
+                            </View>
+                            <Ionicons name="chevron-forward" size={16} color={borderColor} />
+                        </TouchableOpacity>
+                    ))
+                )}
             </ScrollView>
         </ThemedView>
     );
@@ -155,6 +174,15 @@ export default function MessagesInboxScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
+    },
+    loadingContainer: {
+        paddingHorizontal: 20,
+        paddingTop: 20,
+        alignItems: 'center',
+        gap: 12,
+    },
+    loadingText: {
+        opacity: 0.7,
     },
     header: {
         flexDirection: 'row',

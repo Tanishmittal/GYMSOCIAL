@@ -1,33 +1,26 @@
-import React, { useState } from 'react';
-import { StyleSheet, View, Pressable, ScrollView } from 'react-native';
+import { IconSymbol } from '@/components/ui/icon-symbol';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { IconSymbol } from '@/components/ui/icon-symbol';
+import { FitnessService } from '@/services/fitness.service';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-const EXERCISE_SPLIT = [
-    { day: 'Mon', label: 'Push', muscles: 'Chest, Shoulders, Triceps', icon: 'dumbbell.fill' },
-    { day: 'Tue', label: 'Pull', muscles: 'Back, Biceps', icon: 'dumbbell.fill' },
-    { day: 'Wed', label: 'Legs', muscles: 'Quads, Hamstrings, Glutes', icon: 'dumbbell.fill' },
-    { day: 'Thu', label: 'Push', muscles: 'Chest, Shoulders, Triceps', icon: 'dumbbell.fill' },
-    { day: 'Fri', label: 'Pull', muscles: 'Back, Biceps', icon: 'dumbbell.fill' },
-    { day: 'Sat', label: 'Legs', muscles: 'Quads, Hamstrings, Glutes', icon: 'dumbbell.fill' },
-    { day: 'Sun', label: 'Rest', muscles: 'Active Recovery', icon: 'heart.fill' },
-];
+interface WeeklySplitProps {
+    userId?: string;
+}
 
-const FOOD_PLAN = [
-    { day: 'Mon', label: 'High Carb', calories: '2800', protein: '180g', icon: 'bolt.fill' },
-    { day: 'Tue', label: 'Moderate', calories: '2500', protein: '200g', icon: 'star.fill' },
-    { day: 'Wed', label: 'High Carb', calories: '2800', protein: '180g', icon: 'bolt.fill' },
-    { day: 'Thu', label: 'Moderate', calories: '2500', protein: '200g', icon: 'star.fill' },
-    { day: 'Fri', label: 'Moderate', calories: '2500', protein: '200g', icon: 'star.fill' },
-    { day: 'Sat', label: 'High Carb', calories: '2800', protein: '180g', icon: 'bolt.fill' },
-    { day: 'Sun', label: 'Low Carb', calories: '2200', protein: '220g', icon: 'heart.fill' },
-];
-
-export function WeeklySplit() {
+export function WeeklySplit({ userId }: WeeklySplitProps) {
     const [activeTab, setActiveTab] = useState<'exercise' | 'food'>('exercise');
+    const [selectedDayIndex, setSelectedDayIndex] = useState<number | null>(null);
+    const [schedule, setSchedule] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    // JS Sunday is 0, Monday is 1... Our array is Mon-Sun
+    const rawDay = new Date().getDay();
+    const todayIndex = rawDay === 0 ? 6 : rawDay - 1;
+
     const textColor = useThemeColor({}, 'text');
     const secondaryColor = useThemeColor({}, 'secondary');
     const cardBg = useThemeColor({}, 'card');
@@ -35,7 +28,56 @@ export function WeeklySplit() {
     const accentColor = useThemeColor({}, 'accent');
     const badgeBg = useThemeColor({}, 'badgeBg');
 
-    const data = activeTab === 'exercise' ? EXERCISE_SPLIT : FOOD_PLAN;
+    const fetchSchedule = useCallback(async () => {
+        if (!userId) return;
+        setLoading(true);
+        const { data, error } = await FitnessService.getWeeklySchedule(userId);
+        if (data && data.length > 0) {
+            setSchedule(data);
+        } else {
+            setSchedule([]);
+        }
+        setLoading(false);
+    }, [userId]);
+
+    useEffect(() => {
+        fetchSchedule();
+    }, [fetchSchedule]);
+
+    const handleSeed = async () => {
+        if (!userId) return;
+        setLoading(true);
+        const { error } = await FitnessService.seedSchedule(userId);
+        if (!error) {
+            fetchSchedule();
+        } else {
+            setLoading(false);
+        }
+    };
+
+    const getDayData = (index: number) => {
+        const item = schedule.find(s => s.day_index === index);
+        if (!item) return null;
+
+        if (activeTab === 'exercise') {
+            return {
+                day: DAYS[index],
+                label: item.ex_label,
+                muscles: item.ex_muscles,
+                icon: item.ex_icon,
+                details: item.ex_details || []
+            };
+        } else {
+            return {
+                day: DAYS[index],
+                label: item.nut_label,
+                calories: item.nut_calories,
+                protein: item.nut_protein,
+                icon: item.nut_icon,
+                details: item.nut_details || []
+            };
+        }
+    };
 
     return (
         <View style={[styles.container, { backgroundColor: cardBg, borderColor: border }]}>
@@ -58,7 +100,7 @@ export function WeeklySplit() {
                     style={[styles.tab, activeTab === 'food' && { backgroundColor: cardBg }]}
                     onPress={() => setActiveTab('food')}
                 >
-                    <IconSymbol name="heart.fill" size={16} color={activeTab === 'food' ? accentColor : secondaryColor} />
+                    <IconSymbol name="bolt.fill" size={16} color={activeTab === 'food' ? accentColor : secondaryColor} />
                     <ThemedText style={[styles.tabText, { color: activeTab === 'food' ? textColor : secondaryColor }]}>
                         Nutrition
                     </ThemedText>
@@ -66,31 +108,107 @@ export function WeeklySplit() {
             </View>
 
             {/* Content */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-                {data.map((item, index) => (
-                    <View key={index} style={[styles.dayCard, { borderColor: border }]}>
-                        <ThemedText style={[styles.dayLabel, { color: secondaryColor }]}>{item.day}</ThemedText>
-                        <View style={[styles.iconCircle, { backgroundColor: accentColor + '20' }]}>
-                            <IconSymbol name={item.icon as any} size={18} color={accentColor} />
-                        </View>
-                        <ThemedText style={[styles.splitLabel, { color: textColor }]}>{item.label}</ThemedText>
-                        {activeTab === 'exercise' ? (
-                            <ThemedText style={[styles.detailText, { color: secondaryColor }]} numberOfLines={2}>
-                                {(item as typeof EXERCISE_SPLIT[0]).muscles}
-                            </ThemedText>
-                        ) : (
-                            <View>
-                                <ThemedText style={[styles.detailText, { color: secondaryColor }]}>
-                                    {(item as typeof FOOD_PLAN[0]).calories} cal
-                                </ThemedText>
-                                <ThemedText style={[styles.detailText, { color: secondaryColor }]}>
-                                    {(item as typeof FOOD_PLAN[0]).protein} protein
-                                </ThemedText>
-                            </View>
+            <View style={{ minHeight: 140 }}>
+                {loading ? (
+                    <View style={styles.loadingContainer}>
+                        <ActivityIndicator color={accentColor} />
+                    </View>
+                ) : schedule.length === 0 ? (
+                    <View style={styles.emptyContainer}>
+                        <ThemedText style={styles.emptyText}>No schedule found.</ThemedText>
+                        <Pressable style={[styles.seedButton, { backgroundColor: accentColor }]} onPress={handleSeed}>
+                            <ThemedText style={styles.seedButtonText}>Load Defaults</ThemedText>
+                        </Pressable>
+                    </View>
+                ) : (
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+                        {DAYS.map((day, index) => {
+                            const item = getDayData(index);
+                            if (!item) return null;
+                            return (
+                                <Pressable
+                                    key={index}
+                                    style={[
+                                        styles.dayCard,
+                                        { borderColor: border },
+                                        index === todayIndex && { borderColor: accentColor, borderWidth: 2, backgroundColor: accentColor + '05' }
+                                    ]}
+                                    onPress={() => setSelectedDayIndex(index)}
+                                >
+                                    <View style={styles.cardHeader}>
+                                        <ThemedText style={[styles.dayLabel, { color: index === todayIndex ? accentColor : secondaryColor }]}>
+                                            {item.day}
+                                            {index === todayIndex && " • TODAY"}
+                                        </ThemedText>
+                                    </View>
+                                    <View style={[styles.iconCircle, { backgroundColor: accentColor + '20' }]}>
+                                        <IconSymbol name={item.icon as any} size={18} color={accentColor} />
+                                    </View>
+                                    <ThemedText style={[styles.splitLabel, { color: textColor }]}>{item.label}</ThemedText>
+                                    {activeTab === 'exercise' ? (
+                                        <ThemedText style={[styles.detailText, { color: secondaryColor }]} numberOfLines={2}>
+                                            {item.muscles}
+                                        </ThemedText>
+                                    ) : (
+                                        <View>
+                                            <ThemedText style={[styles.detailText, { color: secondaryColor }]}>
+                                                {item.calories} cal
+                                            </ThemedText>
+                                            <ThemedText style={[styles.detailText, { color: secondaryColor }]}>
+                                                {item.protein} protein
+                                            </ThemedText>
+                                        </View>
+                                    )}
+                                </Pressable>
+                            );
+                        })}
+                    </ScrollView>
+                )}
+            </View>
+
+            {/* Detail Modal */}
+            <Modal
+                visible={selectedDayIndex !== null}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setSelectedDayIndex(null)}
+            >
+                <Pressable style={styles.modalOverlay} onPress={() => setSelectedDayIndex(null)}>
+                    <View style={[styles.modalContent, { backgroundColor: cardBg }]}>
+                        {selectedDayIndex !== null && getDayData(selectedDayIndex) && (
+                            <>
+                                <View style={styles.modalHeader}>
+                                    <View>
+                                        <ThemedText style={styles.modalDay}>{getDayData(selectedDayIndex)?.day} Details</ThemedText>
+                                        <ThemedText style={[styles.modalTitle, { color: accentColor }]}>
+                                            {getDayData(selectedDayIndex)?.label}
+                                        </ThemedText>
+                                    </View>
+                                    <Pressable onPress={() => setSelectedDayIndex(null)}>
+                                        <IconSymbol name="xmark" size={28} color={secondaryColor} />
+                                    </Pressable>
+                                </View>
+
+                                <View style={styles.detailsList}>
+                                    {getDayData(selectedDayIndex)?.details.map((detail: string, i: number) => (
+                                        <View key={i} style={styles.detailItem}>
+                                            <IconSymbol name="checkmark" size={16} color={accentColor} />
+                                            <ThemedText style={styles.detailItemText}>{detail}</ThemedText>
+                                        </View>
+                                    ))}
+                                </View>
+
+                                <Pressable
+                                    style={[styles.modalButton, { backgroundColor: accentColor }]}
+                                    onPress={() => setSelectedDayIndex(null)}
+                                >
+                                    <ThemedText style={styles.modalButtonText}>Close</ThemedText>
+                                </Pressable>
+                            </>
                         )}
                     </View>
-                ))}
-            </ScrollView>
+                </Pressable>
+            </Modal>
         </View>
     );
 }
@@ -164,4 +282,92 @@ const styles = StyleSheet.create({
         textAlign: 'center',
         lineHeight: 14,
     },
+    cardHeader: {
+        width: '100%',
+        alignItems: 'center',
+    },
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.6)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 20,
+    },
+    modalContent: {
+        width: '100%',
+        maxWidth: 400,
+        borderRadius: 24,
+        padding: 24,
+        elevation: 5,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.25,
+        shadowRadius: 3.84,
+    },
+    modalHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+        marginBottom: 20,
+    },
+    modalDay: {
+        fontSize: 14,
+        fontWeight: '700',
+        opacity: 0.6,
+        textTransform: 'uppercase',
+    },
+    modalTitle: {
+        fontSize: 24,
+        fontWeight: '900',
+    },
+    detailsList: {
+        gap: 12,
+        marginBottom: 24,
+    },
+    detailItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+    },
+    detailItemText: {
+        fontSize: 15,
+        fontWeight: '600',
+    },
+    modalButton: {
+        height: 50,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    modalButtonText: {
+        color: '#FFF',
+        fontSize: 16,
+        fontWeight: '800',
+    },
+    loadingContainer: {
+        height: 140,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    emptyContainer: {
+        height: 140,
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: 12,
+    },
+    emptyText: {
+        fontSize: 14,
+        opacity: 0.6,
+        fontWeight: '600',
+    },
+    seedButton: {
+        paddingHorizontal: 20,
+        paddingVertical: 10,
+        borderRadius: 12,
+    },
+    seedButtonText: {
+        color: '#FFF',
+        fontSize: 14,
+        fontWeight: '700',
+    }
 });

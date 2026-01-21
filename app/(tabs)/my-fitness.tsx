@@ -1,5 +1,6 @@
+import { GoalUpdateModal } from '@/components/myfitness/goal-update-modal';
+import { NewGoalModal } from '@/components/myfitness/new-goal-modal';
 import { PrSection } from '@/components/myfitness/pr-section';
-import { RoutineCard } from '@/components/myfitness/routine-card';
 import { StatsOverview } from '@/components/myfitness/stats-overview';
 import { WeeklySplit } from '@/components/myfitness/weekly-split';
 import { WorkoutHeatmap } from '@/components/myfitness/workout-heatmap';
@@ -9,15 +10,15 @@ import { useThemeColor } from '@/hooks/use-theme-color';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle, useWindowDimensions } from 'react-native';
 
-const MY_ROUTINES = [
-    { id: '1', title: 'Push Day (A)', exercisesCount: 6, lastPerformed: '2 days ago' },
-    { id: '2', title: 'Pull Day (A)', exercisesCount: 7, lastPerformed: 'Yesterday' },
-    { id: '3', title: 'Legs - Squat Focus', exercisesCount: 5, lastPerformed: '4 days ago' },
-];
+interface BentoBoxProps {
+    children: React.ReactNode;
+    style?: StyleProp<ViewStyle>;
+    title?: string;
+}
 
-const BentoBox = ({ children, style, title }: any) => {
+const BentoBox = ({ children, style, title }: BentoBoxProps) => {
     const cardColor = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     return (
@@ -28,12 +29,65 @@ const BentoBox = ({ children, style, title }: any) => {
     );
 };
 
+
+import { useAuth } from '@/services/auth-context';
+import { FitnessService } from '@/services/fitness.service';
+import { NutritionService } from '@/services/nutrition.service';
+import { useEffect, useState } from 'react';
+
 export default function MyFitnessScreen() {
     const router = useRouter();
+    const { user } = useAuth();
     const { width } = useWindowDimensions();
     const primaryColor = useThemeColor({}, 'primary');
     const secondaryText = useThemeColor({}, 'secondary');
     const borderColor = useThemeColor({}, 'border');
+    const badgeBg = useThemeColor({}, 'badgeBg');
+
+    const [nutritionStats, setNutritionStats] = useState({ calories: 0, water: 0 });
+    const [fatigue, setFatigue] = useState<{ label: string; value: number }[]>([]);
+    const [goals, setGoals] = useState<{ id: string; title: string; target_value: number; current_value: number; unit: string }[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [updateModalVisible, setUpdateModalVisible] = useState(false);
+    const [newGoalModalVisible, setNewGoalModalVisible] = useState(false);
+    const [selectedGoal, setSelectedGoal] = useState<any>(null);
+
+    const loadDashboardData = async () => {
+        if (!user) return;
+        setLoading(true);
+        const today = new Date().toISOString().split('T')[0];
+
+        try {
+            const [nutritionRes, fatigueRes, goalsRes] = await Promise.all([
+                NutritionService.getDailyStats(user.id, today),
+                FitnessService.getMuscleFatigue(user.id),
+                FitnessService.getUserGoals(user.id)
+            ]);
+
+            if (nutritionRes.data) {
+                setNutritionStats({
+                    calories: nutritionRes.data.calories,
+                    water: 1.8 // Placeholder until water logs are in DB
+                });
+            }
+
+            if (fatigueRes.data) {
+                setFatigue(fatigueRes.data);
+            }
+
+            if (goalsRes.data) {
+                setGoals(goalsRes.data as any);
+            }
+        } catch (err) {
+            console.error('Error loading dashboard data:', err);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        loadDashboardData();
+    }, [user]);
 
     return (
         <ThemedView style={styles.container}>
@@ -69,7 +123,7 @@ export default function MyFitnessScreen() {
                             <View style={[styles.waterFill, { height: '65%', backgroundColor: '#2E90FA' }]} />
                             <Ionicons name="water" size={24} color="#FFF" style={styles.waterIcon} />
                         </View>
-                        <ThemedText style={styles.tileSub}>1.8 / 3L</ThemedText>
+                        <ThemedText style={styles.tileSub}>{nutritionStats.water} / 3L</ThemedText>
                     </BentoBox>
 
                     {/* 3. Passive Logger Hero (2x2) */}
@@ -86,7 +140,7 @@ export default function MyFitnessScreen() {
                             <View style={styles.logActionRow}>
                                 <TouchableOpacity
                                     style={[styles.miniAction, { backgroundColor: primaryColor }]}
-                                    onPress={() => router.push('/log-workout')}
+                                    onPress={() => router.push({ pathname: '/workout/player', params: { id: 'session1', title: 'Chest & Tri Banger' } })}
                                 >
                                     <ThemedText style={styles.miniActionText}>Log Workout</ThemedText>
                                 </TouchableOpacity>
@@ -102,17 +156,17 @@ export default function MyFitnessScreen() {
 
                     {/* 4. Weekly Plan Widget (New location) */}
                     <View style={{ width: '100%', marginTop: 10 }}>
-                        <WeeklySplit />
+                        <WeeklySplit userId={user?.id} />
                     </View>
 
                     {/* 5. Muscle Fatigue Radar (2x1) */}
                     <BentoBox style={styles.tile2x1} title="Muscle Recovery">
                         <View style={styles.fatigueWrapper}>
-                            {['Chest', 'Back', 'Legs', 'Arms'].map((muscle, i) => (
-                                <View key={muscle} style={styles.fatigueItem}>
-                                    <ThemedText style={styles.fatigueLabel}>{muscle}</ThemedText>
+                            {fatigue.map((item, i) => (
+                                <View key={item.label} style={styles.fatigueItem}>
+                                    <ThemedText style={styles.fatigueLabel}>{item.label}</ThemedText>
                                     <View style={styles.fatigueBarBase}>
-                                        <View style={[styles.fatigueBarFill, { width: `${[80, 40, 95, 20][i]}%`, backgroundColor: [primaryColor, '#FDB022', '#12B76A', '#F04438'][i] }]} />
+                                        <View style={[styles.fatigueBarFill, { width: `${item.value}%`, backgroundColor: i === 0 ? primaryColor : i === 1 ? '#FDB022' : i === 2 ? '#12B76A' : '#F04438' }]} />
                                     </View>
                                 </View>
                             ))}
@@ -120,59 +174,70 @@ export default function MyFitnessScreen() {
                     </BentoBox>
 
                     {/* 6. Active Goals */}
-                    <BentoBox style={styles.tile2x1} title="Active Goals">
-                        <View style={styles.goalItem}>
-                            <View style={styles.goalHeader}>
-                                <ThemedText style={styles.goalText}>Bench 100kg</ThemedText>
-                                <ThemedText style={styles.goalPercent}>85%</ThemedText>
-                            </View>
-                            <View style={styles.goalProgressBase}>
-                                <View style={[styles.goalProgressFill, { width: '85%', backgroundColor: primaryColor }]} />
-                            </View>
+                    <BentoBox style={styles.tile2x1}>
+                        <View style={styles.goalHeaderRow}>
+                            <ThemedText style={styles.bentoTitle}>ACTIVE GOALS</ThemedText>
+                            <TouchableOpacity style={styles.addGoalBtn} onPress={() => setNewGoalModalVisible(true)}>
+                                <Ionicons name="add-circle" size={24} color={primaryColor} />
+                            </TouchableOpacity>
                         </View>
-                        <View style={styles.goalItem}>
-                            <View style={styles.goalHeader}>
-                                <ThemedText style={styles.goalText}>Lose 2kg Fat</ThemedText>
-                                <ThemedText style={styles.goalPercent}>40%</ThemedText>
-                            </View>
-                            <View style={styles.goalProgressBase}>
-                                <View style={[styles.goalProgressFill, { width: '40%', backgroundColor: '#7F56D9' }]} />
-                            </View>
-                        </View>
+                        {loading ? (
+                            <ActivityIndicator color={primaryColor} />
+                        ) : goals.length === 0 ? (
+                            <ThemedText style={{ opacity: 0.6, fontSize: 13 }}>No active goals. Add some to stay motivated!</ThemedText>
+                        ) : (
+                            goals.map((goal) => {
+                                const percent = Math.round((goal.current_value / goal.target_value) * 100);
+                                return (
+                                    <Pressable
+                                        key={goal.id}
+                                        style={styles.goalItem}
+                                        onPress={() => {
+                                            setSelectedGoal(goal);
+                                            setUpdateModalVisible(true);
+                                        }}
+                                    >
+                                        <View style={styles.goalHeader}>
+                                            <ThemedText style={styles.goalText}>{goal.title} ({goal.target_value}{goal.unit})</ThemedText>
+                                            <ThemedText style={styles.goalPercent}>{percent}%</ThemedText>
+                                        </View>
+                                        <View style={styles.goalProgressBase}>
+                                            <View style={[styles.goalProgressFill, { width: `${Math.min(100, percent)}%`, backgroundColor: percent >= 100 ? '#12B76A' : primaryColor }]} />
+                                        </View>
+                                    </Pressable>
+                                );
+                            })
+                        )}
                     </BentoBox>
                 </View>
 
                 {/* --- ANALYTICS SECTION --- */}
                 <View style={styles.classicSection}>
                     <ThemedText style={styles.sectionTitle}>Consistency</ThemedText>
-                    {/* Replaced ActivityHeatmap with the better WorkoutHeatmap widget from profile */}
-                    <WorkoutHeatmap />
-                    <StatsOverview />
+                    <WorkoutHeatmap userId={user?.id} />
+                    <StatsOverview userId={user?.id} />
                 </View>
 
-                {/* --- ROUTINES --- */}
-                <View style={styles.classicSection}>
-                    <View style={styles.sectionHeader}>
-                        <ThemedText style={styles.sectionTitle}>My Routines</ThemedText>
-                        <TouchableOpacity><ThemedText style={{ color: primaryColor, fontWeight: '700' }}>EDIT</ThemedText></TouchableOpacity>
-                    </View>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.routinesScroll}>
-                        {MY_ROUTINES.map((routine) => (
-                            <RoutineCard
-                                key={routine.id}
-                                title={routine.title}
-                                exercisesCount={routine.exercisesCount}
-                                lastPerformed={routine.lastPerformed}
-                            />
-                        ))}
-                    </ScrollView>
-                </View>
 
                 <View style={[styles.classicSection, { marginBottom: 100 }]}>
                     <ThemedText style={styles.sectionTitle}>Records \u0026 History</ThemedText>
-                    <PrSection />
+                    <PrSection userId={user?.id} />
                 </View>
             </ScrollView>
+
+            <GoalUpdateModal
+                visible={updateModalVisible}
+                goal={selectedGoal}
+                onClose={() => setUpdateModalVisible(false)}
+                onUpdate={loadDashboardData}
+            />
+
+            <NewGoalModal
+                visible={newGoalModalVisible}
+                userId={user?.id || ''}
+                onClose={() => setNewGoalModalVisible(false)}
+                onCreated={loadDashboardData}
+            />
         </ThemedView>
     );
 }
@@ -377,5 +442,14 @@ const styles = StyleSheet.create({
     routinesScroll: {
         paddingLeft: 20,
         paddingRight: 8,
-    }
+    },
+    goalHeaderRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 16,
+    },
+    addGoalBtn: {
+        padding: 4,
+    },
 });

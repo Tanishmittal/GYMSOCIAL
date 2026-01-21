@@ -1,8 +1,9 @@
-import React from 'react';
-import { StyleSheet, View, Image, TouchableOpacity } from 'react-native';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { FollowableUser } from '@/types';
+import { useRouter } from 'expo-router';
+import React from 'react';
+import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 interface UserFollowCardProps {
     user: FollowableUser;
@@ -13,14 +14,21 @@ export function UserFollowCard({ user, fullWidth }: UserFollowCardProps) {
     const cardBg = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const secondaryColor = useThemeColor({}, 'secondary');
-    const tint = useThemeColor({}, 'tint');
+    const router = useRouter();
+
+    const handlePress = () => {
+        router.push({ pathname: '/user/[id]', params: { id: user.id } });
+    };
 
     return (
-        <View style={[
-            styles.container,
-            { backgroundColor: cardBg, borderColor },
-            fullWidth && styles.fullWidth
-        ]}>
+        <TouchableOpacity
+            onPress={handlePress}
+            style={[
+                styles.container,
+                { backgroundColor: cardBg, borderColor },
+                fullWidth && styles.fullWidth
+            ]}
+        >
             <Image
                 source={{ uri: user.avatar }}
                 style={[styles.avatar, fullWidth && styles.avatarFullWidth]}
@@ -31,14 +39,20 @@ export function UserFollowCard({ user, fullWidth }: UserFollowCardProps) {
                     {user.mutualCount} mutual friends
                 </ThemedText>
             </View>
-            <TouchableOpacity style={[
-                styles.followButton,
-                { backgroundColor: '#101828' },
-                fullWidth && { width: 100, marginBottom: 0 }
-            ]}>
+            <TouchableOpacity
+                style={[
+                    styles.followButton,
+                    { backgroundColor: '#101828' },
+                    fullWidth && { width: 100, marginBottom: 0 }
+                ]}
+                onPress={(e) => {
+                    e.stopPropagation();
+                    console.log('Follow', user.id);
+                }}
+            >
                 <ThemedText style={styles.followText}>Follow</ThemedText>
             </TouchableOpacity>
-        </View>
+        </TouchableOpacity>
     );
 }
 

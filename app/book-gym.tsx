@@ -1,33 +1,35 @@
 import { ThemedText } from '@/components/ui/themed-text';
 import { ThemedView } from '@/components/ui/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { GymService } from '@/services/gym.service';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Image, ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-// --- MOCK DATA ---
-const UPCOMING_DAYS = [
-    { day: 'Mon', date: '19', month: 'Jan', full: '2026-01-19' },
-    { day: 'Tue', date: '20', month: 'Jan', full: '2026-01-20' },
-    { day: 'Wed', date: '21', month: 'Jan', full: '2026-01-21' },
-    { day: 'Thu', date: '22', month: 'Jan', full: '2026-01-22' },
-    { day: 'Fri', date: '23', month: 'Jan', full: '2026-01-23' },
-    { day: 'Sat', date: '24', month: 'Jan', full: '2026-01-24' },
-    { day: 'Sun', date: '25', month: 'Jan', full: '2026-01-25' },
-];
+import { SESSION_TYPES, TIME_SLOTS } from '@/constants/config';
 
-const TIME_SLOTS = [
-    '06:00 AM', '07:00 AM', '08:00 AM', '09:00 AM',
-    '10:00 AM', '11:00 AM', '12:00 PM', '01:00 PM',
-    '04:00 PM', '05:00 PM', '06:00 PM', '07:00 PM',
-];
+// Dynamic Date Generator
+const generateUpcomingDays = () => {
+    const days = [];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-const SESSION_TYPES = [
-    { id: 'access', title: 'Gym Access', icon: 'fitness-outline', price: '$15' },
-    { id: 'class', title: 'Group Class', icon: 'people-outline', price: '$25' },
-];
+    for (let i = 0; i < 7; i++) {
+        const date = new Date();
+        date.setDate(date.getDate() + i);
+        days.push({
+            day: dayNames[date.getDay()],
+            date: date.getDate().toString(),
+            month: months[date.getMonth()],
+            full: date.toISOString().split('T')[0]
+        });
+    }
+    return days;
+};
+
+const UPCOMING_DAYS = generateUpcomingDays();
 
 export default function BookGymScreen() {
     const router = useRouter();
@@ -49,14 +51,21 @@ export default function BookGymScreen() {
     const borderColor = useThemeColor({}, 'border');
     const secondaryText = '#667085';
 
-    const handleConfirm = () => {
+    const handleConfirm = async () => {
         if (!selectedTime) return;
         setIsSubmitting(true);
-        // Simulate API call
-        setTimeout(() => {
-            setIsSubmitting(false);
+        try {
+            // In a real app, we'd fetch the class/session ID dynamically.
+            // Using a placeholder for now since we don't have list of gym sessions.
+            const { error } = await GymService.bookClass('session-placeholder');
+            if (error) throw error;
             setIsSuccess(true);
-        }, 1500);
+        } catch (err) {
+            console.error('Booking failed:', err);
+            // Handle error (e.g., toast or alert)
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     if (isSuccess) {

@@ -1,17 +1,30 @@
-import { useThemeColor } from '@/hooks/use-theme-color';
-import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/ui/themed-text';
+import { useThemeColor } from '@/hooks/use-theme-color';
+import { ProfileService } from '@/services/profile.service';
+import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-const PRS = [
-    { id: '1', exercise: 'Bench Press', value: '115 kg', change: '+5 kg', date: 'Jan 12' },
-    { id: '2', exercise: 'Deadlift', value: '180 kg', change: '+10 kg', date: 'Jan 15' },
-    { id: '3', exercise: 'Back Squat', value: '145 kg', change: 'New PR', date: 'Yesterday' },
-    { id: '4', exercise: 'Military Press', value: '75 kg', change: '+2.5 kg', date: 'Jan 08' },
-];
+interface PrSectionProps {
+    userId?: string;
+}
 
-export function PrSection() {
+export function PrSection({ userId }: PrSectionProps) {
+    const [records, setRecords] = useState<{ id: string; exercise: string; value: string; date: string; change?: string }[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        if (!userId) return;
+
+        const loadPRs = async () => {
+            setLoading(true);
+            const { data } = await ProfileService.getUserPRs(userId);
+            if (data) setRecords(data as any);
+            setLoading(false);
+        };
+
+        loadPRs();
+    }, [userId]);
     const cardColor = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const successColor = '#12B76A';
@@ -20,27 +33,33 @@ export function PrSection() {
         <View style={styles.container}>
             <ThemedText style={styles.title}>Personal Records</ThemedText>
             <View style={[styles.list, { backgroundColor: cardColor, borderColor }]}>
-                {PRS.map((pr, index) => (
-                    <View
-                        key={pr.id}
-                        style={[
-                            styles.item,
-                            index !== PRS.length - 1 && { borderBottomWidth: 1, borderBottomColor: borderColor }
-                        ]}
-                    >
-                        <View style={styles.left}>
-                            <ThemedText style={styles.exerciseName}>{pr.exercise}</ThemedText>
-                            <ThemedText style={styles.date}>{pr.date}</ThemedText>
-                        </View>
-                        <View style={styles.right}>
-                            <ThemedText style={styles.value}>{pr.value}</ThemedText>
-                            <View style={styles.changeRow}>
-                                <Ionicons name="trending-up" size={12} color={successColor} />
-                                <ThemedText style={[styles.changeText, { color: successColor }]}>{pr.change}</ThemedText>
+                {loading ? (
+                    <ActivityIndicator style={{ padding: 20 }} color="#7F56D9" />
+                ) : records.length === 0 ? (
+                    <ThemedText style={{ padding: 20, textAlign: 'center', opacity: 0.6 }}>No records found</ThemedText>
+                ) : (
+                    records.map((pr, index) => (
+                        <View
+                            key={pr.id}
+                            style={[
+                                styles.item,
+                                index !== records.length - 1 && { borderBottomWidth: 1, borderBottomColor: borderColor }
+                            ]}
+                        >
+                            <View style={styles.left}>
+                                <ThemedText style={styles.exerciseName}>{pr.exercise}</ThemedText>
+                                <ThemedText style={styles.date}>{pr.date}</ThemedText>
+                            </View>
+                            <View style={styles.right}>
+                                <ThemedText style={styles.value}>{pr.value}</ThemedText>
+                                <View style={styles.changeRow}>
+                                    <Ionicons name="trending-up" size={12} color={successColor} />
+                                    <ThemedText style={[styles.changeText, { color: successColor }]}>{pr.change || 'New PR'}</ThemedText>
+                                </View>
                             </View>
                         </View>
-                    </View>
-                ))}
+                    ))
+                )}
             </View>
         </View>
     );

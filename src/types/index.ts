@@ -11,6 +11,7 @@ export interface Story {
     userId: string;
     user: User;
     imageUrl: string;
+    timeAgo?: string;
     isSeen?: boolean;
 }
 

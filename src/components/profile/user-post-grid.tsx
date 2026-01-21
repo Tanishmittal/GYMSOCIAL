@@ -1,25 +1,34 @@
 import { WeeklySplit } from '@/components/myfitness/weekly-split';
 import { WorkoutHeatmap } from '@/components/myfitness/workout-heatmap';
 import { IconSymbol } from '@/components/ui/icon-symbol';
+import { ThemedText } from '@/components/ui/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import React, { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { SocialService } from '@/services/social.service';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ActiveChallenges } from './active-challenges';
 import { ProgressPhotos } from './progress-photos';
 
-const POSTS = [
-    'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=400',
-    'https://images.unsplash.com/photo-1540497077202-7c8a3999166f?w=400',
-    'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=400',
-    'https://images.unsplash.com/photo-1526506118085-60ce8714f8c5?w=400',
-    'https://images.unsplash.com/photo-1594381898411-846e7d193883?w=400',
-    'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=400',
-    'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400',
-    'https://images.unsplash.com/photo-1574680096145-d05b474e2155?w=400',
-    'https://images.unsplash.com/photo-1518310383802-640c2de311b2?w=400',
-];
+interface UserPostGridProps {
+    userId?: string;
+}
 
-export function UserPostGrid() {
+export function UserPostGrid({ userId }: UserPostGridProps) {
+    const [posts, setPosts] = useState<{ id: string; imageUrl: string; content: string }[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        if (!userId) return;
+
+        const loadPosts = async () => {
+            setLoading(true);
+            const { data } = await SocialService.getUserPosts(userId);
+            if (data) setPosts(data);
+            setLoading(false);
+        };
+
+        loadPosts();
+    }, [userId]);
     const [activeTab, setActiveTab] = useState('overview');
     const { width } = useWindowDimensions();
     const columnWidth = (width) / 3;
@@ -36,24 +45,29 @@ export function UserPostGrid() {
 
     const renderGrid = () => (
         <View style={styles.grid}>
-            {POSTS.map((uri, index) => (
-                <Pressable
-                    key={index}
-                    style={[styles.gridItem, { width: columnWidth, height: columnWidth }]}
-                >
-                    <Image source={{ uri }} style={styles.image} />
-                    {index === 0 && (
-                        <View style={styles.multiIcon}>
-                            <IconSymbol name="square.fill.on.square.fill" size={14} color="#fff" />
-                        </View>
-                    )}
-                    {index === 4 && (
-                        <View style={styles.multiIcon}>
-                            <IconSymbol name="play.fill" size={14} color="#fff" />
-                        </View>
-                    )}
-                </Pressable>
-            ))}
+            {loading ? (
+                <View style={styles.loadingContainer}>
+                    <ActivityIndicator size="small" color={accentColor} />
+                </View>
+            ) : posts.length === 0 ? (
+                <View style={styles.emptyContainer}>
+                    <ThemedText style={{ opacity: 0.6 }}>No posts yet</ThemedText>
+                </View>
+            ) : (
+                posts.map((post, index) => (
+                    <Pressable
+                        key={post.id}
+                        style={[styles.gridItem, { width: columnWidth, height: columnWidth }]}
+                    >
+                        <Image source={{ uri: post.imageUrl }} style={styles.image} />
+                        {index === 0 && (
+                            <View style={styles.multiIcon}>
+                                <IconSymbol name="square.fill.on.square.fill" size={14} color="#fff" />
+                            </View>
+                        )}
+                    </Pressable>
+                ))
+            )}
         </View>
     );
 
@@ -127,4 +141,16 @@ const styles = StyleSheet.create({
     overviewScroll: {
         flex: 1,
     },
+    loadingContainer: {
+        width: '100%',
+        height: 200,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    emptyContainer: {
+        width: '100%',
+        height: 200,
+        justifyContent: 'center',
+        alignItems: 'center',
+    }
 });

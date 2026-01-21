@@ -16,16 +16,39 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAuth } from '@/services/auth-context';
+import { ProfileService } from '@/services/profile.service';
+import { useEffect } from 'react';
+
 export default function EditProfileScreen() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
+    const { user } = useAuth();
 
-    // Mock initial data
-    const [name, setName] = useState('Marcus Rivera');
-    const [username, setUsername] = useState('marcus_lifts');
-    const [title, setTitle] = useState('Certified Coach & Powerlifter');
-    const [bio, setBio] = useState('Pushing limits every day at Iron Paradise. CPT & Nutrition Coach. Specialized in strength training and movement mechanics.');
-    const [website, setWebsite] = useState('iron-paradise.com');
+    const [name, setName] = useState('');
+    const [username, setUsername] = useState('');
+    const [title, setTitle] = useState('');
+    const [bio, setBio] = useState('');
+    const [website, setWebsite] = useState('');
+    const [avatarUrl, setAvatarUrl] = useState('');
+    const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        if (!user) return;
+
+        const loadProfile = async () => {
+            const { data } = await ProfileService.getProfile(user.id);
+            if (data) {
+                setName(data.full_name || '');
+                setUsername(data.username || '');
+                setTitle(data.title || '');
+                setBio(data.bio || '');
+                setAvatarUrl(data.avatar_url || '');
+            }
+        };
+
+        loadProfile();
+    }, [user]);
 
     const primaryColor = useThemeColor({}, 'primary');
     const backgroundColor = useThemeColor({}, 'background');
@@ -34,9 +57,24 @@ export default function EditProfileScreen() {
     const borderColor = useThemeColor({}, 'border');
     const secondaryText = useThemeColor({}, 'secondary');
 
-    const handleSave = () => {
-        // In a real app, save to Supabase here
-        router.back();
+    const handleSave = async () => {
+        if (!user) return;
+        setLoading(true);
+        const { error } = await ProfileService.updateProfile(user.id, {
+            full_name: name,
+            username,
+            title,
+            bio,
+            avatar_url: avatarUrl
+        });
+
+        if (error) {
+            console.error('Update failed:', error);
+            // Handle error
+        } else {
+            router.back();
+        }
+        setLoading(false);
     };
 
     return (
@@ -46,8 +84,10 @@ export default function EditProfileScreen() {
                     <ThemedText style={{ color: secondaryText }}>Cancel</ThemedText>
                 </TouchableOpacity>
                 <ThemedText style={styles.headerTitle}>Edit Profile</ThemedText>
-                <TouchableOpacity onPress={handleSave} style={styles.headerButton}>
-                    <ThemedText style={{ color: primaryColor, fontWeight: 'bold' }}>Save</ThemedText>
+                <TouchableOpacity onPress={handleSave} style={styles.headerButton} disabled={loading}>
+                    <ThemedText style={{ color: primaryColor, fontWeight: 'bold', opacity: loading ? 0.5 : 1 }}>
+                        {loading ? '...' : 'Save'}
+                    </ThemedText>
                 </TouchableOpacity>
             </View>
 
@@ -60,7 +100,7 @@ export default function EditProfileScreen() {
                     <View style={styles.avatarSection}>
                         <View style={styles.avatarWrapper}>
                             <Image
-                                source={{ uri: 'https://images.unsplash.com/photo-1599566150163-29194dcaad36?w=400' }}
+                                source={{ uri: avatarUrl || 'https://images.unsplash.com/photo-1599566150163-29194dcaad36?w=400' }}
                                 style={styles.avatar}
                             />
                             <TouchableOpacity style={[styles.avatarEditIcon, { backgroundColor: primaryColor }]}>

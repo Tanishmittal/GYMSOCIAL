@@ -1,0 +1,70 @@
+import type { Session, User } from '@supabase/supabase-js';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+
+import { AuthService } from './auth.service';
+import { supabase } from './client';
+
+type AuthContextValue = {
+  user: User | null;
+  session: Session | null;
+  loading: boolean;
+  signInWithEmail: (email: string) => Promise<{ error: unknown | null }>;
+  signOut: () => Promise<{ error: unknown | null }>;
+};
+
+const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+
+    // We use onAuthStateChange which fires INITIAL_SESSION for the first call
+    // This avoids the race condition between getSession() and the listener
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!mounted) return;
+
+      const s = (nextSession ?? null) as Session | null;
+      setSession(s);
+      setUser(s?.user ?? null);
+
+      if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
+        setLoading(false);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user,
+      session,
+      loading,
+      signInWithEmail: async (email: string) => {
+        const { error } = await AuthService.signInWithOtp(email);
+        return { error: error ?? null };
+      },
+      signOut: async () => {
+        const { error } = await AuthService.signOut();
+        return { error: error ?? null };
+      },
+    }),
+    [loading, session, user]
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used within AuthProvider');
+  return ctx;
+}
+
