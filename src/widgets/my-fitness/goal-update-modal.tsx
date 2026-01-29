@@ -1,0 +1,155 @@
+import { IconSymbol } from '@/elements/icon-symbol';
+import { ThemedText } from '@/elements/themed-text';
+import { useThemeColor } from '@/hooks/use-theme-color';
+import { FitnessService } from '@/services/fitness.service';
+import React, { useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+
+interface GoalUpdateModalProps {
+    visible: boolean;
+    onClose: () => void;
+    goal: any;
+    onUpdate: () => void;
+}
+
+export function GoalUpdateModal({ visible, goal, onClose, onUpdate }: GoalUpdateModalProps) {
+    const [value, setValue] = useState(goal?.current_value?.toString() || '');
+    const [loading, setLoading] = useState(false);
+
+    const primaryColor = useThemeColor({}, 'primary');
+    const cardBg = useThemeColor({}, 'card');
+    const textColor = useThemeColor({}, 'text');
+    const secondaryColor = useThemeColor({}, 'secondary');
+    const border = useThemeColor({}, 'border');
+
+    const handleUpdate = async () => {
+        if (!goal) return;
+        setLoading(true);
+        const numValue = parseFloat(value);
+        if (!isNaN(numValue)) {
+            const { error } = await FitnessService.updateGoalProgress(goal.id, numValue);
+            if (!error) {
+                onUpdate();
+                onClose();
+            }
+        }
+        setLoading(false);
+    };
+
+    if (!goal) return null;
+
+    return (
+        <Modal
+            visible={visible}
+            transparent
+            animationType="slide"
+            onRequestClose={onClose}
+        >
+            <Pressable style={styles.overlay} onPress={onClose}>
+                <Pressable style={[styles.content, { backgroundColor: cardBg }]}>
+                    <View style={styles.header}>
+                        <ThemedText style={styles.title}>Update Progress</ThemedText>
+                        <TouchableOpacity onPress={onClose}>
+                            <IconSymbol name="xmark" size={24} color={textColor} />
+                        </TouchableOpacity>
+                    </View>
+
+                    <ThemedText style={[styles.goalTitle, { color: secondaryColor }]}>{goal.title}</ThemedText>
+
+                    <View style={styles.inputContainer}>
+                        <TextInput
+                            style={[styles.input, { color: textColor, borderColor: border }]}
+                            value={value}
+                            onChangeText={setValue}
+                            keyboardType="numeric"
+                            placeholder="Current Value"
+                            placeholderTextColor={secondaryColor}
+                            autoFocus
+                        />
+                        <ThemedText style={styles.unit}>{goal.unit}</ThemedText>
+                    </View>
+
+                    <ThemedText style={[styles.hint, { color: secondaryColor }]}>
+                        Target: {goal.target_value}{goal.unit}
+                    </ThemedText>
+
+                    <TouchableOpacity
+                        style={[styles.saveButton, { backgroundColor: primaryColor }]}
+                        onPress={handleUpdate}
+                        disabled={loading}
+                    >
+                        {loading ? (
+                            <ActivityIndicator color="#FFF" />
+                        ) : (
+                            <ThemedText style={styles.saveButtonText}>Update Goal</ThemedText>
+                        )}
+                    </TouchableOpacity>
+                </Pressable>
+            </Pressable>
+        </Modal>
+    );
+}
+
+const styles = StyleSheet.create({
+    overlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'flex-end',
+    },
+    content: {
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+        padding: 24,
+        paddingBottom: 40,
+    },
+    header: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 20,
+    },
+    title: {
+        fontSize: 20,
+        fontWeight: '900',
+    },
+    goalTitle: {
+        fontSize: 14,
+        fontWeight: '700',
+        marginBottom: 20,
+        textTransform: 'uppercase',
+        letterSpacing: 1,
+    },
+    inputContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: 8,
+    },
+    input: {
+        flex: 1,
+        fontSize: 32,
+        fontWeight: '900',
+        paddingVertical: 10,
+        borderBottomWidth: 2,
+    },
+    unit: {
+        fontSize: 24,
+        fontWeight: '700',
+        marginLeft: 10,
+        opacity: 0.6,
+    },
+    hint: {
+        fontSize: 12,
+        marginBottom: 30,
+    },
+    saveButton: {
+        height: 56,
+        borderRadius: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    saveButtonText: {
+        color: '#FFF',
+        fontSize: 16,
+        fontWeight: 'bold',
+    }
+});

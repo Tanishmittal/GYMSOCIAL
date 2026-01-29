@@ -1,4 +1,5 @@
-import { formatTimeAgo } from '@/utils/date';
+import { formatPost } from '@/domains';
+import { Story } from '@/types';
 import { supabase } from './client';
 
 export const SocialService = {
@@ -24,45 +25,68 @@ export const SocialService = {
 
         if (error) return { error };
 
-        // Transform to frontend Post type
-        const posts = data
-            .filter((item: any) => item.author) // Skip posts with missing author
-            .map((item: any) => ({
-                id: item.id,
-                userId: item.author_id,
-                user: {
-                    id: item.author.id,
-                    name: item.author.full_name || item.author.username || 'Unknown User',
-                    avatar: item.author.avatar_url || '',
-                    isVerified: item.author.is_verified || false
-                },
-                content: item.content || '',
-                imageUrl: item.image_url || '',
-                location: item.location || null,
-                likesCount: item.likes?.[0]?.count || 0,
-                commentsCount: item.comments?.[0]?.count || 0,
-                timeAgo: formatTimeAgo(item.created_at),
-                hasLiked: (item.user_has_liked ?? []).some((r: { user_id: string }) => r.user_id === currentUserId)
-            }));
+        // Transform to frontend Post type using domain logic
+        const posts = (data || [])
+            .map((item: any) => formatPost(item, currentUserId))
+            .filter((post): post is NonNullable<typeof post> => post !== null);
 
         return { data: posts, error: null };
     },
 
+    async getStories() {
+        const { data, error } = await supabase
+            .from('stories')
+            .select(`
+                id,
+                created_at,
+                image_url,
+                user:profiles!user_id(id, username, full_name, avatar_url)
+            `)
+            .gt('expires_at', new Date().toISOString())
+            .order('created_at', { ascending: false });
+
+        if (error) return { error };
+
+        const stories: Story[] = (data || []).map((story: any) => ({
+            id: story.id,
+            userId: story.user?.id,
+            user: {
+                id: story.user?.id,
+                name: story.user?.full_name || story.user?.username || 'User',
+                avatar: story.user?.avatar_url || '',
+                username: story.user?.username,
+            },
+            imageUrl: story.image_url,
+            // Calculate timeAgo simplified for now
+            timeAgo: '1h',
+            isSeen: false,
+        }));
+
+        return { data: stories, error: null };
+    },
+
     async getUserPosts(userId: string, limit = 12) {
+        const { data: authData } = await supabase.auth.getUser();
+        const currentUserId = authData.user?.id || null;
+
         const { data, error } = await supabase
             .from('posts')
-            .select('*')
+            .select(`
+                *,
+                author:profiles!author_id(*),
+                likes:post_likes(count),
+                comments:post_comments(count),
+                user_has_liked:post_likes(user_id)
+            `)
             .eq('author_id', userId)
             .order('created_at', { ascending: false })
             .limit(limit);
 
         if (error) return { error };
 
-        const posts = (data || []).map((item: any) => ({
-            id: item.id,
-            imageUrl: item.image_url || '',
-            content: item.content || ''
-        }));
+        const posts = (data || [])
+            .map((item: any) => formatPost(item, currentUserId))
+            .filter((post): post is NonNullable<typeof post> => post !== null);
 
         return { data: posts, error: null };
     },
@@ -120,5 +144,40 @@ export const SocialService = {
             following_id: followingId
         });
         return { error };
+    },
+
+    async createPost(content: string, imageUrl?: string, stats?: any[], location?: string) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return { data: null, error: new Error('User not authenticated') };
+
+        const { data, error } = await supabase
+            .from('posts')
+            .insert({
+                author_id: user.id,
+                content: content || '',
+                image_url: imageUrl || '',
+                location: location || '',
+                stats: stats || null
+            })
+            .select()
+            .single();
+
+        return { data, error };
+    },
+
+    async createStory(imageUrl: string) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return { error: new Error('User not authenticated') };
+
+        const { data, error } = await supabase
+            .from('stories')
+            .insert({
+                user_id: user.id,
+                image_url: imageUrl
+            })
+            .select()
+            .single();
+
+        return { data, error };
     }
 };

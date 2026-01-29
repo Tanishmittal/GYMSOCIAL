@@ -1,3 +1,4 @@
+import { Workout, WorkoutSession } from '@/types';
 import { supabase } from './client';
 
 export interface SetData {
@@ -58,7 +59,7 @@ export const FitnessService = {
                 .single();
 
             if (logData && logData.session) {
-                const userId = (logData.session as any).user_id;
+                const userId = (logData.session as { user_id: string }).user_id;
                 const exerciseName = logData.exercise_name;
                 if (userId && exerciseName) {
                     this.syncGoalsWithLogs(userId, exerciseName, setData.weight);
@@ -119,10 +120,10 @@ export const FitnessService = {
         let totalWorkouts = data.length;
         let totalMinutes = 0;
 
-        data.forEach(session => {
+        (data as unknown as WorkoutSession[]).forEach(session => {
             // Volume calculation
-            session.exercise_logs?.forEach((log: any) => {
-                log.sets?.forEach((set: any) => {
+            session.exercise_logs?.forEach((log) => {
+                log.sets?.forEach((set) => {
                     totalVolume += (set.weight || 0) * (set.reps || 0);
                 });
             });
@@ -189,7 +190,10 @@ export const FitnessService = {
         const decayRate = 100 / (48 * 60 * 60 * 1000); // Decays to 0 in 48 hours? Wait, no, recovery increases.
         // Let's say training reduces recovery to 20%, and it takes 48 hours to reach 100%.
 
-        data?.forEach((log: any) => {
+        data?.forEach((log: {
+            exercise?: { target_muscle: string },
+            session: { started_at: string }
+        }) => {
             const muscle = log.exercise?.target_muscle;
             if (!muscle || !recovery[muscle]) return;
 
@@ -319,5 +323,46 @@ export const FitnessService = {
     async seedSchedule(userId: string) {
         const { error } = await supabase.rpc('seed_user_schedule', { target_user_id: userId });
         return { error };
+    },
+
+    async getPopularWorkouts(limit = 10) {
+        const { data, error } = await supabase
+            .from('routines')
+            .select('*')
+            .eq('is_public', true)
+            .limit(limit);
+
+        if (error) return { error };
+
+        const workouts: Workout[] = (data || []).map((workout: { id: string; name: string; image_url?: string; estimated_duration?: string; difficulty_level?: string }) => ({
+            id: workout.id,
+            title: workout.name || 'Workout',
+            imageUrl: workout.image_url || 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=500',
+            duration: workout.estimated_duration || '45 min',
+            difficulty: (workout.difficulty_level as 'Beginner' | 'Intermediate' | 'Advanced' | 'Pro') || 'Intermediate'
+        }));
+
+        return { data: workouts, error: null };
+    },
+
+    async getUserChallenges(userId: string) {
+        const { data, error } = await supabase
+            .from('user_challenges')
+            .select('*')
+            .eq('user_id', userId)
+            .eq('status', 'active');
+
+        if (error) return { data: null, error };
+
+        const challenges = (data || []).map((c: { id: string; title: string; progress: number; total: number; icon: string; color: string }) => ({
+            id: c.id,
+            title: c.title,
+            progress: c.progress,
+            total: c.total,
+            icon: c.icon || 'dumbbell.fill',
+            color: c.color || '#7F56D9'
+        }));
+
+        return { data: challenges, error: null };
     }
 };

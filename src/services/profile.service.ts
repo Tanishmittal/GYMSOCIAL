@@ -1,5 +1,5 @@
 import { DEFAULT_USER_TITLE } from '@/constants/config';
-import { User } from '@/types';
+import { User, UserPR } from '@/types';
 import { supabase } from './client';
 
 /**
@@ -49,16 +49,26 @@ export const ProfileService = {
             username: string | null;
             avatar_url: string | null;
             bio: string | null;
+            title: string | null;
             is_verified: boolean | null;
+            is_trainer: boolean | null;
+            specialties: string[] | null;
+            certifications: string[] | null;
             followers: CountAggregate[];
             following: CountAggregate[];
         };
 
-        const user: User = {
+        const user: any = {
             id: profileData.id,
             name: profileData.full_name || profileData.username || 'User',
+            username: profileData.username || '',
             avatar: profileData.avatar_url || '',
+            title: profileData.title || '',
+            bio: profileData.bio || '',
             isVerified: profileData.is_verified ?? false,
+            isTrainer: profileData.is_trainer ?? false,
+            specialties: profileData.specialties || [],
+            certifications: profileData.certifications || [],
             location: profileData.bio ?? undefined,
         };
 
@@ -124,6 +134,9 @@ export const ProfileService = {
             .from('profiles')
             .update({
                 full_name: updates.name,
+                username: updates.username,
+                title: updates.title,
+                bio: updates.bio,
                 avatar_url: updates.avatar,
                 is_verified: updates.isVerified
             })
@@ -214,14 +227,50 @@ export const ProfileService = {
 
         if (error) return { error };
 
-        const prs = (data || []).map((item: any) => ({
+        const prs: UserPR[] = (data || []).map((item: {
+            weight: number;
+            reps: number;
+            created_at: string;
+            exercise_log: { exercise_name: string };
+        }) => ({
             id: Math.random().toString(), // Adding temporary ID for keys
-            exercise: item.exercise_log.exercise_name || 'Exercise',
+            exercise: item.exercise_log?.exercise_name || 'Exercise',
             value: String(item.weight || item.reps),
-            unit: item.weight ? 'lbs' : 'reps',
+            unit: item.weight ? 'lbs' : 'reps', // Defaulting to lbs for now
             date: new Date(item.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }).toUpperCase()
         }));
 
         return { data: prs, error: null };
+    },
+
+    async getProgressPhotos(userId: string) {
+        const { data, error } = await supabase
+            .from('progress_photos')
+            .select('id, image_url, label, created_at')
+            .eq('user_id', userId)
+            .order('created_at', { ascending: true });
+
+        if (error) return { data: null, error };
+
+        const photos = (data || []).map((p: { id: string; image_url: string; label: string; created_at: string }) => ({
+            id: p.id,
+            image: p.image_url,
+            label: p.label || 'Progress',
+            date: new Date(p.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
+        }));
+
+        return { data: photos, error: null };
+    },
+
+    async addProgressPhoto(userId: string, imageUrl: string, label: string) {
+        return await supabase
+            .from('progress_photos')
+            .insert({
+                user_id: userId,
+                image_url: imageUrl,
+                label: label
+            })
+            .select()
+            .single();
     }
 };

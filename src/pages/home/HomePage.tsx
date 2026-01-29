@@ -1,0 +1,123 @@
+import { EmptyState } from '@/elements/empty-state';
+import { ThemedText } from '@/elements/themed-text';
+import { AppShell } from '@/layouts/AppShell';
+import { PostCard } from '@/widgets/feed/post-card';
+import { StoriesRow } from '@/widgets/feed/stories-row';
+import React, { useMemo } from 'react';
+import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { useHomePage } from './useHomePage';
+
+export function HomePage() {
+    const {
+        posts,
+        stories,
+        loading,
+        refreshing,
+        error,
+        isLargeScreen,
+        handleRefresh,
+        handleCommentPosted,
+        loadFeed
+    } = useHomePage();
+
+    const header = useMemo(
+        () => (
+            <View style={styles.header}>
+                <StoriesRow stories={stories} />
+            </View>
+        ),
+        [stories]
+    );
+
+    if (loading && !refreshing) {
+        return (
+            <AppShell headerType="feed">
+                <View style={styles.loadingContainer}>
+                    <ActivityIndicator size="large" />
+                    <ThemedText style={styles.loadingText}>Loading feed...</ThemedText>
+                </View>
+            </AppShell>
+        );
+    }
+
+    return (
+        <AppShell headerType="feed">
+            <FlatList
+                data={posts}
+                keyExtractor={(item) => item.id}
+                ListHeaderComponent={header}
+                renderItem={({ item }) => (
+                    <PostCard post={item} onCommentPosted={handleCommentPosted} />
+                )}
+                contentContainerStyle={[
+                    styles.listContent,
+                    isLargeScreen && { paddingHorizontal: '5%' }
+                ]}
+                showsVerticalScrollIndicator={false}
+                refreshing={refreshing}
+                onRefresh={handleRefresh}
+                ListEmptyComponent={
+                    error ? (
+                        <EmptyState
+                            title="Failed to load feed"
+                            description={error}
+                            actionLabel="Try again"
+                            onActionPress={() => loadFeed(true)}
+                        />
+                    ) : (
+                        <EmptyState
+                            title="No updates yet"
+                            description="Follow more people or share your first post to see activity here."
+                            actionLabel="Find people"
+                            onActionPress={() => { }}
+                        />
+                    )
+                }
+            />
+        </AppShell>
+    );
+}
+
+const styles = StyleSheet.create({
+    loadingContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: 12,
+    },
+    loadingText: {
+        fontSize: 14,
+        opacity: 0.7,
+    },
+    listContent: {
+        paddingBottom: 100, // Space for tab bar
+    },
+    header: {
+        paddingHorizontal: 10,
+        paddingBottom: 6,
+        gap: 12,
+    },
+    headerTextBlock: {
+        gap: 4,
+    },
+    headerTitle: {
+        fontSize: 24,
+        fontWeight: '900',
+    },
+    headerSubtitle: {
+        fontSize: 14,
+        opacity: 0.7,
+    },
+    primaryCta: {
+        alignSelf: 'flex-start',
+        backgroundColor: '#101828',
+        paddingHorizontal: 14,
+        paddingVertical: 10,
+        borderRadius: 12,
+    },
+    primaryCtaText: {
+        color: '#fff',
+        fontWeight: '700',
+        fontSize: 14,
+    },
+});

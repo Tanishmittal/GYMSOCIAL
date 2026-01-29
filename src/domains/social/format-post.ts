@@ -1,0 +1,40 @@
+/**
+ * Domains Layer
+ * - Pure business logic only
+ * - No API calls, no React, no side effects
+ * - Input → Output transformations
+ */
+
+import { Post } from '@/types';
+import { formatTimeAgo } from '@/utils/date';
+
+/**
+ * Transforms a raw database post row into a frontend Post object.
+ * Handles edge cases like missing authors or invalid data.
+ */
+export function formatPost(item: any, currentUserId: string | null): Post | null {
+    if (!item || !item.author) {
+        return null; // Skip posts with no author data
+    }
+
+    return {
+        id: item.id,
+        userId: item.author_id,
+        user: {
+            id: item.author.id,
+            name: item.author.full_name || item.author.username || 'Unknown User',
+            avatar: item.author.avatar_url || '',
+            isVerified: item.author.is_verified || false,
+            location: item.author.location || null,
+        },
+        content: item.content || '',
+        imageUrl: item.image_url || '',
+        location: item.location || null,
+        likesCount: item.likes?.[0]?.count || 0,
+        commentsCount: item.comments?.[0]?.count || 0,
+        timeAgo: formatTimeAgo(item.created_at),
+        hasLiked: (item.user_has_liked ?? []).some((r: { user_id: string }) => r.user_id === currentUserId),
+        achievement: item.achievement || null,
+        stats: item.stats || [],
+    };
+}

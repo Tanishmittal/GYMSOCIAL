@@ -10,6 +10,7 @@ type AuthContextValue = {
   loading: boolean;
   signInWithEmail: (email: string) => Promise<{ error: unknown | null }>;
   signOut: () => Promise<{ error: unknown | null }>;
+  refreshProfile: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -55,6 +56,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const { error } = await AuthService.signOut();
         return { error: error ?? null };
       },
+      refreshProfile: async () => {
+        setUser(u => u ? { ...u } : null);
+      }
     }),
     [loading, session, user]
   );

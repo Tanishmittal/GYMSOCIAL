@@ -11,6 +11,8 @@ create table public.profiles (
   title text default 'Gym Enthusiast',
   is_trainer boolean default false,
   is_verified boolean default false,
+  specialties text[] default '{}',
+  certifications text[] default '{}',
   created_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
 
@@ -115,8 +117,10 @@ create table public.gym_classes (
 
 create table public.bookings (
   id uuid default uuid_generate_v4() primary key,
-  class_id uuid references public.gym_classes(id) not null,
+  class_id uuid references public.gym_classes(id), -- Nullable for trainer bookings
+  trainer_id uuid references public.profiles(id), -- New for trainer consultations
   user_id uuid references public.profiles(id) not null,
+  booking_date date, -- Optional specific date
   status text check (status in ('confirmed', 'pending', 'cancelled')) default 'confirmed',
   created_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
@@ -220,6 +224,28 @@ create table public.notifications (
 alter table public.profiles enable row level security;
 alter table public.posts enable row level security;
 alter table public.gyms enable row level security;
+alter table public.gym_amenities enable row level security;
+alter table public.gym_plans enable row level security;
+alter table public.gym_classes enable row level security;
+alter table public.gym_reviews enable row level security;
+alter table public.bookings enable row level security;
+
+-- Policies for Gyms & Business
+create policy "Gyms are viewable by everyone" on public.gyms for select using (true);
+create policy "Gym owners can update their gyms" on public.gyms for update using (auth.uid() in (
+  select id from public.profiles where is_trainer = true -- Simple check for now, later map to gym_staff
+));
+
+create policy "Gym amenities are viewable by everyone" on public.gym_amenities for select using (true);
+create policy "Gym plans are viewable by everyone" on public.gym_plans for select using (true);
+create policy "Gym classes are viewable by everyone" on public.gym_classes for select using (true);
+
+create policy "Gym reviews are viewable by everyone" on public.gym_reviews for select using (true);
+create policy "Users can submit reviews" on public.gym_reviews for insert with check (auth.uid() = user_id);
+create policy "Users can update own reviews" on public.gym_reviews for update using (auth.uid() = user_id);
+
+create policy "Users can view own bookings" on public.bookings for select using (auth.uid() = user_id);
+create policy "Users can create bookings" on public.bookings for insert with check (auth.uid() = user_id);
 
 -- Public profiles are viewable by everyone
 create policy "Public profiles are viewable by everyone" on public.profiles
@@ -246,3 +272,94 @@ $$ language plpgsql security definer;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
+
+-- 7. Fitness Goals
+create table public.user_goals (
+    id uuid default uuid_generate_v4() primary key,
+    user_id uuid references public.profiles(id) not null,
+    goal_type text not null, -- 'strength', 'weight', 'muscle'
+    exercise_name text, -- for strength goals
+    target_value float not null,
+    current_value float default 0,
+    unit text, -- 'lbs', 'kg', '%', etc.
+    history jsonb default '[]'::jsonb, -- Array of {date, value}
+    is_completed boolean default false,
+    created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- 8. Nutrition & Health
+create table public.nutrition_logs (
+    id uuid default uuid_generate_v4() primary key,
+    user_id uuid references public.profiles(id) not null,
+    name text not null,
+    calories int default 0,
+    protein float default 0,
+    carbs float default 0,
+    fats float default 0,
+    meal_type text, -- 'breakfast', 'lunch', 'dinner', 'snack'
+    logged_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- 9. User Schedules
+create table public.user_schedules (
+    id uuid default uuid_generate_v4() primary key,
+    user_id uuid references public.profiles(id) not null,
+    day_index int not null check (day_index >= 0 and day_index <= 6),
+    routine_id uuid references public.routines(id),
+    activity_name text, -- fallback
+    ex_label text,
+    ex_muscles text,
+    ex_icon text,
+    ex_details text[],
+    nut_label text,
+    nut_calories int,
+    nut_protein int,
+    nut_icon text,
+    nut_details text[],
+    created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+    unique(user_id, day_index)
+);
+
+-- Complete RLS Setup
+alter table public.user_goals enable row level security;
+alter table public.nutrition_logs enable row level security;
+alter table public.user_schedules enable row level security;
+
+-- Policies for Goals
+create policy "Users can manage their own goals" on public.user_goals
+    for all using (auth.uid() = user_id);
+
+-- Policies for Nutrition
+create policy "Users can manage their own nutrition" on public.nutrition_logs
+    for all using (auth.uid() = user_id);
+
+-- Policies for Schedules
+create policy "Users can manage their own schedules" on public.user_schedules
+    for all using (auth.uid() = user_id);
+
+-- RPCs
+create or replace function public.seed_user_schedule(target_user_id uuid)
+returns void as $$
+begin
+  insert into public.user_schedules 
+    (user_id, day_index, ex_label, ex_muscles, ex_icon, ex_details, nut_label, nut_calories, nut_protein, nut_icon, nut_details)
+  values 
+    (target_user_id, 0, 'Push Day', 'Chest, Shoulders, Triceps', 'bolt.fill', ARRAY['Bench Press 3x10', 'Shoulder Press 3x12', 'Tricep Pushdowns 3x15'], 'Bulk', 2800, 180, 'flame.fill', ARRAY['High carb', 'Post-workout protein shake']),
+    (target_user_id, 1, 'Pull Day', 'Back, Biceps', 'arrow.down.circle.fill', ARRAY['Deadlifts 3x5', 'Pull-ups 3xMAX', 'Hammer Curls 3x12'], 'Bulk', 2800, 180, 'flame.fill', ARRAY['High carb', 'Creatine 5g']),
+    (target_user_id, 2, 'Leg Day', 'Quads, Hams, Calves', 'figure.run', ARRAY['Squats 3x10', 'Leg Press 3x12', 'Calf Raises 4x20'], 'Bulk', 3000, 180, 'flame.fill', ARRAY['Highest calories', 'Heavy breakfast']),
+    (target_user_id, 3, 'Rest Day', 'Recovery', 'moon.fill', ARRAY['Active recovery walk', 'Mobility work', 'Foam rolling'], 'Maintenance', 2200, 150, 'leaf.fill', ARRAY['Intermittent fasting', 'Hydration focus']),
+    (target_user_id, 4, 'Push Day (B)', 'Shoulder Focus', 'bolt.fill', ARRAY['Overhead Press 3x10', 'Incline DB Press 3x12', 'Lateral Raises 4x15'], 'Bulk', 2800, 180, 'flame.fill', ARRAY['High carb', 'Intra-workout EAAs']),
+    (target_user_id, 5, 'Pull Day (B)', 'Thickness Focus', 'dumbbell.fill', ARRAY['Barbell Rows 3x8', 'Face Pulls 4x15', 'EZ Bar Curls 3x12'], 'Bulk', 2800, 180, 'flame.fill', ARRAY['Moderate carbs', 'Focus on whole foods']),
+    (target_user_id, 6, 'Active Recovery', 'Full Body Mobility', 'heart.fill', ARRAY['Yoga 30min', 'Walking 5k steps', 'Light swimming'], 'Cut', 2000, 160, 'carrot.fill', ARRAY['Low carb', 'High volume veggies'])
+  on conflict (user_id, day_index) do update set
+    ex_label = EXCLUDED.ex_label,
+    ex_muscles = EXCLUDED.ex_muscles,
+    ex_icon = EXCLUDED.ex_icon,
+    ex_details = EXCLUDED.ex_details,
+    nut_label = EXCLUDED.nut_label,
+    nut_calories = EXCLUDED.nut_calories,
+    nut_protein = EXCLUDED.nut_protein,
+    nut_icon = EXCLUDED.nut_icon,
+    nut_details = EXCLUDED.nut_details;
+end;
+$$ language plpgsql security definer;

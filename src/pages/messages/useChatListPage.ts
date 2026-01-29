@@ -1,0 +1,59 @@
+import { useAuth } from '@/services/auth-context';
+import { ConversationItem, MessagesService } from '@/services/messages.service';
+import { useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+
+export function useChatListPage() {
+    const router = useRouter();
+    const [search, setSearch] = useState('');
+    const { user, loading: authLoading } = useAuth();
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [conversations, setConversations] = useState<ConversationItem[]>([]);
+
+    const loadConversations = async () => {
+        if (!user) {
+            setLoading(false);
+            setConversations([]);
+            return;
+        }
+
+        setLoading(true);
+        setError(null);
+        const res = await MessagesService.listConversations(200);
+
+        if (res.error) {
+            // @ts-ignore
+            setError(res.error.message || 'Failed to load messages');
+            setConversations([]);
+        } else {
+            setConversations(res.data ?? []);
+        }
+        setLoading(false);
+    };
+
+    useEffect(() => {
+        if (authLoading) return;
+        loadConversations();
+    }, [authLoading, user?.id]);
+
+    const filtered = useMemo(() => {
+        const q = search.trim().toLowerCase();
+        if (!q) return conversations;
+        return conversations.filter((c) => c.user.name.toLowerCase().includes(q));
+    }, [conversations, search]);
+
+    return {
+        user,
+        authLoading,
+        loading,
+        error,
+        conversations,
+        filtered,
+        search,
+        setSearch,
+        retryLoad: loadConversations,
+        navigateToChat: (id: string) => router.push(`/messages/${id}`),
+        handleBack: () => router.back(),
+    };
+}

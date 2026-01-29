@@ -1,0 +1,9 @@
+﻿src/pages/book-gym/BookGymPage.tsx(82,17): error TS2322: Type '{ title: string; leftAction: "close"; onLeftAction: () => void; }' is not assignable to type 'IntrinsicAttributes & ScreenHeaderProps'.
+  Property 'onLeftAction' does not exist on type 'IntrinsicAttributes & ScreenHeaderProps'. Did you mean 'leftAction'?
+src/pages/edit-profile/EditProfilePage.tsx(55,25): error TS2353: Object literal may only specify known properties, and 'disabled' does not exist in type 'ScreenHeaderAction'.
+src/pages/log-workout/LogWorkoutPage.tsx(58,17): error TS2322: Type '{ title: string; leftAction: "close"; onLeftAction: () => void; rightActions: { label: string; onPress: () => void; kind: "primary"; }[]; }' is not assignable to type 'IntrinsicAttributes & ScreenHeaderProps'.
+  Property 'onLeftAction' does not exist on type 'IntrinsicAttributes & ScreenHeaderProps'. Did you mean 'leftAction'?
+src/pages/messages/ChatListPage.tsx(45,17): error TS2322: Type '{ title: string; leftAction: "back"; onLeftAction: () => void; rightActions: { icon: string; onPress: () => void; }[]; }' is not assignable to type 'IntrinsicAttributes & ScreenHeaderProps'.
+  Property 'onLeftAction' does not exist on type 'IntrinsicAttributes & ScreenHeaderProps'. Did you mean 'leftAction'?
+src/pages/record/RecordDetailPage.tsx(23,17): error TS2322: Type '{ title: string; leftAction: "back"; onLeftAction: () => void; rightActions: { icon: string; onPress: () => void; }[]; }' is not assignable to type 'IntrinsicAttributes & ScreenHeaderProps'.
+  Property 'onLeftAction' does not exist on type 'IntrinsicAttributes & ScreenHeaderProps'. Did you mean 'leftAction'?

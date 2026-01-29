@@ -55,5 +55,33 @@ export const NutritionService = {
         }), { calories: 0, protein: 0, carbs: 0, fats: 0 });
 
         return { data: stats, error: null };
+    },
+
+    async getDailyMetrics(userId: string, date: string) {
+        const { data, error } = await supabase
+            .from('daily_metrics')
+            .select('*')
+            .eq('user_id', userId)
+            .eq('log_date', date)
+            .single();
+
+        return { data: data || { water_intake: 0, steps: 0, calories_burned: 0 }, error };
+    },
+
+    async updateWaterIntake(userId: string, date: string, amountMl: number) {
+        const { data: existing } = await this.getDailyMetrics(userId, date);
+        const newTotal = Math.max(0, (existing?.water_intake || 0) + amountMl);
+
+        const { data, error } = await supabase
+            .from('daily_metrics')
+            .upsert({
+                user_id: userId,
+                log_date: date,
+                water_intake: newTotal
+            }, { onConflict: 'user_id,log_date' })
+            .select()
+            .single();
+
+        return { data, error };
     }
 };

@@ -33,8 +33,8 @@ export const NUTRITION_DEFAULTS = {
 export const DEFAULT_USER_TITLE = 'Gym Enthusiast';
 
 export const SESSION_TYPES = [
-    { id: 'access', title: 'Gym Access', icon: 'fitness-outline', price: '$15' },
-    { id: 'class', title: 'Group Class', icon: 'people-outline', price: '$25' },
+    { id: 'access', title: 'Gym Access', icon: 'figure.run', price: '$15' },
+    { id: 'class', title: 'Group Class', icon: 'person.2.fill', price: '$25' },
 ];
 
 export const TIME_SLOTS = [

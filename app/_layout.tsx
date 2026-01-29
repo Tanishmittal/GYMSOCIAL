@@ -5,15 +5,23 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import 'react-native-reanimated';
 
-import { FloatingChat } from '@/components/navigation/floating-chat';
-import { NavigationProvider } from '@/components/navigation/navigation-context';
+import { GlobalErrorBoundaryComponent } from '@/components/ErrorBoundary';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AuthProvider, useAuth } from '@/services/auth-context';
 import { AuthService } from '@/services/auth.service';
+import { NavigationProvider } from '@/ui-state/navigation-context';
+import { FloatingChat } from '@/widgets/chat/floating-chat';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 export const unstable_settings = {
   anchor: '(tabs)',
 };
+
+function AuthenticatedChat() {
+  const { user } = useAuth();
+  if (!user) return null;
+  return <FloatingChat />;
+}
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -42,10 +50,21 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     if (loading || isProfileChecking) return;
 
     const inAuthGroup = segments[0] === '(auth)';
+    // Root '/' has 0 segments. 'gym' and 'landing-variant' are public.
+    const isPublicRoute = segments.length === 0 || segments[0] === 'gym' || segments[0] === 'landing-variant';
 
     if (!user) {
-      // Not logged in -> force login
-      if (!inAuthGroup) {
+      // Not logged in
+      if (!inAuthGroup && !isPublicRoute) {
+        // If not in auth group AND not on a public route, redirect to login
+        // But since we have a landing page at root, we actually want to redirect to root maybe?
+        // Or specific protected routes should be guarded? 
+        // For now, let's say anything NOT (auth) and NOT public needs login.
+        // Actually, if they try to access /profile and not logged in -> redirect login.
+        // If they access / (root) -> allow.
+
+        // Let's simplified: If we are deep linking to a protected route, save it? 
+        // For now, simple guard:
         router.replace('/(auth)/login');
       }
     } else if (isProfileComplete === false) {
@@ -54,9 +73,14 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
         router.replace('/(auth)/onboarding');
       }
     } else if (inAuthGroup) {
-      // Logged in and profile complete -> redirect to home if in auth screens
+      // Logged in and profile complete -> redirect to tabs (feed)
       router.replace('/(tabs)');
     }
+    // If user is logged in and on root '/', we might want to redirect to tabs?
+    else if (user && segments.length === 0) {
+      router.replace('/(tabs)');
+    }
+
   }, [user, loading, segments, isProfileComplete, isProfileChecking]);
 
   if (loading || isProfileChecking) {
@@ -74,37 +98,48 @@ export default function RootLayout() {
   const colorScheme = useColorScheme();
 
   return (
-    <AuthProvider>
-      <AuthGuard>
-        <NavigationProvider>
-          <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-            <View style={{ flex: 1 }}>
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                }}
-              >
-                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-                <Stack.Screen name="gym/[id]" options={{ headerShown: false, presentation: 'card' }} />
-                <Stack.Screen name="create-gym" options={{ presentation: 'modal', headerShown: false }} />
-                <Stack.Screen name="book-gym" options={{ presentation: 'modal', headerShown: false }} />
-                <Stack.Screen name="log-workout" options={{ presentation: 'modal', headerShown: false }} />
-                <Stack.Screen name="log-nutrition" options={{ presentation: 'modal', headerShown: false }} />
-                <Stack.Screen name="edit-profile" options={{ presentation: 'modal', headerShown: false }} />
-                <Stack.Screen name="settings" options={{ title: 'Settings', headerShown: false }} />
-                <Stack.Screen name="notifications" options={{ title: 'Notifications', headerShown: false }} />
-                <Stack.Screen name="messages/index" options={{ presentation: 'modal', title: 'Messages', headerShown: false }} />
-                <Stack.Screen name="messages/[id]" options={{ title: 'Chat', headerShown: false }} />
-              </Stack>
+    <SafeAreaProvider>
+      <AuthProvider>
+        <AuthGuard>
+          <NavigationProvider>
+            <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+              <GlobalErrorBoundaryComponent>
+                <View style={{ flex: 1 }}>
+                  <Stack
+                    screenOptions={{
+                      headerShown: false,
+                    }}
+                  >
+                    <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                    <Stack.Screen
+                      name="(auth)"
+                      options={{
+                        headerShown: false,
+                        presentation: 'card', // Standard page navigation
+                        animation: 'slide_from_right',
+                      }}
+                    />
+                    <Stack.Screen name="gym/[id]" options={{ headerShown: false, presentation: 'card' }} />
+                    <Stack.Screen name="create-gym" options={{ presentation: 'modal', headerShown: false }} />
+                    <Stack.Screen name="book-gym" options={{ presentation: 'modal', headerShown: false }} />
+                    <Stack.Screen name="log-workout" options={{ presentation: 'modal', headerShown: false }} />
+                    <Stack.Screen name="log-nutrition" options={{ presentation: 'modal', headerShown: false }} />
+                    <Stack.Screen name="edit-profile" options={{ presentation: 'modal', headerShown: false }} />
+                    <Stack.Screen name="settings" options={{ title: 'Settings', headerShown: false }} />
+                    <Stack.Screen name="notifications" options={{ title: 'Notifications', headerShown: false }} />
+                    <Stack.Screen name="messages/index" options={{ presentation: 'modal', title: 'Messages', headerShown: false }} />
+                    <Stack.Screen name="messages/[id]" options={{ title: 'Chat', headerShown: false }} />
+                  </Stack>
 
-              <FloatingChat />
-            </View>
-            <StatusBar style="auto" />
-          </ThemeProvider>
-        </NavigationProvider>
-      </AuthGuard>
-    </AuthProvider>
+                  <AuthenticatedChat />
+                </View>
+              </GlobalErrorBoundaryComponent>
+              <StatusBar style="auto" />
+            </ThemeProvider>
+          </NavigationProvider>
+        </AuthGuard>
+      </AuthProvider>
+    </SafeAreaProvider>
   );
 }
 
