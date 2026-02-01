@@ -34,6 +34,7 @@ export const SocialService = {
     },
 
     async getStories() {
+        // Log start of fetch for debugging
         const { data, error } = await supabase
             .from('stories')
             .select(`
@@ -45,7 +46,14 @@ export const SocialService = {
             .gt('expires_at', new Date().toISOString())
             .order('created_at', { ascending: false });
 
-        if (error) return { error };
+        if (error) {
+            console.error('DATABASE ERROR FETCHING STORIES:', error);
+            return { error };
+        }
+
+        if (!data || data.length === 0) {
+            console.log('STORY FETCH: No active stories found in database.');
+        }
 
         const stories: Story[] = (data || []).map((story: any) => ({
             id: story.id,
@@ -101,7 +109,7 @@ export const SocialService = {
             .select('post_id')
             .eq('post_id', postId)
             .eq('user_id', userId)
-            .single();
+            .maybeSingle();
 
         if (existing) {
             return await supabase
@@ -116,16 +124,70 @@ export const SocialService = {
         }
     },
 
-    async addComment(postId: string, content: string) {
+    async getPostComments(postId: string) {
+        const { data: authData } = await supabase.auth.getUser();
+        const currentUserId = authData.user?.id || null;
+
+        const { data, error } = await supabase
+            .from('post_comments')
+            .select(`
+                *,
+                author:profiles!author_id(*),
+                likes:comment_likes(count),
+                user_has_liked:comment_likes(user_id)
+            `)
+            .eq('post_id', postId)
+            .order('created_at', { ascending: true });
+
+        if (error) return { error };
+
+        // Transform to include liked status for the current user
+        const comments = (data || []).map((item: any) => ({
+            ...item,
+            likesCount: item.likes?.[0]?.count || 0,
+            hasLiked: currentUserId ? (item.user_has_liked || []).some((l: any) => l.user_id === currentUserId) : false
+        }));
+
+        return { data: comments, error: null };
+    },
+
+    async toggleCommentLike(commentId: string) {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return { error: new Error('User not authenticated') };
         const userId = user.id;
+
+        const { data: existing } = await supabase
+            .from('comment_likes')
+            .select('comment_id')
+            .eq('comment_id', commentId)
+            .eq('user_id', userId)
+            .maybeSingle();
+
+        if (existing) {
+            return await supabase
+                .from('comment_likes')
+                .delete()
+                .eq('comment_id', commentId)
+                .eq('user_id', userId);
+        } else {
+            return await supabase
+                .from('comment_likes')
+                .insert({ comment_id: commentId, user_id: userId });
+        }
+    },
+
+    async addComment(postId: string, content: string, parentId?: string) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return { error: new Error('User not authenticated') };
+        const userId = user.id;
+
         return await supabase
             .from('post_comments')
             .insert({
                 post_id: postId,
                 author_id: userId,
-                content
+                content,
+                parent_id: parentId || null
             })
             .select('*, author:profiles!author_id(*)');
     },
@@ -138,12 +200,32 @@ export const SocialService = {
         return { error };
     },
 
-    async unfollowUser(followerId: string, followingId: string) {
-        const { error } = await supabase.from('followers').delete().match({
-            follower_id: followerId,
-            following_id: followingId
-        });
-        return { error };
+    async isFollowing(followingId: string): Promise<boolean> {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return false;
+
+        const { data } = await supabase
+            .from('followers')
+            .select('id')
+            .match({ follower_id: user.id, following_id: followingId })
+            .single();
+
+        return !!data;
+    },
+
+    async toggleFollow(followingId: string): Promise<{ isFollowing: boolean; error: Error | null }> {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return { isFollowing: false, error: new Error('Not authenticated') };
+
+        const currentlyFollowing = await SocialService.isFollowing(followingId);
+
+        if (currentlyFollowing) {
+            const { error } = await SocialService.unfollowUser(user.id, followingId);
+            return { isFollowing: false, error };
+        } else {
+            const { error } = await SocialService.followUser(user.id, followingId);
+            return { isFollowing: true, error };
+        }
     },
 
     async createPost(content: string, imageUrl?: string, stats?: any[], location?: string) {
@@ -179,5 +261,47 @@ export const SocialService = {
             .single();
 
         return { data, error };
+    },
+
+    async deletePost(postId: string) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return { error: new Error('Not authenticated') };
+
+        // First, delete related records (cascade workaround)
+        // 1. Get all comments on this post to delete their likes
+        const { data: comments } = await supabase
+            .from('post_comments')
+            .select('id')
+            .eq('post_id', postId);
+
+        // 2. Delete comment likes for all comments on this post
+        if (comments && comments.length > 0) {
+            const commentIds = comments.map(c => c.id);
+            await supabase
+                .from('comment_likes')
+                .delete()
+                .in('comment_id', commentIds);
+        }
+
+        // 3. Delete all comments on this post
+        await supabase
+            .from('post_comments')
+            .delete()
+            .eq('post_id', postId);
+
+        // 4. Delete all likes on this post
+        await supabase
+            .from('post_likes')
+            .delete()
+            .eq('post_id', postId);
+
+        // 5. Finally delete the post itself
+        const { error } = await supabase
+            .from('posts')
+            .delete()
+            .eq('id', postId)
+            .eq('author_id', user.id); // Only allow deleting own posts
+
+        return { error };
     }
 };

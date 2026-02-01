@@ -4,6 +4,7 @@ import { useThemeColor } from '@/hooks/use-theme-color';
 import { AppShell } from '@/layouts/AppShell';
 import { useAuth } from '@/services/auth-context';
 import { ScreenHeader } from '@/widgets/headers';
+import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
     ActivityIndicator,
@@ -20,6 +21,7 @@ import {
 import { usePostPage } from './usePostPage';
 
 export function PostPage() {
+    const router = useRouter();
     const {
         caption,
         setCaption,
@@ -33,7 +35,9 @@ export function PostPage() {
         takePhoto,
         handleSave,
         isLoading,
-        uploadProgress
+        uploadProgress,
+        isSuccess,
+        setIsSuccess
     } = usePostPage();
 
     const { user } = useAuth();
@@ -80,7 +84,7 @@ export function PostPage() {
     );
 
     return (
-        <AppShell hideHeaderOnMobile={true} rightSidebar={null}>
+        <AppShell hideHeaderOnMobile={true} rightSidebar={null} ignoreSafeArea={true}>
             <ScreenHeader
                 title="New Post"
                 leftAction="close"
@@ -215,6 +219,30 @@ export function PostPage() {
                     )}
                 </ScrollView>
             </KeyboardAvoidingView>
+
+            {/* Success Overlay */}
+            {isSuccess && (
+                <View style={[StyleSheet.absoluteFill, styles.successWrapper]}>
+                    <View style={[styles.successCard, { backgroundColor: cardBg, borderColor: border }]}>
+                        <View style={[styles.successIconContainer, { backgroundColor: accentColor }]}>
+                            <IconSymbol name="checkmark" size={40} color="#fff" />
+                        </View>
+                        <ThemedText type="title" style={styles.successTitle}>Post Shared!</ThemedText>
+                        <ThemedText style={[styles.successSubtitle, { color: secondaryColor }]}>
+                            Your progress has been shared with the community.
+                        </ThemedText>
+                        <Pressable
+                            style={[styles.doneButton, { backgroundColor: accentColor }]}
+                            onPress={() => {
+                                setIsSuccess(false);
+                                router.push('/(tabs)');
+                            }}
+                        >
+                            <ThemedText style={styles.doneButtonText}>Done</ThemedText>
+                        </Pressable>
+                    </View>
+                </View>
+            )}
         </AppShell>
     );
 }
@@ -391,5 +419,63 @@ const styles = StyleSheet.create({
     loadingText: {
         fontSize: 14,
         fontWeight: '600',
+    },
+    successWrapper: {
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 24,
+        zIndex: 1000,
+    },
+    successCard: {
+        width: '100%',
+        maxWidth: 340,
+        padding: 32,
+        borderRadius: 24,
+        alignItems: 'center',
+        borderWidth: 1,
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 10 },
+                shadowOpacity: 0.2,
+                shadowRadius: 20,
+            },
+            android: {
+                elevation: 10,
+            },
+        }),
+    },
+    successIconContainer: {
+        width: 80,
+        height: 80,
+        borderRadius: 40,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 24,
+    },
+    successTitle: {
+        fontSize: 24,
+        fontWeight: '900',
+        marginBottom: 8,
+        textAlign: 'center',
+    },
+    successSubtitle: {
+        fontSize: 15,
+        textAlign: 'center',
+        lineHeight: 22,
+        marginBottom: 32,
+    },
+    doneButton: {
+        width: '100%',
+        height: 56,
+        borderRadius: 28,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    doneButtonText: {
+        color: '#fff',
+        fontSize: 16,
+        fontWeight: '700',
     },
 });

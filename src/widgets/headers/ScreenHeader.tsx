@@ -24,6 +24,7 @@ export function ScreenHeader({ title, leftAction = 'back', rightActions = [] }: 
     const textColor = useThemeColor({}, 'text');
     const iconColor = useThemeColor({}, 'icon');
     const border = useThemeColor({}, 'border');
+    const backgroundColor = useThemeColor({}, 'background');
     const accentColor = useThemeColor({}, 'accent');
     const insets = useSafeAreaInsets();
 
@@ -94,14 +95,16 @@ export function ScreenHeader({ title, leftAction = 'back', rightActions = [] }: 
     };
 
     return (
-        <View style={[
-            styles.header,
-            { borderBottomColor: border, borderBottomWidth: 1, paddingTop: insets.top },
-            styles.headerWithSafe
-        ]}>
-            <View style={styles.sideSection}>{renderLeft()}</View>
-            <ThemedText style={styles.title} numberOfLines={1}>{title}</ThemedText>
-            <View style={styles.sideSection}>{renderRight()}</View>
+        <View style={{ borderBottomColor: border, borderBottomWidth: 1, backgroundColor }}>
+            {/* Safe Area Spacer */}
+            <View style={{ height: insets.top }} />
+
+            {/* Header Content */}
+            <View style={styles.header}>
+                <View style={styles.sideSection}>{renderLeft()}</View>
+                <ThemedText style={styles.title} numberOfLines={1}>{title}</ThemedText>
+                <View style={styles.sideSection}>{renderRight()}</View>
+            </View>
         </View>
     );
 }
@@ -113,11 +116,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: 16,
-    },
-    headerWithSafe: {
-        height: undefined,
-        minHeight: 56,
-        paddingBottom: 8,
     },
     sideSection: {
         flexDirection: 'row',

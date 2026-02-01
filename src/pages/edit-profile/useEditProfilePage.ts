@@ -1,7 +1,10 @@
 import { useAuth } from '@/services/auth-context';
 import { ProfileService } from '@/services/profile.service';
+import { StorageService } from '@/services/storage.service';
+import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { Alert } from 'react-native';
 
 export function useEditProfilePage() {
     const router = useRouter();
@@ -17,6 +20,7 @@ export function useEditProfilePage() {
     const [certifications, setCertifications] = useState<string[]>([]);
     const [isTrainer, setIsTrainer] = useState(false);
     const [loading, setLoading] = useState(false);
+    const [isUploading, setIsUploading] = useState(false);
 
     useEffect(() => {
         if (!user) return;
@@ -37,6 +41,38 @@ export function useEditProfilePage() {
 
         loadProfile();
     }, [user]);
+
+    const pickImage = async () => {
+        try {
+            const result = await ImagePicker.launchImageLibraryAsync({
+                mediaTypes: ['images'],
+                allowsEditing: true,
+                aspect: [1, 1],
+                quality: 0.7,
+            });
+
+            if (!result.canceled) {
+                const uri = result.assets[0].uri;
+                setIsUploading(true);
+
+                const { data: publicUrl, error: uploadError } = await StorageService.uploadImage(
+                    'avatars',
+                    'profiles',
+                    uri
+                );
+
+                if (uploadError) throw uploadError;
+                if (publicUrl) {
+                    setAvatarUrl(publicUrl);
+                }
+            }
+        } catch (error: any) {
+            console.error('Photo upload failed:', error);
+            Alert.alert('Upload Error', error.message || 'Failed to upload profile photo');
+        } finally {
+            setIsUploading(false);
+        }
+    };
 
     const safelyBack = () => {
         if (router.canGoBack()) {
@@ -65,6 +101,8 @@ export function useEditProfilePage() {
         setCertifications,
         isTrainer,
         loading,
+        isUploading,
+        pickImage,
         handleSave: async () => {
             if (!user) return;
             setLoading(true);

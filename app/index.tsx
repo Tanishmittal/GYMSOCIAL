@@ -1,11 +1,10 @@
-import { NativeLanding } from '@/components/landings/NativeLanding';
-import SocialGlasshouse from '@/components/landings/glasshouse/LandingPage';
+import { GlasshouseLandingPage, NativeLandingPage } from '@/pages/landing';
 import React from 'react';
 import { Platform } from 'react-native';
 
 export default function Page() {
     if (Platform.OS !== 'web') {
-        return <NativeLanding />;
+        return <NativeLandingPage />;
     }
-    return <SocialGlasshouse />;
+    return <GlasshouseLandingPage />;
 }

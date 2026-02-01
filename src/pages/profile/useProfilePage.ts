@@ -1,7 +1,8 @@
 import { useAuth } from '@/services/auth-context';
 import { ProfileService } from '@/services/profile.service';
 import { useNavigation } from '@/ui-state/navigation-context';
-import { useEffect, useMemo, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 export function useProfilePage() {
     const { setHideHeader } = useNavigation();
@@ -25,20 +26,18 @@ export function useProfilePage() {
         return () => setHideHeader(false);
     }, [setHideHeader]);
 
-    useEffect(() => {
+    const loadProfile = useCallback(async () => {
         const userId = user?.id;
         if (!userId) {
             setProfileLoading(false);
             return;
         }
 
-        let mounted = true;
-        (async () => {
-            setProfileLoading(true);
-            setProfileError(null);
-            const res = await ProfileService.getProfileDetails(userId);
-            if (!mounted) return;
+        setProfileLoading(true);
+        setProfileError(null);
 
+        try {
+            const res = await ProfileService.getProfileDetails(userId);
             if (res.error) {
                 // @ts-ignore
                 setProfileError(res.error.message || 'Failed to load profile');
@@ -55,13 +54,19 @@ export function useProfilePage() {
                     isVerified: res.data.isVerified,
                 });
             }
+        } catch (err: any) {
+            setProfileError(err.message || 'An unexpected error occurred');
+        } finally {
             setProfileLoading(false);
-        })();
-
-        return () => {
-            mounted = false;
-        };
+        }
     }, [user?.id]);
+
+    // Refresh on focus
+    useFocusEffect(
+        useCallback(() => {
+            loadProfile();
+        }, [loadProfile])
+    );
 
     const headerUsername = useMemo(() => profile?.username ?? '@', [profile?.username]);
 

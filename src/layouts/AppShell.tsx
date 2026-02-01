@@ -1,4 +1,5 @@
 import { BREAKPOINTS, LAYOUT, Z_INDEX } from '@/constants/layout';
+import { useThemeColor } from '@/hooks/use-theme-color';
 import { useNavigation } from '@/ui-state/navigation-context';
 import { GlobalHeader } from '@/widgets/headers';
 import React from 'react';
@@ -30,6 +31,7 @@ function AppShellContent({ children, headerType, hideHeaderOnMobile, rightSideba
     const isDesktop = width >= BREAKPOINTS.DESKTOP;
     const isWide = width >= BREAKPOINTS.WIDE;
     const shouldHideHeader = hideHeader || (hideHeaderOnMobile && !isDesktop);
+    const backgroundColor = useThemeColor({}, 'background');
 
     const renderHeader = () => {
         if (shouldHideHeader) return null;
@@ -45,7 +47,7 @@ function AppShellContent({ children, headerType, hideHeaderOnMobile, rightSideba
 
     return (
         <View style={[
-            isDesktop ? styles.pageWrapper : { flex: 1 },
+            isDesktop ? [styles.pageWrapper, { backgroundColor }] : { flex: 1 },
             { paddingTop: topPadding }
         ]}>
             {/* 1. Header Layer */}
@@ -90,7 +92,6 @@ const styles = StyleSheet.create({
     pageWrapper: {
         flex: 1,
         paddingHorizontal: '5%',
-        backgroundColor: '#fff',
     },
     bodyContainer: {
         flex: 1,

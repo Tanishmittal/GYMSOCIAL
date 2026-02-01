@@ -9,7 +9,8 @@ export const GymService = {
                 *,
                 amenities:gym_amenities(*),
                 plans:gym_plans(*),
-                classes:gym_classes(*)
+                classes:gym_classes(*),
+                reviews:gym_reviews(*, user:profiles(full_name, avatar_url))
             `)
             .eq('id', gymId)
             .single();
@@ -96,7 +97,24 @@ export const GymService = {
         return { data, error };
     },
 
+    async getMyGyms() {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return { data: [], error: new Error('User not authenticated') };
+
+        const { data, error } = await supabase
+            .from('gyms')
+            .select('*')
+            .eq('owner_id', user.id)
+            .order('created_at', { ascending: false });
+
+        return { data: data || [], error };
+    },
+
     async createGym(formData: GymFormData) {
+        // Get current user for owner_id
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return { error: new Error('User not authenticated') };
+
         // 1. Insert into gyms core table
         const { data: gym, error: gymError } = await supabase
             .from('gyms')
@@ -105,6 +123,7 @@ export const GymService = {
                 description: formData.about,
                 address: formData.location,
                 image_url: formData.headerUrl,
+                owner_id: user.id,
                 config: {
                     logoUrl: formData.logoUrl,
                     followers: '0',
@@ -112,6 +131,7 @@ export const GymService = {
                     gallery: formData.gallery || [],
                     trainers: formData.trainers || [],
                     equipment: formData.equipment || [],
+                    classes: formData.classes || [],
                     faqs: formData.faqs || [],
                     events: formData.events || [],
                     contact: {
@@ -138,19 +158,16 @@ export const GymService = {
             );
         }
 
-        // 3. Insert plans (parsing "Name - Price / Period")
+        // 3. Add plans
         if (formData.pricing?.length > 0) {
-            const plans = formData.pricing.map((p: string) => {
-                const parts = p.split('-').map(s => s.trim());
-                const priceStr = parts[1] ? parts[1].split('/')[0].trim().replace('$', '') : '0';
-                return {
-                    gym_id: gym.id,
-                    name: parts[0] || 'Member Plan',
-                    price: parseFloat(priceStr) || 0,
-                    features: parts[1] || ''
-                };
-            });
-            await supabase.from('gym_plans').insert(plans);
+            const plans = formData.pricing.map(p => ({
+                gym_id: gym.id,
+                name: p.name,
+                price: parseFloat(String(p.price).replace('$', '')) || 0,
+                features: p.period || 'month'
+            }));
+            const { error: plansError } = await supabase.from('gym_plans').insert(plans);
+            if (plansError) console.error('Error saving plans:', plansError);
         }
 
         return { data: gym, error: null };
@@ -172,6 +189,7 @@ export const GymService = {
                     gallery: formData.gallery || [],
                     trainers: formData.trainers || [],
                     equipment: formData.equipment || [],
+                    classes: formData.classes || [],
                     faqs: formData.faqs || [],
                     events: formData.events || [],
                     contact: {
@@ -203,20 +221,16 @@ export const GymService = {
         // 3. Refresh plans
         await supabase.from('gym_plans').delete().eq('gym_id', gymId);
         if (formData.pricing?.length > 0) {
-            const plans = formData.pricing.map((p: string) => {
-                const parts = p.split('-').map(s => s.trim());
-                const priceStr = parts[1] ? parts[1].split('/')[0].trim().replace('$', '') : '0';
-                return {
-                    gym_id: gymId,
-                    name: parts[0] || 'Member Plan',
-                    price: parseFloat(priceStr) || 0,
-                    features: parts[1] || ''
-                };
-            });
-            await supabase.from('gym_plans').insert(plans);
+            const plans = formData.pricing.map(p => ({
+                gym_id: gymId,
+                name: p.name,
+                price: parseFloat(String(p.price).replace('$', '')) || 0,
+                features: p.period || 'month'
+            }));
+            const { error: plansError } = await supabase.from('gym_plans').insert(plans);
+            if (plansError) console.error('Error updating plans:', plansError);
         }
 
-        return { data: gym, error: null };
         return { data: gym, error: null };
     },
 
@@ -224,7 +238,8 @@ export const GymService = {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return { error: new Error('User not authenticated') };
 
-        const { data, error } = await supabase
+        // 1. Insert the review
+        const { data: review, error: reviewError } = await supabase
             .from('gym_reviews')
             .insert({
                 gym_id: gymId,
@@ -235,6 +250,24 @@ export const GymService = {
             .select()
             .single();
 
-        return { data, error };
+        if (reviewError) return { error: reviewError };
+
+        // 2. Recalculate average rating for the gym
+        const { data: reviews } = await supabase
+            .from('gym_reviews')
+            .select('rating')
+            .eq('gym_id', gymId);
+
+        if (reviews && reviews.length > 0) {
+            const avg = reviews.reduce((acc, r) => acc + (r.rating || 0), 0) / reviews.length;
+
+            // 3. Update the gyms table with the new average
+            await supabase
+                .from('gyms')
+                .update({ rating: Number(avg.toFixed(1)) })
+                .eq('id', gymId);
+        }
+
+        return { data: review, error: null };
     }
 };

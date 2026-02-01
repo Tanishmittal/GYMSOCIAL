@@ -1,5 +1,7 @@
 import { FITNESS_GOALS } from '@/constants/config';
+import { LABELS } from '@/constants/labels';
 import { IconSymbol } from '@/elements/icon-symbol';
+import { useThemeColor } from '@/hooks/use-theme-color';
 import { useRouter } from 'expo-router';
 import React from 'react';
 import {
@@ -38,12 +40,20 @@ export function OnboardingPage() {
         handleNext,
     } = useOnboardingPage();
 
+    const bgColor = useThemeColor({}, 'background');
+    const textColor = useThemeColor({}, 'text');
+    const secondaryColor = useThemeColor({}, 'secondary');
+    const accentColor = useThemeColor({}, 'accent');
+    const borderColor = useThemeColor({}, 'border');
+    const badgeBg = useThemeColor({}, 'badgeBg');
+    const cardBg = useThemeColor({}, 'card');
+
     const renderStep = () => {
         switch (step) {
             case 1:
                 return (
                     <Animated.View entering={FadeIn} style={styles.stepContent}>
-                        <Text style={styles.stepTitle}>Let's see that smile.</Text>
+                        <Text style={styles.stepTitle}>{LABELS.ONBOARDING.STEP_AVATAR}</Text>
                         <View style={styles.avatarSection}>
                             <TouchableOpacity style={styles.avatarUpload}>
                                 {avatar ? (
@@ -140,7 +150,7 @@ export function OnboardingPage() {
                     </TouchableOpacity>
                 )}
 
-                <Text style={styles.headerTitle}>Setup {step}/3</Text>
+                <Text style={styles.headerTitle}>{LABELS.ONBOARDING.STEP_PROFILE} {step}/3</Text>
 
                 <View style={{ width: 44 }} />
             </View>
@@ -159,12 +169,31 @@ export function OnboardingPage() {
                     onPress={handleNext}
                     disabled={loading || (step === 2 && !username)}
                 >
-                    {loading ? <ActivityIndicator color="#FFF" /> : <Text style={styles.nextBtnText}>{step === 3 ? "Complete Profile" : "Continue"}</Text>}
+                    {loading ? <ActivityIndicator color="#FFF" /> : <Text style={styles.nextBtnText}>{step === 3 ? LABELS.ONBOARDING.COMPLETE_PROFILE : LABELS.COMMON.CONTINUE}</Text>}
                 </TouchableOpacity>
             </View>
 
         </Animated.View>
     );
+
+    const overrideStyles = {
+        webModalCard: { backgroundColor: cardBg },
+        mobileContent: { backgroundColor: bgColor },
+        headerTitle: { color: secondaryColor },
+        stepTitle: { color: textColor },
+        avatarUpload: { backgroundColor: badgeBg, borderColor: borderColor },
+        skipText: { color: secondaryColor },
+        label: { color: secondaryColor },
+        input: { backgroundColor: badgeBg, color: textColor },
+        sectionHeader: { color: secondaryColor },
+        goalChip: { backgroundColor: badgeBg, borderColor: borderColor },
+        goalLabel: { color: textColor },
+        nextBtn: { backgroundColor: textColor },
+    };
+
+    const appliedContent = React.cloneElement(mainContent, {
+        style: [isWeb ? styles.webModalCard : styles.mobileContent, isWeb ? overrideStyles.webModalCard : {}]
+    });
 
     if (isWeb) {
         return (
@@ -173,19 +202,19 @@ export function OnboardingPage() {
                     <View style={styles.backdrop} />
                 </TouchableWithoutFeedback>
                 <KeyboardAvoidingView behavior="padding" style={styles.keyboardView}>
-                    {mainContent}
+                    {appliedContent}
                 </KeyboardAvoidingView>
             </View>
         );
     }
 
     return (
-        <View style={styles.container}>
+        <View style={[styles.container, { backgroundColor: bgColor }]}>
             <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                 style={styles.container}
             >
-                {mainContent}
+                {appliedContent}
             </KeyboardAvoidingView>
         </View>
     );
@@ -194,7 +223,6 @@ export function OnboardingPage() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
     },
     webOverlay: {
         flex: 1,
@@ -217,7 +245,6 @@ const styles = StyleSheet.create({
     webModalCard: {
         width: '90%',
         maxWidth: 500,
-        backgroundColor: '#FFFFFF',
         borderRadius: 32,
         padding: 32,
         shadowColor: '#000',
@@ -244,7 +271,6 @@ const styles = StyleSheet.create({
     headerTitle: {
         fontSize: 13,
         fontWeight: 'bold',
-        color: '#999',
         letterSpacing: 1,
     },
     scrollContent: {
@@ -263,7 +289,6 @@ const styles = StyleSheet.create({
         fontWeight: '900',
         textAlign: 'center',
         width: '100%',
-        color: '#000',
         letterSpacing: -1,
         marginBottom: 32,
     },
@@ -276,11 +301,9 @@ const styles = StyleSheet.create({
         width: 140,
         height: 140,
         borderRadius: 70,
-        backgroundColor: '#F5F5F7',
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1,
-        borderColor: '#EEE',
     },
     avatarImage: {
         width: '100%',
@@ -295,7 +318,6 @@ const styles = StyleSheet.create({
         padding: 12,
     },
     skipText: {
-        color: '#999',
         fontSize: 15,
         fontWeight: '600',
     },
@@ -310,17 +332,14 @@ const styles = StyleSheet.create({
     label: {
         fontSize: 11,
         fontWeight: 'bold',
-        color: '#999',
         letterSpacing: 1,
         alignSelf: 'flex-start',
     },
     input: {
         height: 56,
-        backgroundColor: '#F5F5F7',
         borderRadius: 16,
         paddingHorizontal: 20,
         fontSize: 16,
-        color: '#000',
         fontWeight: '500',
     },
     sectionHeader: {
@@ -328,7 +347,6 @@ const styles = StyleSheet.create({
         fontWeight: '900',
         letterSpacing: 1.5,
         marginBottom: 16,
-        color: '#999',
         alignSelf: 'center',
         textAlign: 'center',
         width: '100%',
@@ -344,8 +362,6 @@ const styles = StyleSheet.create({
         paddingHorizontal: 18,
         borderRadius: 100,
         borderWidth: 1.5,
-        borderColor: '#F5F5F7',
-        backgroundColor: '#F5F5F7',
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
@@ -355,7 +371,7 @@ const styles = StyleSheet.create({
         borderColor: '#000',
     },
     goalEmoji: { fontSize: 16 },
-    goalLabel: { fontSize: 14, fontWeight: '600', color: '#000' },
+    goalLabel: { fontSize: 14, fontWeight: '600' },
     goalLabelSelected: { color: '#FFF' },
     footer: {
         paddingHorizontal: 32,
@@ -363,7 +379,6 @@ const styles = StyleSheet.create({
     },
     nextBtn: {
         height: 60,
-        backgroundColor: '#000',
         borderRadius: 30,
         alignItems: 'center',
         justifyContent: 'center',

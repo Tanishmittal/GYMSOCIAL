@@ -41,13 +41,11 @@ export function ProfileInfo({ user, isOwner, onEditProfile, onFollow, onMessage 
     return (
         <View style={styles.container}>
             <View style={styles.headerRow}>
-                <Avatar uri={user.avatar} size={100} isVerified={user.isVerified} />
+                <Avatar uri={user.avatar} size={80} isVerified={user.isVerified} />
                 <View style={styles.statsContainer}>
                     <View style={styles.nameContainer}>
                         <ThemedText style={styles.name}>{user.name}</ThemedText>
                     </View>
-                    <ThemedText style={[styles.title, { color: secondaryColor }]}>{user.title}</ThemedText>
-
                     <View style={styles.statsRow}>
                         <Pressable style={styles.statItem} onPress={() => handleRelationsPress('followers')}>
                             <ThemedText style={styles.statValue}>{user.followers}</ThemedText>
@@ -60,7 +58,6 @@ export function ProfileInfo({ user, isOwner, onEditProfile, onFollow, onMessage 
                     </View>
                 </View>
             </View>
-
             <View style={styles.bioContainer}>
                 <ThemedText style={[styles.bio, { color: textColor }]}>{user.bio}</ThemedText>
             </View>
@@ -102,7 +99,8 @@ export function ProfileInfo({ user, isOwner, onEditProfile, onFollow, onMessage 
 const styles = StyleSheet.create({
     container: {
         paddingHorizontal: 20,
-        paddingVertical: 10,
+        paddingBottom: 10,
+        paddingTop: 0,
     },
     headerRow: {
         flexDirection: 'row',
@@ -115,11 +113,11 @@ const styles = StyleSheet.create({
     nameContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: 2,
     },
     name: {
-        fontSize: 24,
-        fontWeight: '800',
+        fontSize: 16,
+        fontWeight: '600',
+        lineHeight: 28,
     },
     title: {
         fontSize: 14,

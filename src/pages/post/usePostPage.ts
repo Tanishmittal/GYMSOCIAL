@@ -16,6 +16,7 @@ export function usePostPage() {
     const [isPR, setIsPR] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [uploadProgress, setUploadProgress] = useState(0);
+    const [isSuccess, setIsSuccess] = useState(false);
 
     // Hide global header
     useEffect(() => {
@@ -84,9 +85,8 @@ export function usePostPage() {
             if (error) throw error;
 
             setUploadProgress(1);
-            Alert.alert("Success", "Post shared!", [
-                { text: "OK", onPress: () => router.push('/(tabs)') }
-            ]);
+            setIsSuccess(true);
+            // Alert removed in favor of isSuccess state
         } catch (err) {
             console.error('Error sharing post:', err);
             Alert.alert("Error", (err as Error).message || "Failed to share post");
@@ -111,6 +111,8 @@ export function usePostPage() {
         takePhoto,
         handleSave,
         isLoading,
-        uploadProgress
+        uploadProgress,
+        isSuccess,
+        setIsSuccess
     };
 }

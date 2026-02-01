@@ -1,5 +1,4 @@
 import { ImageViewerModal } from '@/components/ImageViewerModal';
-import { ThemedText } from '@/elements/themed-text';
 import React, { useState } from 'react';
 import { Image, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 
@@ -13,10 +12,10 @@ export function PhotoGallery({ images, onImagePress }: PhotoGalleryProps) {
     const [viewerVisible, setViewerVisible] = useState(false);
     const [selectedIndex, setSelectedIndex] = useState(0);
 
-    // Calculate width for 2 columns (mobile) or 3 columns (larger screens)
-    const padding = 20 * 2;
-    const gap = 12;
-    const numColumns = width > 768 ? 3 : 2;
+    // Standard grid: 3 columns for mobile, 4-5 for tablets/web
+    const padding = 20 * 2; // Parent padding
+    const gap = 8;
+    const numColumns = width > 1000 ? 5 : width > 600 ? 4 : 3;
     const itemWidth = (width - padding - (gap * (numColumns - 1))) / numColumns;
 
     const handleImagePress = (index: number) => {
@@ -30,7 +29,6 @@ export function PhotoGallery({ images, onImagePress }: PhotoGalleryProps) {
 
     return (
         <View style={styles.container}>
-            <ThemedText style={styles.title}>Gallery</ThemedText>
             <View style={styles.grid}>
                 {images.map((img, index) => (
                     <TouchableOpacity
@@ -39,7 +37,7 @@ export function PhotoGallery({ images, onImagePress }: PhotoGalleryProps) {
                         style={[styles.item, { width: itemWidth, height: itemWidth }]}
                         onPress={() => handleImagePress(index)}
                     >
-                        <Image source={{ uri: img }} style={styles.image} />
+                        <Image source={{ uri: img }} style={styles.image} resizeMode="cover" />
                     </TouchableOpacity>
                 ))}
             </View>
@@ -56,22 +54,15 @@ export function PhotoGallery({ images, onImagePress }: PhotoGalleryProps) {
 
 const styles = StyleSheet.create({
     container: {
-        marginTop: 24,
-    },
-    title: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        marginHorizontal: 20,
-        marginBottom: 16,
+        width: '100%',
     },
     grid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        paddingHorizontal: 20,
-        gap: 12,
+        gap: 8,
     },
     item: {
-        borderRadius: 12,
+        borderRadius: 8,
         overflow: 'hidden',
         backgroundColor: '#f0f0f0',
     },

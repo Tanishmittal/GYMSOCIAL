@@ -1,11 +1,11 @@
-import React from 'react';
-import { StyleSheet, View, Image, TouchableOpacity } from 'react-native';
-import { ThemedText } from '@/elements/themed-text';
-import { IconSymbol } from '@/elements/icon-symbol';
 import { Badge } from '@/elements/badge';
-import { useRouter } from 'expo-router';
+import { IconSymbol } from '@/elements/icon-symbol';
+import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { Gym } from '@/types';
+import { useRouter } from 'expo-router';
+import React from 'react';
+import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 interface GymCardProps {
     gym: Gym;
@@ -28,7 +28,7 @@ export function GymCard({ gym, fullWidth }: GymCardProps) {
             ]}
         >
             <View style={styles.imageContainer}>
-                <Image source={{ uri: gym.imageUrl }} style={styles.image} />
+                <Image source={{ uri: gym.imageUrl || (gym as any).image_url }} style={styles.image} />
                 {gym.badge && (
                     <View style={styles.badgeOverlay}>
                         <Badge label={gym.badge} variant="achievement" />
@@ -37,14 +37,27 @@ export function GymCard({ gym, fullWidth }: GymCardProps) {
             </View>
             <View style={styles.content}>
                 <View style={styles.nameRow}>
-                    <ThemedText style={styles.name}>{gym.name}</ThemedText>
+                    <View style={styles.nameWithLogo}>
+                        {gym.logoUrl && (
+                            <Image
+                                source={{ uri: gym.logoUrl }}
+                                style={styles.logo}
+                            />
+                        )}
+                        <ThemedText style={styles.name}>{gym.name}</ThemedText>
+                    </View>
                     <View style={styles.ratingRow}>
                         <IconSymbol name="star.fill" size={14} color="#FF9500" />
                         <ThemedText style={styles.rating}>{gym.rating}</ThemedText>
                     </View>
                 </View>
+                {gym.location && (
+                    <ThemedText numberOfLines={1} style={[styles.location, { color: secondaryColor }]}>
+                        {gym.location}
+                    </ThemedText>
+                )}
                 <ThemedText style={[styles.meta, { color: secondaryColor }]}>
-                    {gym.distance} • {gym.tags.join(', ')}
+                    {gym.distance || ''}{gym.tags?.length ? ` • ${gym.tags.join(', ')}` : ''}
                 </ThemedText>
             </View>
         </TouchableOpacity>
@@ -87,10 +100,25 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         marginBottom: 4,
     },
+    nameWithLogo: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        flex: 1,
+    },
+    logo: {
+        width: 24,
+        height: 24,
+        borderRadius: 12,
+        backgroundColor: '#f0f0f0',
+    },
     name: {
         fontSize: 16,
         fontWeight: 'bold',
-        flex: 1,
+    },
+    location: {
+        fontSize: 12,
+        marginBottom: 4,
     },
     ratingRow: {
         flexDirection: 'row',

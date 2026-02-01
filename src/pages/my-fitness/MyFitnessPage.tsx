@@ -60,7 +60,7 @@ export function MyFitnessPage() {
     const readinessColor = readiness > 80 ? primaryColor : readiness > 50 ? '#FDB022' : '#F04438';
 
     return (
-        <AppShell hideHeaderOnMobile={true}>
+        <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true}>
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
                 {/* Header */}
                 <View style={styles.header}>

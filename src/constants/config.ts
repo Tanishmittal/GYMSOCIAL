@@ -27,7 +27,9 @@ export const NUTRITION_DEFAULTS = {
     targetProtein: 180,
     targetCarbs: 250,
     targetFats: 80,
-    waterGoalMl: 3000
+    waterGoalMl: 3000,
+    glassSizeMl: 250,
+    defaultMealCalories: 300
 };
 
 export const DEFAULT_USER_TITLE = 'Gym Enthusiast';

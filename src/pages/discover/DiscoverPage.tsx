@@ -1,5 +1,5 @@
+import { LABELS } from '@/constants/labels';
 import { EmptyState } from '@/elements/empty-state';
-import { ThemedText } from '@/elements/themed-text';
 import { AppShell } from '@/layouts/AppShell';
 import { DiscoverPostCard } from '@/widgets/discover/discover-post-card';
 import { FilterChips } from '@/widgets/discover/filter-chips';
@@ -10,8 +10,8 @@ import { TrainerCard } from '@/widgets/discover/trainer-card';
 import { UserFollowCard } from '@/widgets/discover/user-follow-card';
 import { WorkoutCard } from '@/widgets/discover/workout-card';
 import React from 'react';
-import { FlatList, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { FILTERS, QUICK_INTENTS, useDiscoverPage } from './useDiscoverPage';
+import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import { FILTERS, useDiscoverPage } from './useDiscoverPage';
 
 export function DiscoverPage() {
     const {
@@ -28,32 +28,10 @@ export function DiscoverPage() {
     } = useDiscoverPage();
 
     return (
-        <AppShell>
+        <AppShell hideHeaderOnMobile={true}>
             <ScrollView showsVerticalScrollIndicator={false}>
-                <SearchBar />
-                <FlatList
-                    horizontal
-                    data={QUICK_INTENTS}
-                    keyExtractor={(item) => item}
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.intentList}
-                    renderItem={({ item }) => (
-                        <TouchableOpacity
-                            accessibilityRole="button"
-                            accessibilityLabel={`Filter by ${item}`}
-                            style={[
-                                styles.intentChip,
-                                activeIntent === item && styles.intentChipActive
-                            ]}
-                            onPress={() => setActiveIntent(item)}
-                            hitSlop={8}
-                        >
-                            <ThemedText style={[styles.intentChipText, activeIntent === item && styles.intentChipTextActive]}>
-                                {item}
-                            </ThemedText>
-                        </TouchableOpacity>
-                    )}
-                />
+                <SearchBar placeholder={LABELS.DISCOVER.SEARCH_PLACEHOLDER} />
+
                 <FilterChips
                     filters={FILTERS}
                     activeFilter={activeFilter}
@@ -62,7 +40,7 @@ export function DiscoverPage() {
 
                 {(activeFilter === 'All' || activeFilter === 'Gyms') && (
                     <>
-                        <SectionHeader title="Trending Near You" onSeeAll={() => setActiveFilter('Gyms')} />
+                        <SectionHeader title={LABELS.DISCOVER.TRENDING_NEAR_YOU} onSeeAll={() => setActiveFilter('Gyms')} />
                         {gyms.length === 0 ? (
                             <EmptyState
                                 title="No gyms found"
@@ -85,7 +63,7 @@ export function DiscoverPage() {
 
                 {(activeFilter === 'All' || activeFilter === 'Trainers') && (
                     <>
-                        <SectionHeader title="Featured Trainers" onSeeAll={() => setActiveFilter('Trainers')} actionLabel="View more" />
+                        <SectionHeader title={LABELS.DISCOVER.FEATURED_TRAINERS} onSeeAll={() => setActiveFilter('Trainers')} actionLabel="View more" />
                         {trainers.length === 0 ? (
                             <EmptyState
                                 title="No trainers available"
@@ -108,7 +86,7 @@ export function DiscoverPage() {
 
                 {(activeFilter === 'All' || activeFilter === 'People') && (
                     <>
-                        <SectionHeader title="People to Follow" onSeeAll={() => setActiveFilter('People')} />
+                        <SectionHeader title={LABELS.DISCOVER.PEOPLE_TO_FOLLOW} onSeeAll={() => setActiveFilter('People')} />
                         {suggestedUsers.length === 0 ? (
                             <EmptyState
                                 title="No people to show"
@@ -131,7 +109,7 @@ export function DiscoverPage() {
 
                 {(activeFilter === 'All' || activeFilter === 'Workouts') && (
                     <>
-                        <SectionHeader title="Popular Workouts" onSeeAll={() => setActiveFilter('Workouts')} actionLabel="Explore" />
+                        <SectionHeader title={LABELS.DISCOVER.POPULAR_WORKOUTS} onSeeAll={() => setActiveFilter('Workouts')} actionLabel="Explore" />
                         {workouts.length === 0 ? (
                             <EmptyState
                                 title="No workouts match"
@@ -154,7 +132,7 @@ export function DiscoverPage() {
 
                 {(activeFilter === 'All' || activeFilter === 'Posts') && (
                     <>
-                        <SectionHeader title="Trending Posts" onSeeAll={() => setActiveFilter('Posts')} />
+                        <SectionHeader title={LABELS.DISCOVER.TRENDING_POSTS} onSeeAll={() => setActiveFilter('Posts')} />
                         {trendingPosts.length === 0 ? (
                             <EmptyState
                                 title="No posts yet"

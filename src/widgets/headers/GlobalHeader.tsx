@@ -63,22 +63,24 @@ function DesktopHeader() {
 }
 
 function MobileHeader() {
+    const width = useWindowDimensions().width;
     const insets = useSafeAreaInsets();
-    const { width } = useWindowDimensions();
     const iconColor = useThemeColor({}, 'highFive');
+    const backgroundColor = useThemeColor({}, 'background');
+    const borderColor = useThemeColor({}, 'border');
     const { toggleSidebar } = useNavigation();
     const router = useRouter();
 
     return (
-        <View style={[styles.mobileContainer, { paddingTop: insets.top + 10 }]}>
+        <View style={[styles.mobileContainer, { paddingTop: insets.top + 10, backgroundColor, borderBottomColor: borderColor }]}>
             <View style={styles.leftSectionMobile}>
                 {Platform.OS === 'web' && (
                     <TouchableOpacity style={styles.iconButton} onPress={toggleSidebar}>
                         <IconSymbol name="menu" size={22} color={iconColor} />
                     </TouchableOpacity>
                 )}
-                <TouchableOpacity style={styles.iconButton}>
-                    <IconSymbol name="plus.fill" size={24} color={iconColor} />
+                <TouchableOpacity style={styles.iconButton} onPress={() => router.push('/hub')}>
+                    <IconSymbol name="square.grid.2x2.fill" size={24} color={iconColor} />
                 </TouchableOpacity>
             </View>
 
@@ -113,9 +115,7 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         paddingHorizontal: 8,
         paddingBottom: 12,
-        backgroundColor: '#fff',
         borderBottomWidth: 1,
-        borderBottomColor: '#F2F2F7',
     },
     leftSection: {
         flexDirection: 'row',

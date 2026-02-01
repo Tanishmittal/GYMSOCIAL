@@ -1,6 +1,8 @@
+import { LABELS } from '@/constants/labels';
 import { IconSymbol } from '@/elements/icon-symbol';
+import { useThemeColor } from '@/hooks/use-theme-color';
 import { useRouter } from 'expo-router';
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
     ActivityIndicator,
     KeyboardAvoidingView,
@@ -13,24 +15,23 @@ import {
     TouchableWithoutFeedback,
     View
 } from 'react-native';
-import Animated, { FadeIn, ZoomIn, useAnimatedStyle, withSpring } from 'react-native-reanimated';
+import Animated, {
+    Extrapolation,
+    FadeIn,
+    ZoomIn,
+    interpolate,
+    useAnimatedStyle,
+    useSharedValue,
+    withSpring
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLoginPage } from './useLoginPage';
 
-export function LoginPage({ onClose }: { onClose?: () => void }) {
+export function LoginPage({ onClose, initialMode }: { onClose?: () => void, initialMode?: 'login' | 'signup' }) {
     const insets = useSafeAreaInsets();
     const router = useRouter();
     const isWeb = Platform.OS === 'web';
 
-    const handleClose = () => {
-        if (onClose) {
-            onClose();
-        } else if (router.canGoBack()) {
-            router.back();
-        } else {
-            router.replace('/');
-        }
-    };
     const {
         email,
         setEmail,
@@ -44,156 +45,198 @@ export function LoginPage({ onClose }: { onClose?: () => void }) {
         handleAuth,
         handleGoogleLogin,
         handleAppleLogin,
-    } = useLoginPage();
+    } = useLoginPage(initialMode);
 
-    const indicatorStyle = useAnimatedStyle(() => ({
-        transform: [{ translateX: withSpring(isSignUp ? 1 : 0, { damping: 20, stiffness: 120 }) * 100 + '%' }]
-    }));
+    const bgColor = useThemeColor({}, 'background');
+    const textColor = useThemeColor({}, 'text');
+    const secondaryColor = useThemeColor({}, 'secondary');
+    const borderColor = useThemeColor({}, 'border');
+    const badgeBg = useThemeColor({}, 'badgeBg');
+    const errorColor = useThemeColor({}, 'notification');
+    const cardBg = useThemeColor({}, 'card');
 
-    const content = (
-        <Animated.View
-            entering={isWeb ? ZoomIn.duration(300) : FadeIn.duration(400)}
-            style={isWeb ? styles.webModalCard : styles.content}
-        >
-            {/* Header with Navigation */}
-            <View style={[styles.navHeader, !isWeb && { paddingTop: insets.top + 10 }]}>
-                <TouchableOpacity style={styles.backBtn} onPress={handleClose}>
-                    <IconSymbol name={isWeb ? "xmark" : "chevron.left"} size={24} color="#000" />
-                </TouchableOpacity>
-            </View>
+    const handleClose = () => {
+        if (onClose) {
+            onClose();
+        } else if (router.canGoBack()) {
+            router.back();
+        } else {
+            router.replace('/');
+        }
+    };
 
-            <ScrollView
-                contentContainerStyle={[styles.scrollContent, isWeb && { paddingHorizontal: 0 }]}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-            >
-                {/* Title Section */}
-                <View style={styles.headerTextSection}>
-                    <Text style={styles.title}>{isSignUp ? 'Join the Club' : 'Welcome Back'}</Text>
-                    <Text style={styles.subtitle}>
-                        {isSignUp ? 'Start your fitness journey with the community.' : 'Continue where you left off.'}
-                    </Text>
-                </View>
+    // Animation for the tab switcher - using a shared value for stable cross-platform behavior
+    const slide = useSharedValue(isSignUp ? 1 : 0);
+    useEffect(() => {
+        slide.value = withSpring(isSignUp ? 1 : 0, { damping: 25, stiffness: 150 });
+    }, [isSignUp]);
 
-                {/* Tab Switcher */}
-                <View style={styles.tabContainer}>
-                    <View style={styles.tabBackground}>
-                        <Animated.View style={[styles.tabIndicator, indicatorStyle]} />
-                        <TouchableOpacity
-                            style={styles.tabItem}
-                            onPress={() => setIsSignUp(false)}
-                            activeOpacity={0.8}
-                        >
-                            <Text style={[styles.tabLabel, !isSignUp && styles.tabLabelActive]}>LOG IN</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            style={styles.tabItem}
-                            onPress={() => setIsSignUp(true)}
-                            activeOpacity={0.8}
-                        >
-                            <Text style={[styles.tabLabel, isSignUp && styles.tabLabelActive]}>SIGN UP</Text>
-                        </TouchableOpacity>
-                    </View>
-                </View>
+    const indicatorStyle = useAnimatedStyle(() => {
+        const translateX = interpolate(
+            slide.value,
+            [0, 1],
+            [0, 100], // Move 100% of the indicator's width
+            Extrapolation.CLAMP
+        );
+        return {
+            transform: [{ translateX: `${translateX}%` }]
+        };
+    });
 
-                {/* Form */}
-                <View style={styles.form}>
-                    <View style={styles.inputContainer}>
-                        <Text style={styles.label}>EMAIL ADDRESS</Text>
-                        <TextInput
-                            style={styles.input}
-                            placeholder="alex@gym.social"
-                            placeholderTextColor="#999"
-                            value={email}
-                            onChangeText={(t) => { setEmail(t); setError(null); }}
-                            autoCapitalize="none"
-                            keyboardType="email-address"
-                        />
-                    </View>
-
-                    <View style={styles.inputContainer}>
-                        <Text style={styles.label}>PASSWORD</Text>
-                        <TextInput
-                            style={styles.input}
-                            placeholder="••••••••"
-                            placeholderTextColor="#999"
-                            value={password}
-                            onChangeText={(t) => { setPassword(t); setError(null); }}
-                            secureTextEntry
-                        />
-                        {!isSignUp && (
-                            <TouchableOpacity style={styles.forgotBtn}>
-                                <Text style={styles.forgotText}>Forgot password?</Text>
-                            </TouchableOpacity>
-                        )}
-                    </View>
-
-                    {error && <Text style={styles.errorText}>{error}</Text>}
-
-                    <TouchableOpacity
-                        style={styles.mainBtn}
-                        onPress={handleAuth}
-                        disabled={loading}
-                    >
-                        {loading ? (
-                            <ActivityIndicator color="#FFF" />
-                        ) : (
-                            <Text style={styles.mainBtnText}>{isSignUp ? 'CREATE ACCOUNT' : 'LOG IN'}</Text>
-                        )}
-                    </TouchableOpacity>
-                </View>
-
-                {/* Social Login Section */}
-                <View style={!isWeb && { paddingBottom: insets.bottom + 20 }}>
-                    <View style={styles.divider}>
-                        <View style={styles.line} />
-                        <Text style={styles.orText}>OR CONTINUE WITH</Text>
-                        <View style={styles.line} />
-                    </View>
-
-                    <View style={styles.socialRow}>
-                        <TouchableOpacity style={styles.socialBtn} onPress={handleGoogleLogin}>
-                            <View style={styles.socialIconBg}>
-                                <IconSymbol name="g.circle.fill" size={24} color="#000" />
-                            </View>
-                            <Text style={styles.socialBtnText}>Google</Text>
-                        </TouchableOpacity>
-
-                        {(Platform.OS === 'ios' || isWeb) && (
-                            <TouchableOpacity style={styles.socialBtn} onPress={handleAppleLogin}>
-                                <View style={styles.socialIconBg}>
-                                    <IconSymbol name="apple.logo" size={24} color="#000" />
-                                </View>
-                                <Text style={styles.socialBtnText}>Apple</Text>
-                            </TouchableOpacity>
-                        )}
-                    </View>
-                </View>
-
-            </ScrollView>
-        </Animated.View>
-    );
-
-    if (isWeb) {
-        return (
-            <View style={styles.webOverlay}>
+    return (
+        <View style={[isWeb ? styles.webOverlay : styles.container, { backgroundColor: isWeb ? 'rgba(0,0,0,0.5)' : bgColor }]}>
+            {isWeb && (
                 <TouchableWithoutFeedback onPress={handleClose}>
                     <View style={styles.backdrop} />
                 </TouchableWithoutFeedback>
-                <KeyboardAvoidingView behavior="padding" style={styles.keyboardView}>
-                    {content}
-                </KeyboardAvoidingView>
-            </View>
-        );
-    }
+            )}
 
-    return (
-        <View style={styles.container}>
             <KeyboardAvoidingView
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                behavior={Platform.OS === 'ios' ? 'padding' : (isWeb ? 'padding' : 'height')}
                 style={styles.keyboardView}
             >
-                {content}
+                <Animated.View
+                    entering={isWeb ? ZoomIn.duration(300) : FadeIn.duration(400)}
+                    style={[
+                        isWeb ? styles.webModalCard : styles.content,
+                        { backgroundColor: isWeb ? cardBg : bgColor }
+                    ]}
+                >
+                    {/* Header */}
+                    <View style={[styles.navHeader, !isWeb && { paddingTop: insets.top + 10 }]}>
+                        <TouchableOpacity style={styles.closeBtn} onPress={handleClose}>
+                            <IconSymbol name={isWeb ? "xmark" : "chevron.left"} size={22} color={textColor} />
+                        </TouchableOpacity>
+                    </View>
+
+                    <ScrollView
+                        contentContainerStyle={styles.scrollContent}
+                        keyboardShouldPersistTaps="handled"
+                        showsVerticalScrollIndicator={false}
+                    >
+                        {/* Title Section */}
+                        <View style={styles.headerTextSection}>
+                            <Text style={[styles.title, { color: textColor }]}>
+                                {isSignUp ? LABELS.AUTH.JOIN_CLUB : LABELS.AUTH.WELCOME_BACK}
+                            </Text>
+                            <Text style={[styles.subtitle, { color: secondaryColor }]}>
+                                {isSignUp ? 'Start your fitness journey with the community.' : 'Continue where you left off.'}
+                            </Text>
+                        </View>
+
+                        {/* Tab Switcher */}
+                        <View style={styles.tabContainer}>
+                            <View style={[styles.tabBackground, { backgroundColor: badgeBg }]}>
+                                <Animated.View style={[styles.tabIndicator, indicatorStyle, { backgroundColor: cardBg }]} />
+                                <TouchableOpacity
+                                    style={styles.tabItem}
+                                    onPress={() => setIsSignUp(false)}
+                                    activeOpacity={0.7}
+                                >
+                                    <Text style={[
+                                        styles.tabLabel,
+                                        { color: isSignUp ? secondaryColor : textColor }
+                                    ]}>{LABELS.AUTH.LOGIN}</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    style={styles.tabItem}
+                                    onPress={() => setIsSignUp(true)}
+                                    activeOpacity={0.7}
+                                >
+                                    <Text style={[
+                                        styles.tabLabel,
+                                        { color: isSignUp ? textColor : secondaryColor }
+                                    ]}>{LABELS.AUTH.SIGNUP}</Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+
+                        {/* Form Fields */}
+                        <View style={styles.form}>
+                            <View style={styles.inputGroup}>
+                                <Text style={[styles.inputLabel, { color: secondaryColor }]}>EMAIL ADDRESS</Text>
+                                <TextInput
+                                    style={[styles.inputField, { backgroundColor: badgeBg, color: textColor }]}
+                                    placeholder="alex@gym.social"
+                                    placeholderTextColor="#94A3B8"
+                                    value={email}
+                                    onChangeText={(t) => { setEmail(t); setError(null); }}
+                                    autoCapitalize="none"
+                                    keyboardType="email-address"
+                                />
+                            </View>
+
+                            <View style={styles.inputGroup}>
+                                <Text style={[styles.inputLabel, { color: secondaryColor }]}>PASSWORD</Text>
+                                <TextInput
+                                    style={[styles.inputField, { backgroundColor: badgeBg, color: textColor }]}
+                                    placeholder="••••••••"
+                                    placeholderTextColor="#94A3B8"
+                                    value={password}
+                                    onChangeText={(t) => { setPassword(t); setError(null); }}
+                                    secureTextEntry
+                                />
+                                {!isSignUp && (
+                                    <TouchableOpacity style={styles.forgotPassBtn}>
+                                        <Text style={[styles.forgotPassText, { color: secondaryColor }]}>Forgot password?</Text>
+                                    </TouchableOpacity>
+                                )}
+                                {isSignUp && (
+                                    <TouchableOpacity style={styles.forgotPassBtn}>
+                                        <Text style={[styles.forgotPassText, { color: secondaryColor }]}> </Text>
+                                    </TouchableOpacity>
+                                )}
+                            </View>
+
+                            {error && <Text style={[styles.errorMsg, { color: errorColor }]}>{error}</Text>}
+
+                            {/* Main Action Button - Forced high contrast colors */}
+                            <TouchableOpacity
+                                style={[styles.primaryButton, { backgroundColor: '#111827' }]}
+                                onPress={handleAuth}
+                                disabled={loading}
+                            >
+                                {loading ? (
+                                    <ActivityIndicator color="#FFFFFF" />
+                                ) : (
+                                    <Text style={styles.primaryButtonText}>
+                                        {isSignUp ? LABELS.AUTH.CREATE_ACCOUNT : LABELS.AUTH.LOGIN}
+                                    </Text>
+                                )}
+                            </TouchableOpacity>
+                        </View>
+
+                        {/* Divider */}
+                        <View style={styles.dividerRow}>
+                            <View style={[styles.dividerLine, { backgroundColor: borderColor }]} />
+                            <Text style={[styles.dividerText, { color: secondaryColor }]}>OR CONTINUE WITH</Text>
+                            <View style={[styles.dividerLine, { backgroundColor: borderColor }]} />
+                        </View>
+
+                        {/* Social Buttons */}
+                        <View style={styles.socialRow}>
+                            <TouchableOpacity
+                                style={[styles.socialButton, { borderColor: borderColor, backgroundColor: cardBg }]}
+                                onPress={handleGoogleLogin}
+                            >
+                                <IconSymbol name="g.circle.fill" size={24} color={textColor} />
+                                <Text style={[styles.socialButtonText, { color: textColor }]}>Google</Text>
+                            </TouchableOpacity>
+
+                            {(Platform.OS === 'ios' || isWeb) && (
+                                <TouchableOpacity
+                                    style={[styles.socialButton, { borderColor: borderColor, backgroundColor: cardBg }]}
+                                    onPress={handleAppleLogin}
+                                >
+                                    <IconSymbol name="apple.logo" size={24} color={textColor} />
+                                    <Text style={[styles.socialButtonText, { color: textColor }]}>Apple</Text>
+                                </TouchableOpacity>
+                            )}
+                        </View>
+
+                        {!isWeb && <View style={{ height: insets.bottom + 20 }} />}
+                    </ScrollView>
+                </Animated.View>
             </KeyboardAvoidingView>
         </View>
     );
@@ -202,13 +245,12 @@ export function LoginPage({ onClose }: { onClose?: () => void }) {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
     },
     webOverlay: {
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
-        backgroundColor: 'rgba(0,0,0,0.4)',
+        zIndex: 1000,
     },
     backdrop: {
         ...StyleSheet.absoluteFillObject,
@@ -226,67 +268,61 @@ const styles = StyleSheet.create({
     webModalCard: {
         width: '90%',
         maxWidth: 480,
-        backgroundColor: '#FFFFFF',
         borderRadius: 32,
         padding: 32,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 20 },
-        shadowOpacity: 0.2,
+        shadowOpacity: 0.25,
         shadowRadius: 40,
         elevation: 10,
     },
     navHeader: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 20,
-        marginBottom: 20,
+        marginBottom: 24,
     },
-    backBtn: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
+    closeBtn: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
         alignItems: 'center',
         justifyContent: 'center',
-        marginLeft: -10,
     },
     scrollContent: {
-        paddingHorizontal: 32,
-        paddingBottom: 40,
+        paddingHorizontal: 8,
+        paddingBottom: 24,
     },
     headerTextSection: {
-        marginBottom: 40,
+        marginBottom: 32,
     },
     title: {
-        fontSize: 32,
+        fontSize: 34,
         fontWeight: '900',
-        color: '#000',
-        letterSpacing: -1,
+        letterSpacing: -1.2,
         marginBottom: 8,
     },
     subtitle: {
         fontSize: 16,
-        color: '#666',
         lineHeight: 24,
+        fontWeight: '500',
     },
     tabContainer: {
         marginBottom: 32,
     },
     tabBackground: {
         flexDirection: 'row',
-        height: 54,
-        backgroundColor: '#F5F5F7',
-        borderRadius: 27,
-        padding: 5,
+        height: 56,
+        borderRadius: 28,
+        padding: 4,
         position: 'relative',
     },
     tabIndicator: {
         position: 'absolute',
-        top: 5,
-        left: 5,
-        bottom: 5,
-        width: '48.5%', // Slightly less than 50% to account for padding
-        backgroundColor: '#FFFFFF',
-        borderRadius: 22,
+        top: 4,
+        left: 4,
+        bottom: 4,
+        width: '48.5%',
+        borderRadius: 24,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.1,
@@ -297,110 +333,97 @@ const styles = StyleSheet.create({
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
-        zIndex: 1,
+        zIndex: 2,
     },
     tabLabel: {
         fontSize: 13,
         fontWeight: 'bold',
-        color: '#999',
-        letterSpacing: 1,
-    },
-    tabLabelActive: {
-        color: '#000',
+        letterSpacing: 0.8,
     },
     form: {
-        gap: 24,
+        gap: 20,
     },
-    inputContainer: {
+    inputGroup: {
         gap: 8,
     },
-    label: {
+    inputLabel: {
         fontSize: 11,
         fontWeight: 'bold',
-        color: '#999',
-        letterSpacing: 1,
+        letterSpacing: 1.2,
+        marginLeft: 4,
     },
-    input: {
-        height: 56,
-        backgroundColor: '#F5F5F7',
-        borderRadius: 16,
+    inputField: {
+        height: 58,
+        borderRadius: 18,
         paddingHorizontal: 20,
         fontSize: 16,
-        color: '#000',
         fontWeight: '500',
     },
-    forgotBtn: {
-        alignSelf: 'trailing',
-        marginTop: 4,
+    forgotPassBtn: {
+        alignSelf: 'flex-end',
+        paddingVertical: 4,
     },
-    forgotText: {
+    forgotPassText: {
         fontSize: 13,
-        color: '#666',
-        textAlign: 'right',
+        fontWeight: '600',
     },
-    errorText: {
-        color: '#FF2D55',
+    errorMsg: {
         fontSize: 14,
         textAlign: 'center',
+        fontWeight: '600',
+        paddingHorizontal: 20,
     },
-    mainBtn: {
-        height: 60,
-        backgroundColor: '#000',
-        borderRadius: 30,
+    primaryButton: {
+        height: 64,
+        borderRadius: 32,
         alignItems: 'center',
         justifyContent: 'center',
-        marginTop: 8,
+        marginTop: 12,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.1,
+        shadowOpacity: 0.15,
         shadowRadius: 20,
-        elevation: 5,
+        elevation: 6,
     },
-    mainBtnText: {
-        color: '#FFF',
+    primaryButtonText: {
+        color: '#FFFFFF',
         fontWeight: 'bold',
-        fontSize: 16,
+        fontSize: 17,
         letterSpacing: 0.5,
     },
-    divider: {
+    dividerRow: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 16,
-        marginVertical: 10,
+        marginVertical: 32,
+        paddingHorizontal: 8,
     },
-    line: {
+    dividerLine: {
         height: 1,
-        backgroundColor: '#EEE',
         flex: 1,
+        opacity: 0.6,
     },
-    orText: {
-        fontSize: 10,
-        fontWeight: 'bold',
-        color: '#BBB',
-        letterSpacing: 1,
+    dividerText: {
+        fontSize: 11,
+        fontWeight: '800',
+        letterSpacing: 1.5,
     },
     socialRow: {
         flexDirection: 'row',
-        gap: 16,
+        gap: 12,
     },
-    socialBtn: {
+    socialButton: {
         flex: 1,
-        height: 56,
-        backgroundColor: '#FFF',
+        height: 58,
         borderWidth: 1.5,
-        borderColor: '#EEE',
-        borderRadius: 16,
+        borderRadius: 18,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 10,
     },
-    socialIconBg: {
-        // Just for layout
-    },
-    socialBtnText: {
+    socialButtonText: {
         fontSize: 15,
-        fontWeight: '600',
-        color: '#000',
+        fontWeight: '700',
     },
 });

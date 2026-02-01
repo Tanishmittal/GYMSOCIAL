@@ -6,7 +6,7 @@ import React from 'react';
 import { Modal, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-interface ActionItem {
+export interface ActionItem {
     label: string;
     icon: IconSymbolName;
     color?: string;
@@ -16,20 +16,13 @@ interface ActionItem {
 interface PostActionMenuProps {
     isVisible: boolean;
     onClose: () => void;
+    actions: ActionItem[];
 }
 
-export function PostActionMenu({ isVisible, onClose }: PostActionMenuProps) {
+export function PostActionMenu({ isVisible, onClose, actions }: PostActionMenuProps) {
     const insets = useSafeAreaInsets();
     const borderColor = useThemeColor({}, 'border');
     const secondaryColor = useThemeColor({}, 'secondary');
-    const dangerColor = '#F04438';
-
-    const actions: ActionItem[] = [
-        { label: 'Share Post', icon: 'share.fill', onPress: () => console.log('Share') },
-        { label: 'Copy Link', icon: 'link', onPress: () => console.log('Copy Link') },
-        { label: 'Mute User', icon: 'speaker.slash.fill', onPress: () => console.log('Mute') },
-        { label: 'Report Post', icon: 'flag.fill', color: dangerColor, onPress: () => console.log('Report') },
-    ];
 
     return (
         <Modal

@@ -1,6 +1,6 @@
-import React from 'react';
-import { View, StyleSheet, Image, ViewStyle } from 'react-native';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import React, { useState } from 'react';
+import { ActivityIndicator, Image, StyleSheet, View, ViewStyle } from 'react-native';
 
 import { IconSymbol } from './icon-symbol';
 
@@ -23,8 +23,11 @@ export function Avatar({
     style,
     isVerified = false
 }: AvatarProps) {
+    const [imageError, setImageError] = useState(false);
+    const [loading, setLoading] = useState(false);
+
     const defaultBorderColor = useThemeColor({}, 'border');
-    const accentColor = useThemeColor({}, 'accent');
+    const secondaryColor = useThemeColor({}, 'secondary');
     const imageSource = uri ? { uri } : (source ? { uri: source } : null);
 
     return (
@@ -39,14 +42,36 @@ export function Avatar({
             },
             style
         ]}>
-            {imageSource && (
-                <Image
-                    source={imageSource}
-                    style={{
-                        width: '100%',
-                        height: '100%',
-                        borderRadius: size / 2
-                    }}
+            {imageSource && !imageError ? (
+                <>
+                    <Image
+                        source={imageSource}
+                        style={{
+                            width: '100%',
+                            height: '100%',
+                            borderRadius: size / 2,
+                            position: 'absolute',
+                        }}
+                        onLoadStart={() => setLoading(true)}
+                        onLoadEnd={() => setLoading(false)}
+                        onError={() => {
+                            setImageError(true);
+                            setLoading(false);
+                        }}
+                    />
+                    {loading && (
+                        <ActivityIndicator
+                            size="small"
+                            color={secondaryColor}
+                            style={StyleSheet.absoluteFill}
+                        />
+                    )}
+                </>
+            ) : (
+                <IconSymbol
+                    name="person.fill"
+                    size={size * 0.6}
+                    color={secondaryColor}
                 />
             )}
             {isVerified && (

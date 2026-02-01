@@ -45,6 +45,11 @@ export function useHomePage() {
                 setPosts(feedRes.data || []);
             }
 
+            if (storiesRes.error) {
+                console.error('Story fetch error reported to hook:', storiesRes.error);
+                // We don't block the whole feed if stories fail, but we'll log it
+            }
+
             if (storiesRes.data) {
                 setStories(storiesRes.data);
             }

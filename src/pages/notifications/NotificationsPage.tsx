@@ -132,7 +132,7 @@ export function NotificationsPage() {
     };
 
     return (
-        <AppShell hideHeaderOnMobile={true}>
+        <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true}>
             <ThemedView style={styles.container}>
                 <ScreenHeader
                     title="Notifications"

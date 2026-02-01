@@ -1,3 +1,4 @@
+import { LABELS } from '@/constants/labels';
 import { EmptyState } from '@/elements/empty-state';
 import { ThemedText } from '@/elements/themed-text';
 import { AppShell } from '@/layouts/AppShell';
@@ -34,7 +35,7 @@ export function HomePage() {
             <AppShell headerType="feed">
                 <View style={styles.loadingContainer}>
                     <ActivityIndicator size="large" />
-                    <ThemedText style={styles.loadingText}>Loading feed...</ThemedText>
+                    <ThemedText style={styles.loadingText}>{LABELS.HOME.LOADING_FEED}</ThemedText>
                 </View>
             </AppShell>
         );
@@ -59,16 +60,16 @@ export function HomePage() {
                 ListEmptyComponent={
                     error ? (
                         <EmptyState
-                            title="Failed to load feed"
+                            title={LABELS.HOME.FAILED_LOAD_FEED}
                             description={error}
-                            actionLabel="Try again"
+                            actionLabel={LABELS.COMMON.TRY_AGAIN}
                             onActionPress={() => loadFeed(true)}
                         />
                     ) : (
                         <EmptyState
-                            title="No updates yet"
-                            description="Follow more people or share your first post to see activity here."
-                            actionLabel="Find people"
+                            title={LABELS.HOME.NO_UPDATES}
+                            description={LABELS.HOME.NO_UPDATES_DESC}
+                            actionLabel={LABELS.HOME.FIND_PEOPLE}
                             onActionPress={() => { }}
                         />
                     )

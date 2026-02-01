@@ -23,7 +23,7 @@ export function AddStoryPage() {
     const primaryColor = useThemeColor({}, 'primary');
 
     return (
-        <AppShell hideHeaderOnMobile={true}>
+        <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true}>
             <ScreenHeader
                 title="Add to Story"
                 leftAction="close"

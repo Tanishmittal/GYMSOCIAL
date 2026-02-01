@@ -125,6 +125,7 @@ export default function RootLayout() {
                     <Stack.Screen name="log-workout" options={{ presentation: 'modal', headerShown: false }} />
                     <Stack.Screen name="log-nutrition" options={{ presentation: 'modal', headerShown: false }} />
                     <Stack.Screen name="edit-profile" options={{ presentation: 'modal', headerShown: false }} />
+                    <Stack.Screen name="hub" options={{ presentation: 'transparentModal', animation: 'fade', headerShown: false }} />
                     <Stack.Screen name="settings" options={{ title: 'Settings', headerShown: false }} />
                     <Stack.Screen name="notifications" options={{ title: 'Notifications', headerShown: false }} />
                     <Stack.Screen name="messages/index" options={{ presentation: 'modal', title: 'Messages', headerShown: false }} />

@@ -5,6 +5,7 @@ import { useThemeColor } from '@/hooks/use-theme-color';
 import { ScreenHeader } from '@/widgets/headers';
 import React from 'react';
 import {
+    ActivityIndicator,
     Image,
     KeyboardAvoidingView,
     Platform,
@@ -34,6 +35,8 @@ export function EditProfilePage() {
         certifications,
         setCertifications,
         loading,
+        isUploading,
+        pickImage,
         handleSave,
         handleCancel,
     } = useEditProfilePage();
@@ -69,14 +72,29 @@ export function EditProfilePage() {
                         <View style={styles.avatarWrapper}>
                             <Image
                                 source={{ uri: avatarUrl || 'https://images.unsplash.com/photo-1599566150163-29194dcaad36?w=400' }}
-                                style={styles.avatar}
+                                style={[styles.avatar, isUploading && { opacity: 0.6 }]}
                             />
-                            <TouchableOpacity style={[styles.avatarEditIcon, { backgroundColor: primaryColor }]}>
+                            {isUploading && (
+                                <View style={styles.uploadOverlay}>
+                                    <ActivityIndicator size="small" color="#FFF" />
+                                </View>
+                            )}
+                            <TouchableOpacity
+                                style={[styles.avatarEditIcon, { backgroundColor: primaryColor }]}
+                                onPress={pickImage}
+                                disabled={isUploading}
+                            >
                                 <IconSymbol name="camera.fill" size={20} color="#FFF" />
                             </TouchableOpacity>
                         </View>
-                        <TouchableOpacity style={styles.changePhotoBtn}>
-                            <ThemedText style={{ color: primaryColor, fontWeight: '600' }}>Change Profile Photo</ThemedText>
+                        <TouchableOpacity
+                            style={styles.changePhotoBtn}
+                            onPress={pickImage}
+                            disabled={isUploading}
+                        >
+                            <ThemedText style={{ color: primaryColor, fontWeight: '600' }}>
+                                {isUploading ? 'Uploading...' : 'Change Profile Photo'}
+                            </ThemedText>
                         </TouchableOpacity>
                     </View>
 
@@ -205,6 +223,17 @@ const styles = StyleSheet.create({
         width: 100,
         height: 100,
         borderRadius: 50,
+    },
+    uploadOverlay: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        borderRadius: 50,
+        backgroundColor: 'rgba(0,0,0,0.3)',
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     avatarEditIcon: {
         position: 'absolute',

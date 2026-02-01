@@ -1,21 +1,34 @@
 import { ThemedView } from '@/elements/themed-view';
+import { useThemeColor } from '@/hooks/use-theme-color';
 import { ScreenHeader } from '@/widgets/headers';
 import { AchievementBadges } from '@/widgets/profile/achievement-badges';
 import { PersonalRecords } from '@/widgets/profile/personal-records';
 import { ProfileInfo } from '@/widgets/profile/profile-info';
 import { UserPostGrid } from '@/widgets/profile/user-post-grid';
 import React from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useUserProfilePage } from './useUserProfilePage';
 
 export function UserProfilePage() {
-    const { userData, handleFollow, handleMessage } = useUserProfilePage();
+    const { id, userData, loading, handleFollow, handleMessage } = useUserProfilePage();
     const { width } = useWindowDimensions();
     const isLargeScreen = width >= 1024;
+    const accentColor = useThemeColor({}, 'accent');
+
+    if (loading || !userData) {
+        return (
+            <ThemedView style={styles.container}>
+                <ScreenHeader title="Profile" leftAction="back" />
+                <View style={styles.loadingContainer}>
+                    <ActivityIndicator size="large" color={accentColor} />
+                </View>
+            </ThemedView>
+        );
+    }
 
     return (
         <ThemedView style={styles.container}>
-            <ScreenHeader title={userData.username} leftAction="back" />
+            <ScreenHeader title={userData.username || 'Profile'} leftAction="back" />
 
             <ScrollView
                 showsVerticalScrollIndicator={false}
@@ -31,9 +44,9 @@ export function UserProfilePage() {
                     onMessage={handleMessage}
                 />
                 <View style={styles.divider} />
-                <AchievementBadges />
-                <PersonalRecords />
-                <UserPostGrid />
+                <AchievementBadges userId={id as string} />
+                <PersonalRecords userId={id as string} />
+                <UserPostGrid userId={id as string} />
             </ScrollView>
         </ThemedView>
     );
@@ -42,6 +55,11 @@ export function UserProfilePage() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
+    },
+    loadingContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     scrollContent: {
         paddingBottom: 100,

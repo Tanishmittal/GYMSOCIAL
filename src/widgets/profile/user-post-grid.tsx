@@ -2,20 +2,26 @@ import { IconSymbol, IconSymbolName } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { SocialService } from '@/services/social.service';
-import { WeeklySplit } from '@/widgets/my-fitness/weekly-split';
-import { WorkoutHeatmap } from '@/widgets/my-fitness/workout-heatmap';
+import { PostDetailModal } from '@/widgets/feed/post-detail-modal';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { ActiveChallenges } from './active-challenges';
-import { ProgressPhotos } from './progress-photos';
+import { ActivityIndicator, Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 interface UserPostGridProps {
     userId?: string;
 }
 
 export function UserPostGrid({ userId }: UserPostGridProps) {
-    const [posts, setPosts] = useState<{ id: string; imageUrl: string; content: string }[]>([]);
+    const [posts, setPosts] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [viewerVisible, setViewerVisible] = useState(false);
+    const [selectedIndex, setSelectedIndex] = useState(0);
+
+    const accentColor = useThemeColor({}, 'accent');
+    const border = useThemeColor({}, 'border');
+    const secondaryColor = useThemeColor({}, 'secondary');
+    const surfaceColor = useThemeColor({}, 'surface');
+    const { width } = useWindowDimensions();
+    const columnWidth = (width) / 3;
 
     useEffect(() => {
         if (!userId) return;
@@ -29,19 +35,19 @@ export function UserPostGrid({ userId }: UserPostGridProps) {
 
         loadPosts();
     }, [userId]);
-    const [activeTab, setActiveTab] = useState('overview');
-    const { width } = useWindowDimensions();
-    const columnWidth = (width) / 3;
-    const accentColor = useThemeColor({}, 'accent');
-    const border = useThemeColor({}, 'border');
-    const secondaryColor = useThemeColor({}, 'secondary');
+
+    const [activeTab, setActiveTab] = useState('posts');
 
     const tabs: { id: string; icon: IconSymbolName }[] = [
-        { id: 'overview', icon: 'chart.bar.fill' },
         { id: 'posts', icon: 'square.grid.3x3.fill' },
         { id: 'reels', icon: 'play.circle.fill' },
         { id: 'saved', icon: 'bookmark.fill' },
     ];
+
+    const handlePress = (index: number) => {
+        setSelectedIndex(index);
+        setViewerVisible(true);
+    };
 
     const renderGrid = () => (
         <View style={styles.grid}>
@@ -54,19 +60,34 @@ export function UserPostGrid({ userId }: UserPostGridProps) {
                     <ThemedText style={{ opacity: 0.6 }}>No posts yet</ThemedText>
                 </View>
             ) : (
-                posts.map((post, index) => (
-                    <Pressable
-                        key={post.id}
-                        style={[styles.gridItem, { width: columnWidth, height: columnWidth }]}
-                    >
-                        <Image source={{ uri: post.imageUrl }} style={styles.image} />
-                        {index === 0 && (
-                            <View style={styles.multiIcon}>
-                                <IconSymbol name="square.fill.on.square.fill" size={14} color="#fff" />
-                            </View>
-                        )}
-                    </Pressable>
-                ))
+                posts.map((post, index) => {
+                    if (!post) {
+                        console.warn('[UserPostGrid] Undefined post at index:', index);
+                        return null;
+                    }
+                    return (
+                        <Pressable
+                            key={post.id || `post-${index}`}
+                            style={[styles.gridItem, { width: columnWidth, height: columnWidth }]}
+                            onPress={() => handlePress(index)}
+                        >
+                            {post.imageUrl ? (
+                                <Image source={{ uri: post.imageUrl }} style={styles.image} />
+                            ) : (
+                                <View style={[styles.textPlaceholder, { backgroundColor: surfaceColor }]}>
+                                    <ThemedText numberOfLines={4} style={styles.contentText}>
+                                        {post.content}
+                                    </ThemedText>
+                                </View>
+                            )}
+                            {post.imageUrl && (
+                                <View style={styles.multiIcon}>
+                                    <IconSymbol name="square.fill.on.square.fill" size={14} color="#fff" />
+                                </View>
+                            )}
+                        </Pressable>
+                    );
+                })
             )}
         </View>
     );
@@ -92,16 +113,14 @@ export function UserPostGrid({ userId }: UserPostGridProps) {
                 ))}
             </View>
 
-            {activeTab === 'overview' && (
-                <ScrollView showsVerticalScrollIndicator={false} style={styles.overviewScroll}>
-                    <WorkoutHeatmap />
-                    <WeeklySplit />
-                    <ProgressPhotos />
-                    <ActiveChallenges />
-                </ScrollView>
-            )}
+            {renderGrid()}
 
-            {(activeTab === 'posts' || activeTab === 'reels' || activeTab === 'saved') && renderGrid()}
+            <PostDetailModal
+                visible={viewerVisible}
+                onClose={() => setViewerVisible(false)}
+                posts={posts}
+                initialIndex={selectedIndex}
+            />
         </View>
     );
 }
@@ -133,13 +152,22 @@ const styles = StyleSheet.create({
         width: '100%',
         height: '100%',
     },
+    textPlaceholder: {
+        width: '100%',
+        height: '100%',
+        padding: 8,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    contentText: {
+        fontSize: 10,
+        textAlign: 'center',
+        opacity: 0.8,
+    },
     multiIcon: {
         position: 'absolute',
         top: 8,
         right: 8,
-    },
-    overviewScroll: {
-        flex: 1,
     },
     loadingContainer: {
         width: '100%',

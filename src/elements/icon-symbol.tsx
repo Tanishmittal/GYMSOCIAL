@@ -85,6 +85,13 @@ const MAPPING = {
   'figure.run': { family: 'MaterialIcons', name: 'directions-run' },
   'person.2.fill': { family: 'MaterialIcons', name: 'group' },
   'checkmark.circle.fill': { family: 'MaterialIcons', name: 'check-circle' },
+  'building.2.fill': { family: 'MaterialIcons', name: 'business' },
+  'square.grid.2x2.fill': { family: 'MaterialIcons', name: 'grid-view' },
+  'bag.fill': { family: 'MaterialIcons', name: 'shopping-bag' },
+  'book.fill': { family: 'MaterialIcons', name: 'menu-book' },
+  'pencil': { family: 'MaterialIcons', name: 'edit' },
+  'trash': { family: 'MaterialIcons', name: 'delete' },
+  'photo': { family: 'MaterialIcons', name: 'photo' },
 } as const;
 
 /**

@@ -8,10 +8,10 @@ import { useAuth } from '@/services/auth-context';
 import { SocialService } from '@/services/social.service';
 import { Post } from '@/types';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { CommentSheet } from './comment-sheet';
-import { PostActionMenu } from './post-action-menu';
+import { ActionItem, PostActionMenu } from './post-action-menu';
 
 interface PostCardProps {
     post: Post;
@@ -34,6 +34,34 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
     // Optimistic Like State
     const [liked, setLiked] = useState(post.hasLiked || false);
     const [likesCount, setLikesCount] = useState(post.likesCount);
+
+    // Follow State
+    const [isFollowing, setIsFollowing] = useState(false);
+    const [isOwnPost, setIsOwnPost] = useState(false);
+
+    useEffect(() => {
+        // Check if this is the user's own post
+        if (currentUserId === post.userId) {
+            setIsOwnPost(true);
+            return;
+        }
+        // Check follow status on mount
+        SocialService.isFollowing(post.userId).then(setIsFollowing);
+    }, [post.userId, currentUserId]);
+
+    const handleFollow = async () => {
+        if (!currentUserId || isOwnPost) return;
+
+        // Optimistic update
+        const wasFollowing = isFollowing;
+        setIsFollowing(!wasFollowing);
+
+        const { isFollowing: newState, error } = await SocialService.toggleFollow(post.userId);
+        if (error) {
+            // Rollback on error
+            setIsFollowing(wasFollowing);
+        }
+    };
 
     const handleLike = async () => {
         // 1. Calculate next state using domain logic
@@ -66,6 +94,43 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
         }
     };
 
+    const handleDeletePost = async () => {
+        const { error } = await SocialService.deletePost(post.id);
+        if (!error && onCommentPosted) {
+            onCommentPosted(); // Trigger refresh
+        }
+    };
+
+    // Build dynamic action menu items
+    const buildActions = (): ActionItem[] => {
+        const dangerColor = '#F04438';
+        const actions: ActionItem[] = [
+            { label: 'Share Post', icon: 'share.fill', onPress: handleShare },
+            { label: 'Copy Link', icon: 'link', onPress: () => console.log('Copy Link') },
+        ];
+
+        if (!isOwnPost) {
+            // Add follow/unfollow option for other users' posts
+            actions.push({
+                label: isFollowing ? 'Unfollow' : 'Follow',
+                icon: isFollowing ? 'person.badge.minus' : 'person.badge.plus',
+                onPress: handleFollow
+            });
+            actions.push({ label: 'Mute User', icon: 'speaker.slash.fill', onPress: () => console.log('Mute') });
+            actions.push({ label: 'Report Post', icon: 'flag.fill', color: dangerColor, onPress: () => console.log('Report') });
+        } else {
+            // Add delete option for own posts
+            actions.push({
+                label: 'Delete Post',
+                icon: 'trash.fill',
+                color: dangerColor,
+                onPress: handleDeletePost
+            });
+        }
+
+        return actions;
+    };
+
     return (
         <View style={[styles.container, { backgroundColor: cardBg, borderColor }]}>
             {/* Header */}
@@ -84,9 +149,18 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
                         </ThemedText>
                     </View>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={() => setActionMenuVisible(true)}>
-                    <IconSymbol name="ellipsis" size={20} color={secondaryColor} />
-                </TouchableOpacity>
+
+                <View style={styles.headerActions}>
+                    {!isOwnPost && !isFollowing && (
+                        <TouchableOpacity onPress={handleFollow}>
+                            <ThemedText style={styles.followButton}>Follow</ThemedText>
+                        </TouchableOpacity>
+                    )}
+                    <TouchableOpacity onPress={() => setActionMenuVisible(true)}>
+                        <IconSymbol name="ellipsis" size={20} color={secondaryColor} />
+                    </TouchableOpacity>
+                </View>
+
             </View>
 
             {/* Image Container with Achievement Badge */}
@@ -124,7 +198,7 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
                 <View style={styles.leftEngagement}>
                     <TouchableOpacity style={styles.engagementItem} onPress={handleLike}>
                         <IconSymbol
-                            name="hand.raised.fill"
+                            name={liked ? "heart.fill" : "heart"}
                             size={20}
                             color={liked ? accentColor : secondaryColor}
                         />
@@ -144,12 +218,7 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
                     </TouchableOpacity>
                 </View>
 
-                <TouchableOpacity
-                    style={[styles.highFiveButton, { backgroundColor: liked ? accentColor : highFiveColor }]}
-                    onPress={handleLike}
-                >
-                    <ThemedText style={styles.highFiveText}>{liked ? 'Liked' : 'High-Five'}</ThemedText>
-                </TouchableOpacity>
+
             </View>
 
             <CommentSheet
@@ -163,6 +232,7 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
             <PostActionMenu
                 isVisible={isActionMenuVisible}
                 onClose={() => setActionMenuVisible(false)}
+                actions={buildActions()}
             />
         </View>
     );
@@ -183,6 +253,11 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         padding: 12,
     },
+    headerActions: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+    },
     userInfo: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -197,6 +272,15 @@ const styles = StyleSheet.create({
     name: {
         fontWeight: 'bold',
         fontSize: 16,
+    },
+    followButton: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#0095f6',
+        marginLeft: 8,
+    },
+    followingButton: {
+        color: '#666',
     },
     verifiedIcon: {
         marginLeft: 4,

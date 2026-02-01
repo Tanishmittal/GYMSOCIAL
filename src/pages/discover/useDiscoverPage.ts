@@ -31,7 +31,15 @@ export function useDiscoverPage() {
                     SocialService.getFeed(6)
                 ]);
 
-                if (gymsRes.data) setGyms(gymsRes.data as unknown as Gym[]);
+                if (gymsRes.data) {
+                    const formattedGyms = (gymsRes.data as any[]).map(g => ({
+                        ...g,
+                        imageUrl: g.image_url || g.imageUrl,
+                        logoUrl: g.config?.logoUrl,
+                        location: g.address || g.location
+                    }));
+                    setGyms(formattedGyms);
+                }
                 if (trainersRes.data) setTrainers(trainersRes.data);
                 if (usersRes.data) setSuggestedUsers(usersRes.data);
                 if (workoutsRes.data) setWorkouts(workoutsRes.data);

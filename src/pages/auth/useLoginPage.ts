@@ -2,21 +2,25 @@ import { AuthService } from '@/services/auth.service';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
-export function useLoginPage() {
+export function useLoginPage(initialMode?: 'login' | 'signup') {
     const params = useLocalSearchParams();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-    const [isSignUp, setIsSignUp] = useState(params.mode === 'signup');
+    const [isSignUp, setIsSignUp] = useState(
+        initialMode ? initialMode === 'signup' : params.mode === 'signup'
+    );
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        if (params.mode === 'signup') {
+        if (initialMode) {
+            setIsSignUp(initialMode === 'signup');
+        } else if (params.mode === 'signup') {
             setIsSignUp(true);
         } else if (params.mode === 'login') {
             setIsSignUp(false);
         }
-    }, [params.mode]);
+    }, [initialMode, params.mode]);
 
     const handleAuth = async () => {
         if (!email || !email.includes('@')) {

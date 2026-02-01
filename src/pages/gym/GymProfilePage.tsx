@@ -10,7 +10,7 @@ export function GymProfilePage() {
 
     if (loading) {
         return (
-            <AppShell hideHeaderOnMobile={true}>
+            <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true}>
                 <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
                     <ActivityIndicator size="large" color="#4ECDC4" />
                 </View>
@@ -20,7 +20,7 @@ export function GymProfilePage() {
 
     if (error || !gymData) {
         return (
-            <AppShell hideHeaderOnMobile={true}>
+            <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true}>
                 <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 }}>
                     <ThemedText style={{ textAlign: 'center', color: '#FF6B6B' }}>
                         {error || 'Gym not found'}

@@ -1,3 +1,4 @@
+import { NUTRITION_DEFAULTS } from '@/constants/config';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
@@ -105,7 +106,7 @@ export function AddMealModal({ visible, onClose, onSuccess, mealType: defaultMea
                             <ThemedText style={styles.label}>Calories</ThemedText>
                             <TextInput
                                 style={[styles.input, { backgroundColor: bgColor, borderColor, color: textColor }]}
-                                placeholder="300"
+                                placeholder={NUTRITION_DEFAULTS.defaultMealCalories.toString()}
                                 placeholderTextColor={secondaryText}
                                 keyboardType="numeric"
                                 value={calories}

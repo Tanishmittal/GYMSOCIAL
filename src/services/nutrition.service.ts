@@ -63,7 +63,7 @@ export const NutritionService = {
             .select('*')
             .eq('user_id', userId)
             .eq('log_date', date)
-            .single();
+            .maybeSingle();
 
         return { data: data || { water_intake: 0, steps: 0, calories_burned: 0 }, error };
     },
@@ -80,7 +80,7 @@ export const NutritionService = {
                 water_intake: newTotal
             }, { onConflict: 'user_id,log_date' })
             .select()
-            .single();
+            .maybeSingle();
 
         return { data, error };
     }

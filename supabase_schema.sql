@@ -63,7 +63,15 @@ create table public.post_comments (
   post_id uuid references public.posts(id) not null,
   author_id uuid references public.profiles(id) not null,
   content text not null,
+  parent_id uuid references public.post_comments(id) on delete cascade,
   created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+create table public.comment_likes (
+  comment_id uuid references public.post_comments(id) not null,
+  user_id uuid references public.profiles(id) not null,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  primary key (comment_id, user_id)
 );
 
 create table public.stories (
@@ -73,6 +81,11 @@ create table public.stories (
     expires_at timestamp with time zone default timezone('utc'::text, now() + interval '24 hours') not null,
     created_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
+
+alter table public.stories enable row level security;
+create policy "Stories are viewable by everyone" on public.stories for select using (true);
+create policy "Users can create stories" on public.stories for insert with check (auth.uid() = user_id);
+create policy "Users can delete own stories" on public.stories for delete using (auth.uid() = user_id);
 
 -- 3. Gyms & Business
 create table public.gyms (
@@ -222,13 +235,27 @@ create table public.notifications (
 
 -- 6. RLS Policies (Basic Setup - Secure by default)
 alter table public.profiles enable row level security;
-alter table public.posts enable row level security;
-alter table public.gyms enable row level security;
-alter table public.gym_amenities enable row level security;
-alter table public.gym_plans enable row level security;
-alter table public.gym_classes enable row level security;
-alter table public.gym_reviews enable row level security;
 alter table public.bookings enable row level security;
+
+-- Policies for Social Content
+create policy "Posts are viewable by everyone" on public.posts for select using (true);
+create policy "Users can create posts" on public.posts for insert with check (auth.uid() = author_id);
+create policy "Users can update own posts" on public.posts for update using (auth.uid() = author_id);
+create policy "Users can delete own posts" on public.posts for delete using (auth.uid() = author_id);
+
+create policy "Likes are viewable by everyone" on public.post_likes for select using (true);
+create policy "Users can like posts" on public.post_likes for insert with check (auth.uid() = user_id);
+create policy "Users can unlike posts" on public.post_likes for delete using (auth.uid() = user_id);
+
+create policy "Comments are viewable by everyone" on public.post_comments for select using (true);
+create policy "Users can post comments" on public.post_comments for insert with check (auth.uid() = author_id);
+create policy "Users can update own comments" on public.post_comments for update using (auth.uid() = author_id);
+create policy "Users can delete own comments" on public.post_comments for delete using (auth.uid() = author_id);
+
+alter table public.comment_likes enable row level security;
+create policy "Comment likes are viewable by everyone" on public.comment_likes for select using (true);
+create policy "Users can like comments" on public.comment_likes for insert with check (auth.uid() = user_id);
+create policy "Users can unlike comments" on public.comment_likes for delete using (auth.uid() = user_id);
 
 -- Policies for Gyms & Business
 create policy "Gyms are viewable by everyone" on public.gyms for select using (true);
@@ -363,3 +390,19 @@ begin
     nut_details = EXCLUDED.nut_details;
 end;
 $$ language plpgsql security definer;
+
+-- 10. Storage Policies (Run in SQL Editor if buckets are created)
+/*
+-- avatars bucket
+create policy "Avatar images are publicly accessible" on storage.objects for select using ( bucket_id = 'avatars' );
+create policy "Users can upload their own avatar" on storage.objects for insert with check ( bucket_id = 'avatars' AND auth.role() = 'authenticated' );
+create policy "Users can update their own avatar" on storage.objects for update using ( bucket_id = 'avatars' ) with check ( bucket_id = 'avatars' );
+
+-- posts bucket
+create policy "Post images are publicly accessible" on storage.objects for select using ( bucket_id = 'posts' );
+create policy "Users can upload post images" on storage.objects for insert with check ( bucket_id = 'posts' AND auth.role() = 'authenticated' );
+
+-- stories bucket
+create policy "Stories are publicly accessible" on storage.objects for select using ( bucket_id = 'stories' );
+create policy "Users can upload stories" on storage.objects for insert with check ( bucket_id = 'stories' AND auth.role() = 'authenticated' );
+*/

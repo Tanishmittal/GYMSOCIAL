@@ -1,23 +1,21 @@
+import { supabase } from '@/services/client';
+import { GymFormData } from '@/types';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 
 export type Step =
-    | 'identity'
-    | 'visuals'
-    | 'details'
-    | 'offerings'
-    | 'people'
-    | 'additional';
+    | 'info'
+    | 'media'
+    | 'facilities'
+    | 'faq';
 
-export const STEPS: Step[] = ['identity', 'visuals', 'details', 'offerings', 'people', 'additional'];
+export const STEPS: Step[] = ['info', 'media', 'facilities', 'faq'];
 export const STEP_TITLES = {
-    identity: 'Core Identity',
-    visuals: 'Visuals',
-    details: 'Details & Facilities',
-    offerings: 'Offerings',
-    people: 'People & Events',
-    additional: 'Policies & FAQs',
+    info: 'Essentials & Team',
+    media: 'Visuals',
+    facilities: 'Facilities',
+    faq: 'Access & FAQ',
 };
 
 export function useCreateGymPage() {
@@ -28,8 +26,20 @@ export function useCreateGymPage() {
     const [currentStepIndex, setCurrentStepIndex] = useState(0);
     const [isPreviewing, setIsPreviewing] = useState(false);
     const [isLoading, setIsLoading] = useState(isEditMode);
+    const [userProfile, setUserProfile] = useState<{ name: string; id: string } | null>(null);
 
-    const [formData, setFormData] = useState({
+    useEffect(() => {
+        const fetchUser = async () => {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+                const { data: profile } = await supabase.from('profiles').select('full_name').eq('id', user.id).single();
+                setUserProfile({ id: user.id, name: profile?.full_name || user.email?.split('@')[0] || 'Me' });
+            }
+        };
+        fetchUser();
+    }, []);
+
+    const [formData, setFormData] = useState<GymFormData>({
         // Step 1: Identity
         name: '',
         location: '',
@@ -39,30 +49,27 @@ export function useCreateGymPage() {
         instagram: '',
         facebook: '',
         about: '',
-        tags: '',
-        access: '',
         hours: '',
 
         // Step 2: Visuals
         logoUrl: '',
         headerUrl: '',
-        gallery: [] as string[],
+        gallery: [],
 
         // Step 3: Details
-        amenities: [] as string[],
-        equipment: [] as string[],
+        amenities: [],
+        equipment: [],
 
         // Step 4: Offerings
-        pricing: [] as string[],
-        classes: [] as string[],
+        pricing: [],
+        classes: [],
 
         // Step 5: People
-        trainers: [] as string[],
-        events: [] as string[],
+        trainers: [],
+        events: [],
 
         // Step 6: Additional
-        policies: '',
-        faqs: [] as string[],
+        faqs: [],
     });
 
     useEffect(() => {
@@ -82,15 +89,17 @@ export function useCreateGymPage() {
                         instagram: config.contact?.instagram || '',
                         facebook: config.contact?.facebook || '',
                         about: data.description || '',
-                        tags: '',
-                        access: config.access || '',
                         hours: config.access || '',
                         logoUrl: config.logoUrl || '',
                         headerUrl: data.image_url || '',
                         gallery: config.gallery || [],
                         amenities: data.amenities?.map((a: any) => a.name) || [],
                         equipment: config.equipment || [],
-                        pricing: data.plans?.map((p: any) => `${p.name} - $${p.price} / ${p.period || 'month'}`) || [],
+                        pricing: data.plans?.map((p: any) => ({
+                            name: p.name,
+                            price: String(p.price),
+                            period: p.features || 'month'
+                        })) || [],
                         classes: data.classes?.map((c: any) => {
                             const date = new Date(c.start_time);
                             const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -98,8 +107,13 @@ export function useCreateGymPage() {
                         }) || [],
                         trainers: config.trainers || [],
                         events: config.events || [],
-                        policies: '',
-                        faqs: config.faqs || [],
+                        faqs: Array.isArray(config.faqs) ? config.faqs.map((f: any) => {
+                            if (typeof f === 'string') {
+                                const parts = f.split('?');
+                                return { question: parts[0] + '?', answer: parts[1]?.trim() || '' };
+                            }
+                            return f;
+                        }) : [],
                     });
                 }
                 setIsLoading(false);
@@ -146,7 +160,7 @@ export function useCreateGymPage() {
             if (result.error) throw result.error;
 
             Alert.alert("Success", isEditMode ? "Gym Profile Updated!" : "Gym Profile Published!", [
-                { text: "OK", onPress: () => router.push(`/gym/${result.data.id}`) }
+                { text: "OK", onPress: () => router.replace(`/gym/${result.data.id}`) }
             ]);
         } catch (err: any) {
             console.error('Error publishing gym:', err);
@@ -172,6 +186,7 @@ export function useCreateGymPage() {
 
     const getPreviewData = () => {
         return {
+            id: editId as string || 'preview-id',
             name: formData.name || 'Your Gym Name',
             location: formData.location || 'Location',
             about: formData.about || 'Gym description will appear here...',
@@ -179,45 +194,61 @@ export function useCreateGymPage() {
             access: formData.hours || '24/7',
             followers: '0',
             classesCount: Array.isArray(formData.classes) ? formData.classes.length : 0,
+            owner: userProfile ? { id: userProfile.id, name: userProfile.name } : undefined,
 
             logoUrl: formData.logoUrl || 'https://via.placeholder.com/150',
             headerUrl: formData.headerUrl || 'https://via.placeholder.com/1000x400',
             gallery: Array.isArray(formData.gallery) && formData.gallery.length > 0 ? formData.gallery : [],
 
-            pricing: (formData.pricing || []).map((p, i) => {
-                const parts = p.split('-').map(s => s.trim());
-                return {
-                    id: i,
-                    title: parts[0] || 'Plan Title',
-                    price: parts[1] ? parts[1].split('/')[0].trim() : '$0',
-                    period: parts[1] && parts[1].includes('/') ? parts[1].split('/')[1].trim() : 'month'
-                };
-            }),
+            pricing: (formData.pricing || []).map((p, i) => ({
+                id: `p-${i}`,
+                title: p.name,
+                price: p.price.startsWith('$') ? p.price : `$${p.price}`,
+                period: p.period,
+                features: [],
+                isPopular: false
+            })),
 
             classes: (formData.classes || []).map((c, i) => {
                 const parts = c.split('-').map(s => s.trim());
                 return {
-                    id: i,
+                    id: `c-${i}`,
                     time: parts[0] ? parts[0].split(' ')[0] : '00:00',
-                    ampm: parts[0] && parts[0].includes('PM') ? 'PM' : 'AM',
+                    ampm: parts[0] && (parts[0].includes('PM') || parts[0].includes('pm')) ? 'PM' : 'AM',
                     title: parts[1] || 'Class Name',
                     instructor: 'Staff',
                     duration: '60 min'
                 };
             }),
 
-            amenities: (formData.amenities || []).map((a, i) => ({ id: i, name: a, icon: 'star' })),
-            equipment: (formData.equipment || []).map((e, i) => ({ id: i, name: e, count: 'x1' })),
+            amenities: (formData.amenities || []).map((a, i) => ({ id: `a-${i}`, name: a, icon: 'star' })),
+            equipment: (formData.equipment || []).map((e, i) => ({ id: `e-${i}`, name: e, count: 'x1' })),
 
             trainers: (formData.trainers || []).map((t, i) => ({ id: i, name: t, avatar: 'https://i.pravatar.cc/150', specialty: 'Trainer' })),
-
-            events: (formData.events || []).map((e, i) => ({ id: i, title: e, date: 'Upcoming', imageUrl: 'https://via.placeholder.com/600x400' })),
+            members: [],
+            events: (formData.events || []).map((e, i) => {
+                const parts = e.split('-');
+                return {
+                    id: `ev-${i}`,
+                    title: parts[0]?.trim() || e,
+                    date: parts[1]?.trim() || 'Upcoming',
+                    imageUrl: 'https://via.placeholder.com/600x400'
+                };
+            }),
 
             reviews: [],
-            faqs: (formData.faqs || []).map((f, i) => {
-                const parts = f.split('?');
-                return { id: i, question: parts[0] + '?', answer: parts[1] || '' };
-            })
+            faqs: (formData.faqs || []).map((f, i) => ({
+                id: `f-${i}`,
+                question: f.question,
+                answer: f.answer
+            })),
+            contact: {
+                phone: formData.contactPhone,
+                email: formData.contactEmail,
+                website: formData.website,
+                instagram: formData.instagram,
+                facebook: formData.facebook
+            }
         };
     };
 

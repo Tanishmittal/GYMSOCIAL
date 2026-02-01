@@ -25,7 +25,7 @@ export function AddReviewPage() {
     const primaryColor = useThemeColor({}, 'primary');
 
     return (
-        <AppShell hideHeaderOnMobile={true}>
+        <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true}>
             <ScreenHeader
                 title="Write a Review"
                 leftAction="back"

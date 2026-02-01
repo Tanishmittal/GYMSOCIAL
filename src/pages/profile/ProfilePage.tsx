@@ -1,7 +1,9 @@
+import { LABELS } from '@/constants/labels';
 import { EmptyState } from '@/elements/empty-state';
+import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
+import { useThemeColor } from '@/hooks/use-theme-color';
 import { AppShell } from '@/layouts/AppShell';
-import { ScreenHeader } from '@/widgets/headers';
 import { AchievementBadges } from '@/widgets/profile/achievement-badges';
 import { PersonalRecords } from '@/widgets/profile/personal-records';
 import { ProfileInfo } from '@/widgets/profile/profile-info';
@@ -27,12 +29,15 @@ export function ProfilePage() {
         setHideHeader
     } = useProfilePage();
 
+    const primaryColor = useThemeColor({}, 'primary');
+    const borderColor = useThemeColor({}, 'border');
+
     if (authLoading || profileLoading) {
         return (
-            <AppShell hideHeaderOnMobile={true}>
+            <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true}>
                 <View style={styles.loadingContainer}>
                     <ActivityIndicator size="large" />
-                    <ThemedText style={styles.loadingText}>Loading profile...</ThemedText>
+                    <ThemedText style={styles.loadingText}>{LABELS.PROFILE.LOADING_PROFILE}</ThemedText>
                 </View>
             </AppShell>
         );
@@ -40,11 +45,11 @@ export function ProfilePage() {
 
     if (!user) {
         return (
-            <AppShell hideHeaderOnMobile={true}>
+            <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true}>
                 <EmptyState
-                    title="Sign in to view your profile"
-                    description="Create an account to save workouts, follow friends, and get personalized recommendations."
-                    actionLabel="Go to feed"
+                    title={LABELS.PROFILE.SIGN_IN_PROMPT}
+                    description={LABELS.PROFILE.SIGN_IN_DESC}
+                    actionLabel={LABELS.HOME.FIND_PEOPLE}
                     onActionPress={() => router.push('/')}
                 />
             </AppShell>
@@ -53,11 +58,11 @@ export function ProfilePage() {
 
     if (profileError || !profile) {
         return (
-            <AppShell hideHeaderOnMobile={true}>
+            <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true}>
                 <EmptyState
-                    title="Couldn’t load your profile"
-                    description={profileError ?? 'Please try again.'}
-                    actionLabel="Retry"
+                    title={LABELS.PROFILE.FAILED_LOAD_PROFILE}
+                    description={profileError ?? LABELS.COMMON.TRY_AGAIN}
+                    actionLabel={LABELS.COMMON.RETRY}
                     onActionPress={retryLoad}
                 />
             </AppShell>
@@ -65,16 +70,7 @@ export function ProfilePage() {
     }
 
     return (
-        <AppShell hideHeaderOnMobile={true}>
-            <ScreenHeader
-                title={headerUsername}
-                leftAction="back"
-                rightActions={[
-                    { icon: 'bell.fill', onPress: () => router.push('/notifications') },
-                    { icon: 'ellipsis', onPress: () => router.push('/settings') }
-                ]}
-            />
-
+        <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true}>
             <ScrollView
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={[
@@ -82,12 +78,16 @@ export function ProfilePage() {
                     isLargeScreen && { paddingHorizontal: '5%' }
                 ]}
             >
-                <View style={{ paddingHorizontal: 20, marginBottom: 16 }}>
+                {/* Manual Header */}
+                <View style={styles.header}>
+                    <View>
+                        <ThemedText type="title" style={styles.headerTitle}>{headerUsername}</ThemedText>
+                    </View>
                     <TouchableOpacity
-                        style={styles.listGymButton}
-                        onPress={() => router.push('/create-gym')}
+                        style={[styles.headerIcon, { borderColor }]}
+                        onPress={() => router.push('/settings')}
                     >
-                        <ThemedText style={styles.listGymText}>+ List Your Gym</ThemedText>
+                        <IconSymbol name="gearshape" size={24} color={primaryColor} />
                     </TouchableOpacity>
                 </View>
 
@@ -114,6 +114,26 @@ const styles = StyleSheet.create({
     },
     loadingText: {
         opacity: 0.7,
+    },
+    header: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingHorizontal: 20,
+        paddingTop: 20,
+        marginBottom: 10,
+    },
+    headerTitle: {
+        fontSize: 28,
+        fontWeight: '900',
+    },
+    headerIcon: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     listGymButton: {
         backgroundColor: '#101828',
