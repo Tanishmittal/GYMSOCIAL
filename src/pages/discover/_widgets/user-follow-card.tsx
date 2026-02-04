@@ -58,7 +58,7 @@ export function UserFollowCard({ user, fullWidth }: UserFollowCardProps) {
 
 const styles = StyleSheet.create({
     container: {
-        width: 160,
+        width: 150,
         padding: 16,
         borderRadius: 16,
         borderWidth: 1,

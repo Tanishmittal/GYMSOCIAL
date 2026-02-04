@@ -57,7 +57,7 @@ export function GymCard({ gym, fullWidth }: GymCardProps) {
                     </ThemedText>
                 )}
                 <ThemedText style={[styles.meta, { color: secondaryColor }]}>
-                    {gym.distance || ''}{gym.tags?.length ? ` • ${gym.tags.join(', ')}` : ''}
+                    {[gym.distance, gym.tags?.join(', ')].filter(Boolean).join(' • ')}
                 </ThemedText>
             </View>
         </TouchableOpacity>
@@ -71,11 +71,11 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         overflow: 'hidden',
         marginRight: 16,
+        marginBottom: 16,
     },
     fullWidth: {
         width: '100%',
         marginRight: 0,
-        marginBottom: 16,
     },
     imageContainer: {
         width: '100%',
@@ -118,7 +118,6 @@ const styles = StyleSheet.create({
     },
     location: {
         fontSize: 12,
-        marginBottom: 4,
     },
     ratingRow: {
         flexDirection: 'row',

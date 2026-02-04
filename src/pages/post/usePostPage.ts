@@ -1,3 +1,4 @@
+import { GymService } from '@/services/gym.service';
 import { SocialService } from '@/services/social.service';
 import { StorageService } from '@/services/storage.service';
 import { useNavigation } from '@/ui-state/navigation-context';
@@ -5,6 +6,13 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
+
+interface MyGym {
+    id: string;
+    name: string;
+    config?: { logoUrl?: string };
+    image_url?: string;
+}
 
 export function usePostPage() {
     const { setHideHeader } = useNavigation();
@@ -18,11 +26,24 @@ export function usePostPage() {
     const [uploadProgress, setUploadProgress] = useState(0);
     const [isSuccess, setIsSuccess] = useState(false);
 
+    // Gym identity selection
+    const [myGyms, setMyGyms] = useState<MyGym[]>([]);
+    const [selectedGymId, setSelectedGymId] = useState<string | null>(null);
+
     // Hide global header
     useEffect(() => {
         setHideHeader(true);
         return () => setHideHeader(false);
     }, [setHideHeader]);
+
+    // Fetch user's owned gyms for identity selector
+    useEffect(() => {
+        const loadMyGyms = async () => {
+            const { data } = await GymService.getMyGyms();
+            setMyGyms(data || []);
+        };
+        loadMyGyms();
+    }, []);
 
     const pickImage = async () => {
         const result = await ImagePicker.launchImageLibraryAsync({
@@ -80,8 +101,14 @@ export function usePostPage() {
                 finalStats.push({ label: 'Personal Record', value: 'Achieved' });
             }
 
-            // 3. Create post
-            const { data, error } = await SocialService.createPost(caption, imageUrl, finalStats, location);
+            // 3. Create post (with optional gym identity)
+            const { data, error } = await SocialService.createPost(
+                caption,
+                imageUrl,
+                finalStats,
+                location,
+                selectedGymId || undefined
+            );
             if (error) throw error;
 
             setUploadProgress(1);
@@ -113,6 +140,9 @@ export function usePostPage() {
         isLoading,
         uploadProgress,
         isSuccess,
-        setIsSuccess
+        setIsSuccess,
+        myGyms,
+        selectedGymId,
+        setSelectedGymId
     };
 }

@@ -1,7 +1,7 @@
-import React from 'react';
-import { StyleSheet, View, TouchableOpacity } from 'react-native';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import React from 'react';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 
 interface SectionHeaderProps {
     title: string;
@@ -31,8 +31,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: 16,
-        marginTop: 24,
-        marginBottom: 16,
+        marginTop: 12,
+        marginBottom: 12,
     },
     title: {
         fontWeight: 'bold',

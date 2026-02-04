@@ -1,17 +1,18 @@
-import React from 'react';
-import { StyleSheet, View, Image, TouchableOpacity, useWindowDimensions, Platform } from 'react-native';
-import { ThemedText } from '@/elements/themed-text';
 import { Avatar } from '@/elements/avatar';
 import { IconSymbol } from '@/elements/icon-symbol';
+import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { Post } from '@/types';
+import React from 'react';
+import { Image, Platform, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 
 interface DiscoverPostCardProps {
     post: Post;
     forceSingleColumn?: boolean;
+    preferredColumns?: number;
 }
 
-export function DiscoverPostCard({ post, forceSingleColumn }: DiscoverPostCardProps) {
+export function DiscoverPostCard({ post, forceSingleColumn, preferredColumns }: DiscoverPostCardProps) {
     const { width } = useWindowDimensions();
     const cardBg = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
@@ -38,18 +39,21 @@ export function DiscoverPostCard({ post, forceSingleColumn }: DiscoverPostCardPr
     }
 
     // Responsive column count
-    let numColumns = 2;
+    let numColumns = preferredColumns || 2;
     if (forceSingleColumn) {
         numColumns = 1;
-    } else if (availableWidth >= 1000) {
-        numColumns = 4;
-    } else if (availableWidth >= 600) {
-        numColumns = 3;
+    } else if (!preferredColumns) {
+        if (availableWidth >= 1000) {
+            numColumns = 4;
+        } else if (availableWidth >= 600) {
+            numColumns = 3;
+        }
     }
 
     // Final card width accounting for container padding (16*2) and gaps (16 * (n-1))
-    const containerPadding = 32;
-    const gaps = (numColumns - 1) * 16;
+    // We adjust padding for higher density (8*2) if 3 columns
+    const containerPadding = numColumns >= 3 ? 24 : 32;
+    const gaps = (numColumns - 1) * (numColumns >= 3 ? 8 : 16);
     const cardWidth = (availableWidth - containerPadding - gaps) / numColumns;
 
     return (

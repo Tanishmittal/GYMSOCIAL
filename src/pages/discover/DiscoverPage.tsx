@@ -1,16 +1,16 @@
 import { LABELS } from '@/constants/labels';
 import { EmptyState } from '@/elements/empty-state';
+import { ThemedText } from '@/elements/themed-text';
 import { AppShell } from '@/layouts/AppShell';
-import { DiscoverPostCard } from '@/widgets/discover/discover-post-card';
-import { FilterChips } from '@/widgets/discover/filter-chips';
-import { GymCard } from '@/widgets/discover/gym-card';
-import { SearchBar } from '@/widgets/discover/search-bar';
-import { SectionHeader } from '@/widgets/discover/section-header';
-import { TrainerCard } from '@/widgets/discover/trainer-card';
-import { UserFollowCard } from '@/widgets/discover/user-follow-card';
-import { WorkoutCard } from '@/widgets/discover/workout-card';
 import React from 'react';
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import { DiscoverPostCard } from './_widgets/discover-post-card';
+import { FilterChips } from './_widgets/filter-chips';
+import { GymCard } from './_widgets/gym-card';
+import { PersonCard } from './_widgets/person-card';
+import { SearchBar } from './_widgets/search-bar';
+import { SectionHeader } from './_widgets/section-header';
+import { WorkoutCard } from './_widgets/workout-card';
 import { FILTERS, useDiscoverPage } from './useDiscoverPage';
 
 export function DiscoverPage() {
@@ -19,146 +19,189 @@ export function DiscoverPage() {
         setActiveFilter,
         activeIntent,
         setActiveIntent,
-        gyms,
-        trainers,
-        suggestedUsers,
-        workouts,
-        trendingPosts,
+        gyms = [],
+        trainers = [],
+        suggestedUsers = [],
+        suggestedPeople = [],
+        workouts = [],
+        trendingPosts = [],
+        searchQuery,
+        setSearchQuery,
+        searchResults,
+        isSearching,
         loading
     } = useDiscoverPage();
 
+    const renderSearchBar = () => (
+        <SearchBar
+            placeholder={LABELS.DISCOVER.SEARCH_PLACEHOLDER}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            onClear={() => setSearchQuery('')}
+        />
+    );
+
+    const renderSearchResults = () => {
+        if (!searchQuery.trim()) return null;
+
+        return (
+            <View style={styles.searchResultsOverlay}>
+                {isSearching ? (
+                    <ThemedText style={styles.searchStatus}>Searching...</ThemedText>
+                ) : (
+                    <ScrollView contentContainerStyle={styles.searchResultContent}>
+                        {searchResults.gyms.length > 0 && (
+                            <View style={styles.searchSection}>
+                                <SectionHeader title="Gyms" hideSeeAll />
+                                {searchResults.gyms.map(gym => (
+                                    <GymCard key={gym.id} gym={gym} fullWidth />
+                                ))}
+                            </View>
+                        )}
+                        {searchResults.users.length > 0 && (
+                            <View style={styles.searchSection}>
+                                <SectionHeader title="Users" hideSeeAll />
+                                {searchResults.users.map(user => (
+                                    <UserFollowCard key={user.id} user={user} fullWidth />
+                                ))}
+                            </View>
+                        )}
+                        {searchResults.gyms.length === 0 && searchResults.users.length === 0 && (
+                            <EmptyState
+                                title="No results found"
+                                description={`We couldn't find anything matching "${searchQuery}"`}
+                            />
+                        )}
+                    </ScrollView>
+                )}
+            </View>
+        );
+    };
+
     return (
         <AppShell hideHeaderOnMobile={true}>
-            <ScrollView showsVerticalScrollIndicator={false}>
-                <SearchBar placeholder={LABELS.DISCOVER.SEARCH_PLACEHOLDER} />
+            <View style={{ flex: 1 }}>
+                {renderSearchBar()}
 
                 <FilterChips
                     filters={FILTERS}
                     activeFilter={activeFilter}
                     onSelect={setActiveFilter}
                 />
+                {searchQuery.trim() ? (
+                    renderSearchResults()
+                ) : (
+                    <View style={{ flex: 1 }}>
+                        {activeFilter === 'All' && (
+                            <ScrollView showsVerticalScrollIndicator={false}>
+                                <SectionHeader title={LABELS.DISCOVER.TRENDING_NEAR_YOU} onSeeAll={() => setActiveFilter('Gyms')} />
+                                <FlatList
+                                    data={gyms}
+                                    horizontal
+                                    showsHorizontalScrollIndicator={false}
+                                    keyExtractor={(item) => item.id}
+                                    renderItem={({ item }) => <GymCard gym={item} />}
+                                    contentContainerStyle={styles.horizontalList}
+                                />
 
-                {(activeFilter === 'All' || activeFilter === 'Gyms') && (
-                    <>
-                        <SectionHeader title={LABELS.DISCOVER.TRENDING_NEAR_YOU} onSeeAll={() => setActiveFilter('Gyms')} />
-                        {gyms.length === 0 ? (
-                            <EmptyState
-                                title="No gyms found"
-                                description="Try adjusting time or location filters."
-                                actionLabel="Reset filters"
-                                onActionPress={() => setActiveFilter('All')}
-                            />
-                        ) : (
+                                <SectionHeader title="Suggested People" onSeeAll={() => setActiveFilter('People')} />
+                                <FlatList
+                                    data={suggestedPeople}
+                                    horizontal
+                                    showsHorizontalScrollIndicator={false}
+                                    keyExtractor={(item) => item.id}
+                                    renderItem={({ item }) => <PersonCard person={item} />}
+                                    contentContainerStyle={styles.horizontalList}
+                                />
+
+                                <SectionHeader title={LABELS.DISCOVER.POPULAR_WORKOUTS} onSeeAll={() => setActiveFilter('Workouts')} actionLabel="Explore" />
+                                <FlatList
+                                    data={workouts}
+                                    horizontal
+                                    showsHorizontalScrollIndicator={false}
+                                    keyExtractor={(item) => item.id}
+                                    renderItem={({ item }) => <WorkoutCard workout={item} />}
+                                    contentContainerStyle={styles.horizontalList}
+                                />
+
+                                <SectionHeader title={LABELS.DISCOVER.TRENDING_POSTS} onSeeAll={() => setActiveFilter('Posts')} />
+                                <View style={styles.postsGrid}>
+                                    {trendingPosts.map((post) => (
+                                        <DiscoverPostCard
+                                            key={post.id}
+                                            post={post}
+                                            preferredColumns={2}
+                                        />
+                                    ))}
+                                </View>
+                                <View style={{ height: 100 }} />
+                            </ScrollView>
+                        )}
+
+                        {activeFilter === 'Gyms' && (
                             <FlatList
                                 data={gyms}
-                                horizontal={activeFilter === 'All'}
-                                showsHorizontalScrollIndicator={false}
                                 keyExtractor={(item) => item.id}
-                                renderItem={({ item }) => <GymCard gym={item} fullWidth={activeFilter !== 'All'} />}
-                                contentContainerStyle={activeFilter === 'All' ? styles.horizontalList : styles.verticalList}
+                                ListHeaderComponent={<SectionHeader title={LABELS.DISCOVER.TRENDING_NEAR_YOU} />}
+                                renderItem={({ item }) => <GymCard gym={item} fullWidth />}
+                                contentContainerStyle={[styles.verticalList, { paddingBottom: 100 }]}
+                                ListEmptyComponent={
+                                    <EmptyState
+                                        title="No gyms found"
+                                        description="Try adjusting filters."
+                                        actionLabel="Reset"
+                                        onActionPress={() => setActiveFilter('All')}
+                                    />
+                                }
                             />
                         )}
-                    </>
-                )}
 
-                {(activeFilter === 'All' || activeFilter === 'Trainers') && (
-                    <>
-                        <SectionHeader title={LABELS.DISCOVER.FEATURED_TRAINERS} onSeeAll={() => setActiveFilter('Trainers')} actionLabel="View more" />
-                        {trainers.length === 0 ? (
-                            <EmptyState
-                                title="No trainers available"
-                                description="Change filters or broaden your search."
-                                actionLabel="Reset filters"
-                                onActionPress={() => setActiveFilter('All')}
-                            />
-                        ) : (
+
+
+                        {activeFilter === 'People' && (
                             <FlatList
-                                data={trainers}
-                                horizontal={activeFilter === 'All'}
-                                showsHorizontalScrollIndicator={false}
+                                data={suggestedPeople}
                                 keyExtractor={(item) => item.id}
-                                renderItem={({ item }) => <TrainerCard trainer={item} fullWidth={activeFilter !== 'All'} />}
-                                contentContainerStyle={activeFilter === 'All' ? styles.horizontalList : styles.verticalList}
+                                ListHeaderComponent={<SectionHeader title="Suggested People" />}
+                                renderItem={({ item }) => <PersonCard person={item} fullWidth />}
+                                contentContainerStyle={[styles.verticalList, { paddingBottom: 100 }]}
+                                ListEmptyComponent={
+                                    <EmptyState title="No suggestions" description="Find friends!" onActionPress={() => setActiveFilter('All')} />
+                                }
                             />
                         )}
-                    </>
-                )}
 
-                {(activeFilter === 'All' || activeFilter === 'People') && (
-                    <>
-                        <SectionHeader title={LABELS.DISCOVER.PEOPLE_TO_FOLLOW} onSeeAll={() => setActiveFilter('People')} />
-                        {suggestedUsers.length === 0 ? (
-                            <EmptyState
-                                title="No people to show"
-                                description="Try switching filters or invite friends."
-                                actionLabel="Invite friends"
-                                onActionPress={() => { }}
-                            />
-                        ) : (
-                            <FlatList
-                                data={suggestedUsers}
-                                horizontal={activeFilter === 'All'}
-                                showsHorizontalScrollIndicator={false}
-                                keyExtractor={(item) => item.id}
-                                renderItem={({ item }) => <UserFollowCard user={item} fullWidth={activeFilter !== 'All'} />}
-                                contentContainerStyle={activeFilter === 'All' ? styles.horizontalList : styles.verticalList}
-                            />
-                        )}
-                    </>
-                )}
-
-                {(activeFilter === 'All' || activeFilter === 'Workouts') && (
-                    <>
-                        <SectionHeader title={LABELS.DISCOVER.POPULAR_WORKOUTS} onSeeAll={() => setActiveFilter('Workouts')} actionLabel="Explore" />
-                        {workouts.length === 0 ? (
-                            <EmptyState
-                                title="No workouts match"
-                                description="Adjust duration or difficulty to see more."
-                                actionLabel="Reset filters"
-                                onActionPress={() => setActiveFilter('All')}
-                            />
-                        ) : (
+                        {activeFilter === 'Workouts' && (
                             <FlatList
                                 data={workouts}
-                                horizontal={activeFilter === 'All'}
-                                showsHorizontalScrollIndicator={false}
                                 keyExtractor={(item) => item.id}
-                                renderItem={({ item }) => <WorkoutCard workout={item} fullWidth={activeFilter !== 'All'} />}
-                                contentContainerStyle={activeFilter === 'All' ? styles.horizontalList : styles.verticalList}
+                                ListHeaderComponent={<SectionHeader title={LABELS.DISCOVER.POPULAR_WORKOUTS} />}
+                                renderItem={({ item }) => <WorkoutCard workout={item} fullWidth />}
+                                contentContainerStyle={[styles.verticalList, { paddingBottom: 100 }]}
+                                ListEmptyComponent={
+                                    <EmptyState title="No workouts" description="Try again later." onActionPress={() => setActiveFilter('All')} />
+                                }
                             />
                         )}
-                    </>
-                )}
 
-                {(activeFilter === 'All' || activeFilter === 'Posts') && (
-                    <>
-                        <SectionHeader title={LABELS.DISCOVER.TRENDING_POSTS} onSeeAll={() => setActiveFilter('Posts')} />
-                        {trendingPosts.length === 0 ? (
-                            <EmptyState
-                                title="No posts yet"
-                                description="Follow more people to see trending posts."
-                                actionLabel="Find people"
-                                onActionPress={() => setActiveFilter('People')}
-                            />
-                        ) : (
-                            <View style={[
-                                styles.postsGrid,
-                                activeFilter !== 'All' && { flexDirection: 'column' }
-                            ]}>
-                                {trendingPosts.map((post) => (
-                                    <DiscoverPostCard
-                                        key={post.id}
-                                        post={post}
-                                        forceSingleColumn={activeFilter !== 'All'}
-                                    />
-                                ))}
-                            </View>
+                        {activeFilter === 'Posts' && (
+                            <ScrollView showsVerticalScrollIndicator={false}>
+                                <SectionHeader title={LABELS.DISCOVER.TRENDING_POSTS} />
+                                <View style={[styles.postsGrid, styles.postsGridThreeColumns]}>
+                                    {trendingPosts.map((post) => (
+                                        <DiscoverPostCard
+                                            key={post.id}
+                                            post={post}
+                                            preferredColumns={3}
+                                        />
+                                    ))}
+                                </View>
+                                <View style={{ height: 100 }} />
+                            </ScrollView>
                         )}
-                    </>
+                    </View>
                 )}
-
-                <View style={{ height: 100 }} />
-            </ScrollView>
+            </View>
         </AppShell>
     );
 }
@@ -177,27 +220,24 @@ const styles = StyleSheet.create({
         gap: 16,
         justifyContent: 'flex-start',
     },
-    intentList: {
-        paddingHorizontal: 16,
-        paddingBottom: 8,
-        gap: 10,
+
+    searchResultsOverlay: {
+        flex: 1,
+        backgroundColor: 'transparent',
     },
-    intentChip: {
-        paddingHorizontal: 14,
-        paddingVertical: 8,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: '#EAECF0',
-        marginRight: 8,
+    searchStatus: {
+        padding: 20,
+        textAlign: 'center',
+        opacity: 0.6,
     },
-    intentChipActive: {
-        backgroundColor: '#101828',
-        borderColor: '#101828',
+    searchResultContent: {
+        paddingBottom: 40,
     },
-    intentChipText: {
-        fontWeight: '600',
+    searchSection: {
+        marginBottom: 20,
     },
-    intentChipTextActive: {
-        color: '#fff',
-    },
+    postsGridThreeColumns: {
+        paddingHorizontal: 8,
+        gap: 8,
+    }
 });

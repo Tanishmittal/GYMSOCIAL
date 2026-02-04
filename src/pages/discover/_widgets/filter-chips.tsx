@@ -18,6 +18,7 @@ export function FilterChips({ filters, activeFilter, onSelect }: FilterChipsProp
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.container}
+            style={{ height: 48, flexGrow: 0 }}
         >
             {filters.map((filter) => {
                 const isActive = activeFilter === filter;
@@ -25,13 +26,16 @@ export function FilterChips({ filters, activeFilter, onSelect }: FilterChipsProp
                     <Pressable
                         key={filter}
                         onPress={() => onSelect(filter)}
-                        style={styles.chip}
+                        style={[
+                            styles.chip,
+                            isActive && { backgroundColor: activeBg + '15' } // 15 is ~8% opacity
+                        ]}
                     >
                         <ThemedText style={[
                             styles.label,
                             {
                                 color: isActive ? activeBg : inactiveText,
-                                fontWeight: isActive ? 'bold' : '500',
+                                fontWeight: isActive ? 'bold' : '600',
                             }
                         ]}>
                             {filter}
@@ -46,12 +50,14 @@ export function FilterChips({ filters, activeFilter, onSelect }: FilterChipsProp
 const styles = StyleSheet.create({
     container: {
         paddingHorizontal: 16,
-        paddingBottom: 16,
-        width: '100%',
+        paddingBottom: 4,
+        gap: 12,
     },
     chip: {
-        flexGrow: 1,
         alignItems: 'center',
+        paddingVertical: 6,
+        paddingHorizontal: 12,
+        borderRadius: 20,
     },
     label: {
         fontSize: 14,

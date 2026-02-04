@@ -269,5 +269,160 @@ export const GymService = {
         }
 
         return { data: review, error: null };
+    },
+
+    async deleteGym(gymId: string) {
+        const { error } = await supabase.rpc('delete_gym_cascade', { target_gym_id: gymId });
+        return { error };
+    },
+
+    // ========== FOLLOW METHODS ==========
+    async followGym(gymId: string) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return { error: new Error('User not authenticated') };
+
+        const { error } = await supabase
+            .from('gym_followers')
+            .insert({ gym_id: gymId, user_id: user.id });
+
+        return { error };
+    },
+
+    async unfollowGym(gymId: string) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return { error: new Error('User not authenticated') };
+
+        const { error } = await supabase
+            .from('gym_followers')
+            .delete()
+            .eq('gym_id', gymId)
+            .eq('user_id', user.id);
+
+        return { error };
+    },
+
+    async isFollowingGym(gymId: string) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return { isFollowing: false };
+
+        const { data } = await supabase
+            .from('gym_followers')
+            .select('gym_id')
+            .eq('gym_id', gymId)
+            .eq('user_id', user.id)
+            .maybeSingle();
+
+        return { isFollowing: !!data };
+    },
+
+    async getFollowerCount(gymId: string) {
+        const { count, error } = await supabase
+            .from('gym_followers')
+            .select('*', { count: 'exact', head: true })
+            .eq('gym_id', gymId);
+
+        return { count: count || 0, error };
+    },
+
+    // ========== MEMBERSHIP METHODS ==========
+    async requestToJoin(gymId: string) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return { error: new Error('User not authenticated') };
+
+        const { data, error } = await supabase
+            .from('gym_members')
+            .insert({ gym_id: gymId, user_id: user.id, status: 'pending', role: 'member' })
+            .select()
+            .single();
+
+        return { data, error };
+    },
+
+    async getMembershipStatus(gymId: string) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return { status: null };
+
+        const { data } = await supabase
+            .from('gym_members')
+            .select('status, role')
+            .eq('gym_id', gymId)
+            .eq('user_id', user.id)
+            .maybeSingle();
+
+        return { status: data?.status || null, role: data?.role || null };
+    },
+
+    async leaveGym(gymId: string) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return { error: new Error('User not authenticated') };
+
+        const { error } = await supabase
+            .from('gym_members')
+            .delete()
+            .eq('gym_id', gymId)
+            .eq('user_id', user.id);
+
+        return { error };
+    },
+
+    async getGymMembers(gymId: string) {
+        const { data, error } = await supabase
+            .from('gym_members')
+            .select('*, user:profiles(id, full_name, avatar_url)')
+            .eq('gym_id', gymId)
+            .eq('status', 'active');
+
+        return { data: data || [], error };
+    },
+
+    async getPendingRequests(gymId: string) {
+        const { data, error } = await supabase
+            .from('gym_members')
+            .select('*, user:profiles(id, full_name, avatar_url)')
+            .eq('gym_id', gymId)
+            .eq('status', 'pending');
+
+        return { data: data || [], error };
+    },
+
+    async approveMember(membershipId: string) {
+        const { error } = await supabase
+            .from('gym_members')
+            .update({ status: 'active' })
+            .eq('id', membershipId);
+
+        return { error };
+    },
+
+    async rejectMember(membershipId: string) {
+        const { error } = await supabase
+            .from('gym_members')
+            .update({ status: 'rejected' })
+            .eq('id', membershipId);
+
+        return { error };
+    },
+
+    async removeMember(membershipId: string) {
+        const { error } = await supabase
+            .from('gym_members')
+            .delete()
+            .eq('id', membershipId);
+
+        return { error };
+    },
+
+    // ========== OWNERSHIP CHECK ==========
+    async isGymOwner(gymId: string) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return { isOwner: false };
+
+        const { data } = await supabase
+            .from('gyms')
+            .select('owner_id')
+            .eq('id', gymId)
+            .single();
+
+        return { isOwner: data?.owner_id === user.id };
     }
 };

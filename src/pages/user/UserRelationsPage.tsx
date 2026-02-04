@@ -1,7 +1,7 @@
 import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { UserFollowCard } from '@/widgets/discover/user-follow-card';
+import { UserFollowCard } from '@/pages/discover/_widgets/user-follow-card';
 import { ScreenHeader } from '@/widgets/headers';
 import React from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';

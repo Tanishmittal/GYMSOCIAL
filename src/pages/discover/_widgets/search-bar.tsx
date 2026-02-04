@@ -2,13 +2,14 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Platform, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 
 interface SearchBarProps {
     placeholder?: string;
     value?: string;
     onChangeText?: (text: string) => void;
     onSubmit?: (query: string) => void;
+    onClear?: () => void;
 }
 
 export function SearchBar({ placeholder, value, onChangeText, onSubmit }: SearchBarProps) {
@@ -22,6 +23,12 @@ export function SearchBar({ placeholder, value, onChangeText, onSubmit }: Search
     const handleChange = (text: string) => {
         setInternalValue(text);
         onChangeText?.(text);
+    };
+
+    const handleClear = () => {
+        setInternalValue('');
+        onChangeText?.('');
+        onClear?.();
     };
 
     const handleSubmit = () => {
@@ -47,6 +54,11 @@ export function SearchBar({ placeholder, value, onChangeText, onSubmit }: Search
                 returnKeyType="search"
                 style={[styles.input, { color: textColor }]}
             />
+            {(value ?? internalValue).length > 0 && (
+                <TouchableOpacity onPress={handleClear} style={styles.clearButton}>
+                    <IconSymbol name="xmark.circle.fill" size={18} color={iconColor} />
+                </TouchableOpacity>
+            )}
         </View>
     );
 }
@@ -56,10 +68,10 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 16,
-        paddingVertical: 12,
+        paddingVertical: 10,
         borderRadius: 12,
         marginHorizontal: 16,
-        marginVertical: 12,
+        marginVertical: 8,
     },
     input: {
         flex: 1,
@@ -69,5 +81,8 @@ const styles = StyleSheet.create({
         ...Platform.select({
             web: { outlineStyle: 'none' }
         })
-    } as any, // Needed for web-only properties not in ViewStyle
+    } as any,
+    clearButton: {
+        padding: 4,
+    }
 });

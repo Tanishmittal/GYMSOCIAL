@@ -164,8 +164,8 @@ export const ProfileService = {
 
     async getFeaturedTrainers(limit = 10) {
         const { data, error } = await supabase
-            .from('profiles')
-            .select('id, full_name, username, avatar_url, title, is_verified')
+            .from('v_discovery_people')
+            .select('*')
             .eq('is_trainer', true)
             .limit(limit);
 
@@ -175,8 +175,9 @@ export const ProfileService = {
             id: p.id,
             name: p.full_name || p.username || 'Trainer',
             avatar: p.avatar_url || '',
-            specialty: p.title || 'Personal Trainer',
-            rating: 5.0 // Mock rating until we have a reviews table
+            specialty: p.specialty || 'Personal Trainer',
+            followersCount: 0, // Will be hydrated by separate counts or join
+            isTrainer: true
         }));
 
         return { data: trainers, error: null };
@@ -184,9 +185,10 @@ export const ProfileService = {
 
     async getSuggestedUsers(limit = 5) {
         const { data, error } = await supabase
-            .from('profiles')
-            .select('id, full_name, username, avatar_url')
-            .limit(limit); // Logic could be improved based on mutual follows
+            .from('v_discovery_people')
+            .select('*')
+            .eq('is_trainer', false)
+            .limit(limit);
 
         if (error) return { error };
 
@@ -194,7 +196,8 @@ export const ProfileService = {
             id: p.id,
             name: p.full_name || p.username || 'User',
             avatar: p.avatar_url || '',
-            mutualCount: Math.floor(Math.random() * 20) // Placeholder
+            followersCount: 0,
+            isTrainer: false
         }));
 
         return { data: users, error: null };

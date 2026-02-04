@@ -17,6 +17,13 @@ export function formatPost(item: any, currentUserId: string | null): Post | null
         return null; // Skip posts with no author data
     }
 
+    // Handle gym-branded posts
+    const gym = item.gym ? {
+        id: item.gym.id,
+        name: item.gym.name,
+        logoUrl: item.gym.config?.logoUrl || item.gym.image_url || '',
+    } : null;
+
     return {
         id: item.id,
         userId: item.author_id,
@@ -27,9 +34,12 @@ export function formatPost(item: any, currentUserId: string | null): Post | null
             isVerified: item.author.is_verified || false,
             location: item.author.location || null,
         },
+        gym, // null if user post, object if gym post
         content: item.content || '',
-        imageUrl: item.image_url || '',
         location: item.location || null,
+        imageUrl: item.image_url || '',
+        videoUrl: item.video_url || '',
+        mediaType: item.media_type || (item.video_url || (item.image_url && (item.image_url.endsWith('.mp4') || item.image_url.endsWith('.mov'))) ? 'video' : 'image'),
         likesCount: item.likes?.[0]?.count || 0,
         commentsCount: item.comments?.[0]?.count || 0,
         timeAgo: formatTimeAgo(item.created_at),

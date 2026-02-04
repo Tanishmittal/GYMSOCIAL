@@ -10,12 +10,34 @@ export interface Gym {
     tags: string[];
 }
 
-export interface Trainer {
+export type UserRole = 'member' | 'trainer' | 'gym_owner' | 'admin';
+
+export interface Profile {
     id: string;
     name: string;
+    username?: string;
     avatar: string;
+    isTrainer: boolean; // Flat UI flag: true if entry exists in 'trainers' table
+    isVerified?: boolean;
+    location?: string;
+    // Trainer Specifics (optional)
+    specialty?: string;
+    rating?: number;
+    experience?: string;
+    // Social Specifics (optional)
+    mutualCount?: number;
+    followersCount?: number;
+    followingCount?: number;
+}
+
+// Deprecated: Moving towards unified Profile
+export interface Trainer extends Profile {
     specialty: string;
     rating: number;
+}
+
+export interface FollowableUser extends Profile {
+    mutualCount: number;
 }
 
 export interface Workout {
@@ -37,7 +59,14 @@ export interface Post {
         location?: string;
         isVerified?: boolean;
     };
+    gym?: {
+        id: string;
+        name: string;
+        logoUrl: string;
+    } | null;
     imageUrl?: string;
+    videoUrl?: string;
+    mediaType?: 'image' | 'video';
     content: string;
     likesCount: number;
     commentsCount: number;

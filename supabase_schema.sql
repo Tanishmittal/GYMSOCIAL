@@ -9,10 +9,7 @@ create table public.profiles (
   avatar_url text,
   bio text,
   title text default 'Gym Enthusiast',
-  is_trainer boolean default false,
   is_verified boolean default false,
-  specialties text[] default '{}',
-  certifications text[] default '{}',
   created_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
 
@@ -147,7 +144,33 @@ create table public.gym_reviews (
     created_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
 
--- 4. Training & Analytics
+-- 4. Training & Experts
+create table public.trainers (
+  id uuid default uuid_generate_v4() primary key,
+  user_id uuid references public.profiles(id) on delete cascade not null,
+  specialty text,
+  rating numeric default 5.0,
+  experience_years int,
+  bio text,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  unique(user_id)
+);
+
+-- Discovery View (Aggregated flattened model for UI)
+drop view if exists v_discovery_people;
+create view v_discovery_people as
+select 
+    p.id, 
+    p.full_name, 
+    p.username, 
+    p.avatar_url,
+    p.is_verified,
+    t.specialty,
+    t.rating,
+    (t.user_id is not null) as is_trainer
+from public.profiles p
+left join public.trainers t on p.id = t.user_id;
+
 create table public.exercises (
     id uuid default uuid_generate_v4() primary key,
     name text not null,
@@ -259,9 +282,7 @@ create policy "Users can unlike comments" on public.comment_likes for delete usi
 
 -- Policies for Gyms & Business
 create policy "Gyms are viewable by everyone" on public.gyms for select using (true);
-create policy "Gym owners can update their gyms" on public.gyms for update using (auth.uid() in (
-  select id from public.profiles where is_trainer = true -- Simple check for now, later map to gym_staff
-));
+create policy "Gym owners can update their gyms" on public.gyms for update using (auth.uid() = owner_id);
 
 create policy "Gym amenities are viewable by everyone" on public.gym_amenities for select using (true);
 create policy "Gym plans are viewable by everyone" on public.gym_plans for select using (true);
@@ -405,4 +426,13 @@ create policy "Users can upload post images" on storage.objects for insert with 
 -- stories bucket
 create policy "Stories are publicly accessible" on storage.objects for select using ( bucket_id = 'stories' );
 create policy "Users can upload stories" on storage.objects for insert with check ( bucket_id = 'stories' AND auth.role() = 'authenticated' );
-*/
+
+-- gyms bucket (Ensure this is run if not already present)
+insert into storage.buckets (id, name, public)
+values ('gyms', 'gyms', true)
+on conflict (id) do nothing;
+
+create policy "Gym images are publicly accessible" on storage.objects for select using ( bucket_id = 'gyms' );
+create policy "Authenticated users can upload gym images" on storage.objects for insert with check ( bucket_id = 'gyms' and auth.role() = 'authenticated' );
+create policy "Authenticated users can update gym images" on storage.objects for update using ( bucket_id = 'gyms' );
+

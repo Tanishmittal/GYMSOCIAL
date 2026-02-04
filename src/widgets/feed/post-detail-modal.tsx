@@ -6,6 +6,7 @@ import { ThemedText } from '@/elements/themed-text';
 import { useAuth } from '@/services/auth-context';
 import { SocialService } from '@/services/social.service';
 import { Post } from '@/types';
+import { ResizeMode, Video } from 'expo-av';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
 import {
@@ -40,7 +41,9 @@ export function PostDetailModal({ visible, onClose, posts, initialIndex }: PostD
     const insets = useSafeAreaInsets();
     const [isCommentSheetVisible, setCommentSheetVisible] = useState(false);
 
-    const currentPost = posts && posts[currentIndex] ? posts[currentIndex] : null;
+    // Filter for video posts only
+    const videoPosts = (posts || []).filter(p => p.mediaType === 'video' || p.videoUrl);
+    const currentPost = videoPosts && videoPosts[currentIndex] ? videoPosts[currentIndex] : null;
 
     // Like State
     const [liked, setLiked] = useState(false);
@@ -75,8 +78,11 @@ export function PostDetailModal({ visible, onClose, posts, initialIndex }: PostD
     const handleShare = async () => {
         if (!currentPost) return;
         try {
+            const mediaUrl = currentPost.videoUrl || currentPost.imageUrl;
+            const shareMessage = `${currentPost.user.name}: ${currentPost.content}${mediaUrl ? `\n\nView Media: ${mediaUrl}` : ''}`;
             await Share.share({
-                message: `${currentPost.user?.name || 'User'}: ${currentPost.content || ''}`,
+                message: shareMessage,
+                url: mediaUrl,
             });
         } catch (error) {
             console.error('Error sharing post:', error);
@@ -88,7 +94,7 @@ export function PostDetailModal({ visible, onClose, posts, initialIndex }: PostD
     };
 
     const handleNext = () => {
-        if (currentIndex < posts.length - 1) setCurrentIndex(currentIndex + 1);
+        if (currentIndex < videoPosts.length - 1) setCurrentIndex(currentIndex + 1);
     };
 
     if (!visible || !currentPost) return null;
@@ -103,7 +109,16 @@ export function PostDetailModal({ visible, onClose, posts, initialIndex }: PostD
             <View style={styles.container}>
                 {/* Main Media */}
                 <View style={styles.mediaContainer}>
-                    {currentPost.imageUrl ? (
+                    {currentPost.videoUrl ? (
+                        <Video
+                            source={{ uri: currentPost.videoUrl }}
+                            style={styles.mainImage}
+                            resizeMode={ResizeMode.CONTAIN}
+                            shouldPlay
+                            isLooping
+                            useNativeControls={false}
+                        />
+                    ) : currentPost.imageUrl ? (
                         <Image
                             source={{ uri: currentPost.imageUrl }}
                             style={styles.mainImage}
@@ -166,23 +181,27 @@ export function PostDetailModal({ visible, onClose, posts, initialIndex }: PostD
                 </View>
 
                 {/* Bottom Overlay: Content */}
-                <View style={[styles.bottomContent, { paddingBottom: insets.bottom + 20 }]}>
-                    {currentPost.stats && currentPost.stats.length > 0 && (
-                        <View style={styles.statsRow}>
-                            {currentPost.stats.map((stat, idx) => (
-                                <Badge
-                                    key={idx}
-                                    label={`${stat.value} ${stat.label}`}
-                                    variant="achievement"
-                                    style={styles.badge}
-                                />
-                            ))}
-                        </View>
-                    )}
-                    <ThemedText style={styles.caption} numberOfLines={3}>
-                        {currentPost.content}
-                    </ThemedText>
-                </View>
+                {(currentPost.stats?.length > 0 || currentPost.content?.trim()) && (
+                    <View style={[styles.bottomContent, { paddingBottom: insets.bottom + 20 }]}>
+                        {currentPost.stats && currentPost.stats.length > 0 && (
+                            <View style={styles.statsRow}>
+                                {currentPost.stats.map((stat, idx) => (
+                                    <Badge
+                                        key={idx}
+                                        label={`${stat.value} ${stat.label}`}
+                                        variant="achievement"
+                                        style={styles.badge}
+                                    />
+                                ))}
+                            </View>
+                        )}
+                        {currentPost.content?.trim() && (
+                            <ThemedText style={styles.caption} numberOfLines={3}>
+                                {currentPost.content}
+                            </ThemedText>
+                        )}
+                    </View>
+                )}
 
                 {/* Navigation Areas */}
                 <View style={styles.navOverlay}>

@@ -1,7 +1,7 @@
 import { formatGymDetail } from '@/domains';
 import { GymService } from '@/services/gym.service';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 export function useGymProfilePage() {
     const { id } = useLocalSearchParams();
@@ -10,7 +10,7 @@ export function useGymProfilePage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    const loadGym = async () => {
+    const loadGym = useCallback(async () => {
         setLoading(true);
         try {
             const { data, error: fetchError } = await GymService.getGym(id as string);
@@ -24,12 +24,12 @@ export function useGymProfilePage() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [id]);
 
     useEffect(() => {
         if (!id) return;
         loadGym();
-    }, [id]);
+    }, [id, loadGym]);
 
     // Re-fetch when the screen comes into focus (e.g. after adding a review)
     useEffect(() => {
@@ -37,7 +37,7 @@ export function useGymProfilePage() {
             if (id) loadGym();
         });
         return unsubscribe;
-    }, [navigation, id]);
+    }, [navigation, id, loadGym]);
 
     return {
         id,

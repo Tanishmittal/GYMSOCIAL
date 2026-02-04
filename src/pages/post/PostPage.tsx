@@ -10,13 +10,15 @@ import {
     ActivityIndicator,
     Image,
     KeyboardAvoidingView,
+    Modal,
     Platform,
     Pressable,
     ScrollView,
     StyleSheet,
     Switch,
     TextInput,
-    View,
+    TouchableOpacity,
+    View
 } from 'react-native';
 import { usePostPage } from './usePostPage';
 
@@ -29,6 +31,8 @@ export function PostPage() {
         setImage,
         location,
         setLocation,
+        stats,
+        setStats,
         isPR,
         setIsPR,
         pickImage,
@@ -37,7 +41,10 @@ export function PostPage() {
         isLoading,
         uploadProgress,
         isSuccess,
-        setIsSuccess
+        setIsSuccess,
+        myGyms,
+        selectedGymId,
+        setSelectedGymId
     } = usePostPage();
 
     const { user } = useAuth();
@@ -48,18 +55,25 @@ export function PostPage() {
     const border = useThemeColor({}, 'border');
     const accentColor = useThemeColor({}, 'accent');
     const surfaceColor = useThemeColor({}, 'surface');
+    const primaryColor = useThemeColor({}, 'primary');
 
     const [showLocationInput, setShowLocationInput] = useState(false);
+    const [isIdentityModalVisible, setIsIdentityModalVisible] = useState(false);
+
+    // Get selected gym data if any
+    const selectedGym = myGyms.find(g => g.id === selectedGymId);
+    const displayAvatar = selectedGym ? (selectedGym.config?.logoUrl || selectedGym.image_url) : user?.user_metadata?.avatar_url;
+    const displayName = selectedGym ? selectedGym.name : user?.user_metadata?.full_name || 'Me';
 
     const SettingRow = ({ icon, title, value, onPress, hasSwitch, switchValue, onSwitchChange }: any) => (
-        <Pressable
+        <TouchableOpacity
             style={[styles.settingRow, { borderBottomColor: border }]}
             onPress={onPress}
             disabled={hasSwitch}
         >
             <View style={styles.settingLeft}>
-                <View style={[styles.settingIcon, { backgroundColor: surfaceColor }]}>
-                    <IconSymbol name={icon} size={20} color={accentColor} />
+                <View style={[styles.settingIcon, { backgroundColor: primaryColor + '10' }]}>
+                    <IconSymbol name={icon} size={20} color={primaryColor} />
                 </View>
                 <ThemedText style={styles.settingTitle}>{title}</ThemedText>
             </View>
@@ -68,19 +82,21 @@ export function PostPage() {
                     <Switch
                         value={switchValue}
                         onValueChange={onSwitchChange}
-                        trackColor={{ false: border, true: accentColor }}
+                        trackColor={{ true: accentColor }}
                         thumbColor="#fff"
                     />
                 ) : (
                     <>
-                        <ThemedText style={[styles.settingValue, { color: secondaryColor }]}>
-                            {value || (onPress ? 'Add' : '')}
-                        </ThemedText>
-                        {onPress && <IconSymbol name="chevron.right" size={16} color={secondaryColor} />}
+                        {value && (
+                            <ThemedText style={[styles.settingValue, { color: secondaryColor }]}>
+                                {value}
+                            </ThemedText>
+                        )}
+                        <IconSymbol name="chevron.right" size={16} color={secondaryColor} />
                     </>
                 )}
             </View>
-        </Pressable>
+        </TouchableOpacity>
     );
 
     return (
@@ -107,6 +123,26 @@ export function PostPage() {
                     contentContainerStyle={styles.content}
                     showsVerticalScrollIndicator={false}
                 >
+                    {/* Identity Selector Area */}
+                    {myGyms.length > 0 && (
+                        <View style={styles.headerIdentityArea}>
+                            <Pressable
+                                style={[styles.identityPill, { backgroundColor: surfaceColor, borderColor: border }]}
+                                onPress={() => setIsIdentityModalVisible(true)}
+                            >
+                                <Image
+                                    source={{ uri: displayAvatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100' }}
+                                    style={styles.pillAvatar}
+                                />
+                                <View style={styles.pillTextContent}>
+                                    <ThemedText style={styles.pillLabel}>Posting as</ThemedText>
+                                    <ThemedText style={styles.pillName} numberOfLines={1}>{displayName}</ThemedText>
+                                </View>
+                                <IconSymbol name="chevron.down" size={14} color={secondaryColor} />
+                            </Pressable>
+                        </View>
+                    )}
+
                     {/* Media Selection Area */}
                     <View style={styles.mediaContainer}>
                         {image ? (
@@ -150,10 +186,6 @@ export function PostPage() {
 
                     {/* Caption Section */}
                     <View style={[styles.captionSection, { borderBottomColor: border }]}>
-                        <Image
-                            source={{ uri: user?.user_metadata?.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100' }}
-                            style={styles.userAvatar}
-                        />
                         <TextInput
                             style={[styles.captionInput, { color: textColor }]}
                             placeholder="Write a caption..."
@@ -243,6 +275,60 @@ export function PostPage() {
                     </View>
                 </View>
             )}
+
+            {/* Identity Selector Modal */}
+            <Modal
+                visible={isIdentityModalVisible}
+                transparent
+                animationType="slide"
+                onRequestClose={() => setIsIdentityModalVisible(false)}
+            >
+                <Pressable
+                    style={styles.modalOverlay}
+                    onPress={() => setIsIdentityModalVisible(false)}
+                >
+                    <View style={[styles.modalContent, { backgroundColor: cardBg }]}>
+                        <View style={[styles.modalHeader, { borderBottomColor: border }]}>
+                            <ThemedText style={{ fontSize: 18, fontWeight: '700' }}>Post as...</ThemedText>
+                        </View>
+
+                        <Pressable
+                            style={[styles.identityItem, !selectedGymId && styles.selectedIdentity]}
+                            onPress={() => {
+                                setSelectedGymId(null);
+                                setIsIdentityModalVisible(false);
+                            }}
+                        >
+                            <Image
+                                source={{ uri: user?.user_metadata?.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100' }}
+                                style={styles.modalAvatar}
+                            />
+                            <ThemedText style={styles.identityItemName}>
+                                {user?.user_metadata?.full_name || 'My Profile'} (Me)
+                            </ThemedText>
+                            {!selectedGymId && <IconSymbol name="checkmark" size={20} color={accentColor} />}
+                        </Pressable>
+
+                        {myGyms.map(gym => (
+                            <Pressable
+                                key={gym.id}
+                                style={[styles.identityItem, selectedGymId === gym.id && styles.selectedIdentity]}
+                                onPress={() => {
+                                    setSelectedGymId(gym.id);
+                                    setIsIdentityModalVisible(false);
+                                }}
+                            >
+                                <Image
+                                    source={{ uri: gym.config?.logoUrl || gym.image_url || 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=100' }}
+                                    style={styles.modalAvatar}
+                                />
+                                <ThemedText style={styles.identityItemName}>{gym.name}</ThemedText>
+                                {selectedGymId === gym.id && <IconSymbol name="checkmark" size={20} color={accentColor} />}
+                            </Pressable>
+                        ))}
+                    </View>
+                </Pressable>
+            </Modal>
         </AppShell>
     );
 }
@@ -268,7 +354,7 @@ const styles = StyleSheet.create({
     previewImage: {
         width: '100%',
         height: '100%',
-        resizeMode: 'cover',
+        resizeMode: 'contain',
     },
     mediaOverlay: {
         position: 'absolute',
@@ -477,5 +563,89 @@ const styles = StyleSheet.create({
         color: '#fff',
         fontSize: 16,
         fontWeight: '700',
+    },
+    identityWrapper: {
+        alignItems: 'center',
+        gap: 8,
+    },
+    identitySelector: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 12,
+        borderWidth: 1,
+        gap: 4,
+    },
+    identityName: {
+        fontSize: 12,
+        fontWeight: '600',
+    },
+    headerIdentityArea: {
+        alignItems: 'center',
+        paddingVertical: 16,
+    },
+    identityPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        borderRadius: 30,
+        borderWidth: 1,
+        gap: 12,
+        maxWidth: '85%',
+    },
+    pillAvatar: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+    },
+    pillTextContent: {
+        flexShrink: 1,
+    },
+    pillLabel: {
+        fontSize: 10,
+        opacity: 0.6,
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
+    },
+    pillName: {
+        fontSize: 14,
+        fontWeight: '700',
+    },
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'flex-end',
+    },
+    modalContent: {
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+        paddingBottom: 40,
+        maxHeight: '80%',
+    },
+    modalHeader: {
+        padding: 20,
+        alignItems: 'center',
+        borderBottomWidth: 1,
+    },
+    identityItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        padding: 16,
+        gap: 12,
+    },
+    selectedIdentity: {
+        backgroundColor: 'rgba(0,0,0,0.05)',
+    },
+    modalAvatar: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+    },
+    identityItemName: {
+        flex: 1,
+        fontSize: 16,
+        fontWeight: '500',
     },
 });

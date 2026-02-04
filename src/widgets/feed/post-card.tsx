@@ -7,6 +7,8 @@ import { useThemeColor } from '@/hooks/use-theme-color';
 import { useAuth } from '@/services/auth-context';
 import { SocialService } from '@/services/social.service';
 import { Post } from '@/types';
+import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Image, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
@@ -84,13 +86,43 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
         router.push({ pathname: '/user/[id]', params: { id: post.userId } });
     };
 
+    const handleGymPress = () => {
+        if (post.gym) {
+            router.push({ pathname: '/gym/[id]', params: { id: post.gym.id } });
+        }
+    };
+
+    // Determine display identity (gym or user)
+    const displayIdentity = post.gym ? {
+        name: post.gym.name,
+        avatar: post.gym.logoUrl,
+        isGym: true,
+        onPress: handleGymPress,
+    } : {
+        name: post.user.name,
+        avatar: post.user.avatar,
+        isGym: false,
+        onPress: handleUserPress,
+    };
+
     const handleShare = async () => {
         try {
+            const shareMessage = `${post.user.name}: ${post.content}${post.imageUrl ? `\n\nView Media: ${post.imageUrl}` : ''}`;
             await Share.share({
-                message: `${post.user.name}: ${post.content}`,
+                message: shareMessage,
+                url: post.imageUrl, // iOS only usually
             });
         } catch (error) {
             console.error('Error sharing post:', error);
+        }
+    };
+
+    const handleCopyLink = async () => {
+        if (post.imageUrl || post.videoUrl) {
+            await Clipboard.setStringAsync(post.videoUrl || post.imageUrl || '');
+            await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            // Optionally add a toast here if a global toast system exists
+            console.log('Link copied to clipboard');
         }
     };
 
@@ -106,7 +138,7 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
         const dangerColor = '#F04438';
         const actions: ActionItem[] = [
             { label: 'Share Post', icon: 'share.fill', onPress: handleShare },
-            { label: 'Copy Link', icon: 'link', onPress: () => console.log('Copy Link') },
+            { label: 'Copy Link', icon: 'link', onPress: handleCopyLink },
         ];
 
         if (!isOwnPost) {
@@ -135,12 +167,14 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
         <View style={[styles.container, { backgroundColor: cardBg, borderColor }]}>
             {/* Header */}
             <View style={styles.header}>
-                <TouchableOpacity style={styles.userInfo} onPress={handleUserPress}>
-                    <Avatar source={post.user.avatar} size={40} />
+                <TouchableOpacity style={styles.userInfo} onPress={displayIdentity.onPress}>
+                    <Avatar source={displayIdentity.avatar} size={40} />
                     <View style={styles.userText}>
                         <View style={styles.nameRow}>
-                            <ThemedText style={styles.name}>{post.user.name}</ThemedText>
-                            {post.user.isVerified && (
+                            <ThemedText style={styles.name}>{displayIdentity.name}</ThemedText>
+                            {displayIdentity.isGym ? (
+                                <Badge label="Gym" variant="default" style={{ marginLeft: 6 }} />
+                            ) : post.user.isVerified && (
                                 <IconSymbol name="checkmark.seal.fill" size={14} color="#007AFF" style={styles.verifiedIcon} />
                             )}
                         </View>
@@ -151,7 +185,7 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
                 </TouchableOpacity>
 
                 <View style={styles.headerActions}>
-                    {!isOwnPost && !isFollowing && (
+                    {!isOwnPost && !isFollowing && !displayIdentity.isGym && (
                         <TouchableOpacity onPress={handleFollow}>
                             <ThemedText style={styles.followButton}>Follow</ThemedText>
                         </TouchableOpacity>
@@ -174,24 +208,28 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
             </View>
 
             {/* Stats and Content */}
-            <View style={styles.content}>
-                {post.stats && post.stats.length > 0 && (
-                    <View style={styles.statsRow}>
-                        {post.stats.map((stat, index) => (
-                            <Badge
-                                key={index}
-                                label={`${stat.value} ${stat.label}`}
-                                icon={stat.type === 'weight' ? 'ruler.fill' : 'bolt.fill'}
-                                style={styles.statBadge}
-                            />
-                        ))}
-                    </View>
-                )}
+            {(post.stats?.length > 0 || post.content?.trim()) && (
+                <View style={styles.content}>
+                    {post.stats && post.stats.length > 0 && (
+                        <View style={styles.statsRow}>
+                            {post.stats.map((stat, index) => (
+                                <Badge
+                                    key={index}
+                                    label={`${stat.value} ${stat.label}`}
+                                    icon={stat.type === 'weight' ? 'ruler.fill' : 'bolt.fill'}
+                                    style={styles.statBadge}
+                                />
+                            ))}
+                        </View>
+                    )}
 
-                <ThemedText style={styles.description}>
-                    {post.content}
-                </ThemedText>
-            </View>
+                    {post.content?.trim() && (
+                        <ThemedText style={styles.description}>
+                            {post.content}
+                        </ThemedText>
+                    )}
+                </View>
+            )}
 
             {/* Engagement Bar */}
             <View style={[styles.engagementBar, { borderTopColor: borderColor }]}>
@@ -240,7 +278,6 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
 
 const styles = StyleSheet.create({
     container: {
-        marginBottom: 16,
         borderBottomWidth: 1,
 
         maxWidth: 500,

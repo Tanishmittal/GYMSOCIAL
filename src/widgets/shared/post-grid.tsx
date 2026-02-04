@@ -3,14 +3,16 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { SocialService } from '@/services/social.service';
 import { PostDetailModal } from '@/widgets/feed/post-detail-modal';
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-interface UserPostGridProps {
+interface PostGridProps {
     userId?: string;
+    gymId?: string;
 }
 
-export function UserPostGrid({ userId }: UserPostGridProps) {
+export function PostGrid({ userId, gymId }: PostGridProps) {
     const [posts, setPosts] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [viewerVisible, setViewerVisible] = useState(false);
@@ -20,21 +22,28 @@ export function UserPostGrid({ userId }: UserPostGridProps) {
     const border = useThemeColor({}, 'border');
     const secondaryColor = useThemeColor({}, 'secondary');
     const surfaceColor = useThemeColor({}, 'surface');
+    const router = useRouter();
     const { width } = useWindowDimensions();
     const columnWidth = (width) / 3;
 
     useEffect(() => {
-        if (!userId) return;
-
         const loadPosts = async () => {
             setLoading(true);
-            const { data } = await SocialService.getUserPosts(userId);
-            if (data) setPosts(data);
+            let response;
+            if (userId) {
+                response = await SocialService.getUserPosts(userId);
+            } else if (gymId) {
+                response = await SocialService.getGymPosts(gymId);
+            }
+
+            if (response?.data) {
+                setPosts(response.data);
+            }
             setLoading(false);
         };
 
         loadPosts();
-    }, [userId]);
+    }, [userId, gymId]);
 
     const [activeTab, setActiveTab] = useState('posts');
 
@@ -45,8 +54,22 @@ export function UserPostGrid({ userId }: UserPostGridProps) {
     ];
 
     const handlePress = (index: number) => {
-        setSelectedIndex(index);
-        setViewerVisible(true);
+        if (activeTab === 'posts') {
+            const post = posts[index];
+            if (post) {
+                router.push({
+                    pathname: '/social/post-feed',
+                    params: {
+                        userId,
+                        gymId,
+                        initialPostId: post.id
+                    }
+                });
+            }
+        } else {
+            setSelectedIndex(index);
+            setViewerVisible(true);
+        }
     };
 
     const renderGrid = () => (
@@ -57,14 +80,12 @@ export function UserPostGrid({ userId }: UserPostGridProps) {
                 </View>
             ) : posts.length === 0 ? (
                 <View style={styles.emptyContainer}>
-                    <ThemedText style={{ opacity: 0.6 }}>No posts yet</ThemedText>
+                    <IconSymbol name="square.stack.3d.up.slash" size={32} color={secondaryColor} />
+                    <ThemedText style={{ opacity: 0.6, marginTop: 12 }}>No posts yet</ThemedText>
                 </View>
             ) : (
                 posts.map((post, index) => {
-                    if (!post) {
-                        console.warn('[UserPostGrid] Undefined post at index:', index);
-                        return null;
-                    }
+                    if (!post) return null;
                     return (
                         <Pressable
                             key={post.id || `post-${index}`}
@@ -104,10 +125,11 @@ export function UserPostGrid({ userId }: UserPostGridProps) {
                         ]}
                         onPress={() => setActiveTab(tab.id)}
                     >
-                        <IconSymbol
-                            name={tab.icon}
-                            size={20}
-                            color={activeTab === tab.id ? accentColor : secondaryColor}
+                        <ReviewIndicator
+                            active={activeTab === tab.id}
+                            tab={tab}
+                            accent={accentColor}
+                            secondary={secondaryColor}
                         />
                     </Pressable>
                 ))}
@@ -122,6 +144,16 @@ export function UserPostGrid({ userId }: UserPostGridProps) {
                 initialIndex={selectedIndex}
             />
         </View>
+    );
+}
+
+function ReviewIndicator({ active, tab, accent, secondary }: any) {
+    return (
+        <IconSymbol
+            name={tab.icon}
+            size={20}
+            color={active ? accent : secondary}
+        />
     );
 }
 

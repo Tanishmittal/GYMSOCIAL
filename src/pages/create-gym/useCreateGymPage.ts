@@ -2,7 +2,7 @@ import { supabase } from '@/services/client';
 import { GymFormData } from '@/types';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 
 export type Step =
     | 'info'
@@ -148,23 +148,108 @@ export function useCreateGymPage() {
 
     const handleSubmit = async () => {
         try {
+            setIsLoading(true);
             const { GymService } = await import('@/services/gym.service');
+            const { StorageService } = await import('@/services/storage.service'); // Dynamic import to avoid circular dependencies if any, though standard import is fine too
+
+            // Helper to upload if local
+            const uploadIfLocal = async (uri: string, type: 'logos' | 'covers' | 'gallery'): Promise<string> => {
+                if (!uri) return '';
+                if (uri.startsWith('http') || uri.startsWith('https')) return uri; // Already remote
+
+                const { data, error } = await StorageService.uploadImage('gyms', type, uri);
+                if (error) throw new Error(`Failed to upload ${type}: ${error.message}`);
+                return data || '';
+            };
+
+            // 1. Upload Images Parallel
+            const [logoUrl, headerUrl, gallery] = await Promise.all([
+                uploadIfLocal(formData.logoUrl, 'logos'),
+                uploadIfLocal(formData.headerUrl, 'covers'),
+                Promise.all((formData.gallery || []).map(uri => uploadIfLocal(uri, 'gallery')))
+            ]);
+
+            const finalData = {
+                ...formData,
+                logoUrl,
+                headerUrl,
+                gallery
+            };
+
             let result;
 
             if (isEditMode) {
-                result = await GymService.updateGym(editId as string, formData);
+                result = await GymService.updateGym(editId as string, finalData);
             } else {
-                result = await GymService.createGym(formData);
+                result = await GymService.createGym(finalData);
             }
 
             if (result.error) throw result.error;
 
-            Alert.alert("Success", isEditMode ? "Gym Profile Updated!" : "Gym Profile Published!", [
-                { text: "OK", onPress: () => router.replace(`/gym/${result.data.id}`) }
-            ]);
+            if (Platform.OS === 'web') {
+                window.alert(isEditMode ? "Gym Profile Updated!" : "Gym Profile Published!");
+                router.replace('/my-gyms');
+            } else {
+                Alert.alert("Success", isEditMode ? "Gym Profile Updated!" : "Gym Profile Published!", [
+                    { text: "OK", onPress: () => router.replace('/my-gyms') }
+                ]);
+            }
         } catch (err: any) {
             console.error('Error publishing gym:', err);
             Alert.alert("Error", err.message || "Failed to save gym profile");
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const handleDelete = async () => {
+        const performDelete = async () => {
+            try {
+                setIsLoading(true);
+                const { GymService } = await import('@/services/gym.service');
+                // Ensure we have an editId to delete
+                if (!editId) return;
+
+                const { error } = await GymService.deleteGym(editId as string);
+                if (error) throw error;
+
+                if (Platform.OS === 'web') {
+                    window.alert("Gym deleted successfully");
+                    router.replace('/hub');
+                } else {
+                    Alert.alert("Success", "Gym deleted successfully", [
+                        { text: "OK", onPress: () => router.replace('/hub') }
+                    ]);
+                }
+            } catch (err: any) {
+                console.error('Error deleting gym:', err);
+                if (Platform.OS === 'web') {
+                    window.alert(err.message || "Failed to delete gym");
+                } else {
+                    Alert.alert("Error", err.message || "Failed to delete gym");
+                }
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        if (Platform.OS === 'web') {
+            if (window.confirm("Are you sure you want to delete this gym?\n\nThis action cannot be undone.")) {
+                performDelete();
+            }
+        } else {
+            Alert.alert(
+                "Delete Gym",
+                "Are you sure you want to delete this gym? This action cannot be undone.",
+                [
+                    { text: "Cancel", style: "cancel" },
+                    {
+                        text: "Delete",
+                        style: "destructive",
+                        onPress: performDelete
+                    }
+                ]
+            );
         }
     };
 
@@ -266,6 +351,8 @@ export function useCreateGymPage() {
         toggleSelection,
         getPreviewData,
         isEditMode,
+        isEditMode,
         isLoading,
+        handleDelete,
     };
 }

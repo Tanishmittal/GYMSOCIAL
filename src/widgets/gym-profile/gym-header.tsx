@@ -1,9 +1,10 @@
 import { IconSymbol } from '@/elements/icon-symbol';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface GymHeaderProps {
@@ -18,7 +19,12 @@ export function GymHeader({ imageUrl }: GymHeaderProps) {
 
     return (
         <View style={styles.container}>
-            <Image source={{ uri: imageUrl }} style={styles.image} />
+            <Image
+                source={{ uri: imageUrl }}
+                style={styles.image}
+                contentFit="cover"
+                transition={300}
+            />
 
             {/* Top dark overlay for icon visibility */}
             <LinearGradient
@@ -26,9 +32,10 @@ export function GymHeader({ imageUrl }: GymHeaderProps) {
                 style={styles.topGradient}
             />
 
-            {/* Bottom smoky merge gradient */}
+            {/* Bottom smoky merge gradient - enhanced for depth */}
             <LinearGradient
-                colors={['transparent', backgroundColor]}
+                colors={['transparent', `${backgroundColor}99`, backgroundColor]}
+                locations={[0, 0.6, 1]}
                 style={styles.bottomGradient}
             />
 

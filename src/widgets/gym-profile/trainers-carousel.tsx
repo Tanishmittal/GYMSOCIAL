@@ -1,8 +1,8 @@
-import React from 'react';
-import { StyleSheet, View, ScrollView } from 'react-native';
 import { ThemedText } from '@/elements/themed-text';
-import { TrainerCard } from '@/widgets/discover/trainer-card';
+import { TrainerCard } from '@/pages/discover/_widgets/trainer-card';
 import { Trainer } from '@/types';
+import React from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 interface TrainersCarouselProps {
     trainers: Trainer[];

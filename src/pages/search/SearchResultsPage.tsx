@@ -1,13 +1,13 @@
 import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { GymCard } from '@/pages/discover/_widgets/gym-card';
+import { TrainerCard } from '@/pages/discover/_widgets/trainer-card';
+import { UserFollowCard } from '@/pages/discover/_widgets/user-follow-card';
+import { WorkoutCard } from '@/pages/discover/_widgets/workout-card';
 import { FitnessService } from '@/services/fitness.service';
 import { GymService } from '@/services/gym.service';
 import { ProfileService } from '@/services/profile.service';
-import { GymCard } from '@/widgets/discover/gym-card';
-import { TrainerCard } from '@/widgets/discover/trainer-card';
-import { UserFollowCard } from '@/widgets/discover/user-follow-card';
-import { WorkoutCard } from '@/widgets/discover/workout-card';
 import { ScreenHeader } from '@/widgets/headers';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';

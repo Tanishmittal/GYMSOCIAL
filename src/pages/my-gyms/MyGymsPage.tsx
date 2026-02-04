@@ -6,7 +6,7 @@ import { GymService } from '@/services/gym.service';
 import { ScreenHeader } from '@/widgets/headers';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Image, Platform, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 export function MyGymsPage() {
     const [gyms, setGyms] = useState<any[]>([]);
@@ -28,6 +28,44 @@ export function MyGymsPage() {
         setLoading(false);
     };
 
+    const performDelete = async (gymId: string) => {
+        setLoading(true);
+        const { error } = await GymService.deleteGym(gymId);
+        if (error) {
+            if (Platform.OS === 'web') {
+                window.alert("Failed to delete gym. Please try again.");
+            } else {
+                Alert.alert("Error", "Failed to delete gym. Please try again.");
+            }
+            setLoading(false);
+        } else {
+            loadGyms(); // Refresh list
+        }
+    };
+
+    const handleDelete = (gymId: string) => {
+        console.log('Delete button pressed for:', gymId);
+        if (Platform.OS === 'web') {
+            const confirmed = window.confirm("Are you sure you want to delete this gym?\n\nThis action cannot be undone.");
+            if (confirmed) {
+                performDelete(gymId);
+            }
+        } else {
+            Alert.alert(
+                "Delete Gym",
+                "Are you sure you want to delete this gym? This action cannot be undone.",
+                [
+                    { text: "Cancel", style: "cancel" },
+                    {
+                        text: "Delete",
+                        style: "destructive",
+                        onPress: () => performDelete(gymId)
+                    }
+                ]
+            );
+        }
+    };
+
     const renderGym = ({ item }: { item: any }) => (
         <TouchableOpacity
             style={[styles.gymCard, { backgroundColor: cardBg, borderColor }]}
@@ -41,12 +79,20 @@ export function MyGymsPage() {
                 <ThemedText style={styles.gymName}>{item.name}</ThemedText>
                 <ThemedText style={[styles.gymLocation, { color: secondaryText }]}>{item.address}</ThemedText>
             </View>
-            <TouchableOpacity
-                onPress={() => router.push(`/create-gym?id=${item.id}`)}
-                style={styles.editButton}
-            >
-                <ThemedText style={{ color: primaryColor, fontWeight: '600', fontSize: 13 }}>Edit</ThemedText>
-            </TouchableOpacity>
+            <View style={styles.actionRow}>
+                <TouchableOpacity
+                    onPress={() => router.push(`/create-gym?id=${item.id}`)}
+                    style={styles.editButton}
+                >
+                    <ThemedText style={{ color: primaryColor, fontWeight: '600', fontSize: 13 }}>Edit</ThemedText>
+                </TouchableOpacity>
+                <TouchableOpacity
+                    onPress={() => handleDelete(item.id)}
+                    style={styles.deleteButton}
+                >
+                    <IconSymbol name="trash" size={16} color="#FF3B30" />
+                </TouchableOpacity>
+            </View>
         </TouchableOpacity>
     );
 
@@ -137,6 +183,16 @@ const styles = StyleSheet.create({
     editButton: {
         padding: 10,
         backgroundColor: 'rgba(0,122,255,0.1)',
+        borderRadius: 10,
+    },
+    actionRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    deleteButton: {
+        padding: 10,
+        backgroundColor: 'rgba(255, 59, 48, 0.1)',
         borderRadius: 10,
     },
     emptyState: {

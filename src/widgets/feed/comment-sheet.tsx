@@ -511,20 +511,16 @@ const styles = StyleSheet.create({
     },
     commentItem: {
         flexDirection: 'row',
-        marginBottom: 16,
     },
     replyWrapper: {
-        marginTop: 12,
     },
     flatReplyWrapper: {
-        marginTop: 8,
     },
     nestedReplies: {
         marginLeft: 6,
         paddingLeft: 12,
         borderLeftWidth: 1.5,
         borderLeftColor: 'rgba(150, 150, 150, 0.2)',
-        marginTop: 8,
     },
     commentThread: {
         marginBottom: 20,
@@ -532,12 +528,10 @@ const styles = StyleSheet.create({
     viewRepliesButton: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginTop: 12,
-        marginLeft: 4,
+        marginLeft: 2,
     },
     hideRepliesButton: {
-        marginTop: 12,
-        marginLeft: 4,
+        marginLeft: 2,
     },
     viewRepliesLine: {
         width: 30,

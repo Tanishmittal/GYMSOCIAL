@@ -49,7 +49,7 @@ export function TrainerCard({ trainer, fullWidth }: TrainerCardProps) {
 
 const styles = StyleSheet.create({
     container: {
-        width: 140,
+        width: 150,
         padding: 16,
         borderRadius: 16,
         borderWidth: 1,

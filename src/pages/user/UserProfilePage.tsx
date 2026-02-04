@@ -4,7 +4,7 @@ import { ScreenHeader } from '@/widgets/headers';
 import { AchievementBadges } from '@/widgets/profile/achievement-badges';
 import { PersonalRecords } from '@/widgets/profile/personal-records';
 import { ProfileInfo } from '@/widgets/profile/profile-info';
-import { UserPostGrid } from '@/widgets/profile/user-post-grid';
+import { PostGrid } from '@/widgets/shared/post-grid';
 import React from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useUserProfilePage } from './useUserProfilePage';
@@ -46,7 +46,7 @@ export function UserProfilePage() {
                 <View style={styles.divider} />
                 <AchievementBadges userId={id as string} />
                 <PersonalRecords userId={id as string} />
-                <UserPostGrid userId={id as string} />
+                <PostGrid userId={id as string} />
             </ScrollView>
         </ThemedView>
     );

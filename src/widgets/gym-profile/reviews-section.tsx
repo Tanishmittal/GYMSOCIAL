@@ -1,9 +1,10 @@
+import { Avatar } from '@/elements/avatar';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 
 interface Review {
     id: string;
@@ -31,7 +32,6 @@ export function ReviewsSection({ gymId, reviews, averageRating, totalReviews }: 
             <View style={styles.header}>
                 <View style={styles.row}>
                     <View>
-                        <ThemedText style={styles.title}>Reviews & Ratings</ThemedText>
                         <View style={styles.ratingSummary}>
                             <IconSymbol name="star.fill" size={16} color="#FFB800" />
                             <ThemedText style={styles.ratingValue}>{averageRating}</ThemedText>
@@ -51,7 +51,7 @@ export function ReviewsSection({ gymId, reviews, averageRating, totalReviews }: 
                 {reviews.map((review) => (
                     <View key={review.id} style={[styles.reviewCard, { backgroundColor: cardBg }]}>
                         <View style={styles.userInfo}>
-                            <Image source={{ uri: review.userAvatar }} style={styles.avatar} />
+                            <Avatar uri={review.userAvatar} size={36} />
                             <View style={styles.userMeta}>
                                 <ThemedText style={styles.userName}>{review.userName}</ThemedText>
                                 <View style={styles.stars}>
@@ -77,11 +77,9 @@ export function ReviewsSection({ gymId, reviews, averageRating, totalReviews }: 
 
 const styles = StyleSheet.create({
     container: {
-        marginTop: 24,
-        paddingHorizontal: 20,
     },
     header: {
-        marginBottom: 16,
+        marginBottom: 20,
     },
     title: {
         fontSize: 18,
@@ -90,7 +88,7 @@ const styles = StyleSheet.create({
     ratingSummary: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginTop: 4,
+        marginTop: 6,
     },
     ratingValue: {
         fontSize: 16,
@@ -106,30 +104,29 @@ const styles = StyleSheet.create({
         gap: 12,
     },
     reviewCard: {
-        padding: 16,
-        borderRadius: 16,
+        borderRadius: 20,
+        backgroundColor: '#F9FAFB', // Fallback
+        borderWidth: 1,
+        borderColor: '#EAECF0',
+        padding: 12,
     },
     userInfo: {
         flexDirection: 'row',
         alignItems: 'center',
     },
-    avatar: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-    },
     userMeta: {
-        marginLeft: 12,
+        marginLeft: 14,
     },
     userName: {
-        fontSize: 14,
+        fontSize: 15,
         fontWeight: 'bold',
+        letterSpacing: -0.2,
     },
     stars: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 2,
-        marginTop: 2,
+        gap: 3,
+        marginTop: 4,
     },
     date: {
         fontSize: 12,
@@ -138,9 +135,8 @@ const styles = StyleSheet.create({
     },
     comment: {
         fontSize: 14,
-        color: '#667085',
-        marginTop: 12,
-        lineHeight: 20,
+        color: '#475569',
+        lineHeight: 22,
     },
     row: {
         flexDirection: 'row',
@@ -148,13 +144,13 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     writeButton: {
-        borderWidth: 1,
-        paddingVertical: 6,
-        paddingHorizontal: 12,
-        borderRadius: 8,
+        borderWidth: 1.5,
+        paddingVertical: 8,
+        paddingHorizontal: 16,
+        borderRadius: 12,
     },
     writeButtonText: {
-        fontSize: 12,
+        fontSize: 13,
         fontWeight: 'bold',
     }
 });

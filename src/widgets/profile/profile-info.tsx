@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
     container: {
         paddingHorizontal: 20,
         paddingBottom: 10,
-        paddingTop: 0,
+        paddingTop: 10,
     },
     headerRow: {
         flexDirection: 'row',

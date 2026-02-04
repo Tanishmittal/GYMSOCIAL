@@ -3,18 +3,18 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { WeeklySplit } from '@/widgets/my-fitness/weekly-split';
 import { WorkoutHeatmap } from '@/widgets/my-fitness/workout-heatmap';
+import { PostGrid } from '@/widgets/shared/post-grid';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ActiveChallenges } from './active-challenges';
 import { ProgressPhotos } from './progress-photos';
-import { UserPostGrid } from './user-post-grid';
 
 const TABS: { id: string; label: string; icon: IconSymbolName }[] = [
     { id: 'overview', label: 'Overview', icon: 'chart.bar.fill' },
     { id: 'posts', label: 'Posts', icon: 'square.grid.3x3.fill' },
 ];
 
-export function ProfileTabs() {
+export function ProfileTabs({ userId }: { userId?: string }) {
     const [activeTab, setActiveTab] = useState('overview');
     const textColor = useThemeColor({}, 'text');
     const secondaryColor = useThemeColor({}, 'secondary');
@@ -59,7 +59,7 @@ export function ProfileTabs() {
                 </ScrollView>
             )}
 
-            {activeTab === 'posts' && <UserPostGrid />}
+            {activeTab === 'posts' && <PostGrid userId={userId} />}
         </View>
     );
 }

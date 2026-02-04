@@ -16,6 +16,7 @@ export const SocialService = {
             .select(`
                 *,
                 author:profiles!author_id(*),
+                gym:gyms!gym_id(id, name, image_url, config),
                 likes:post_likes(count),
                 comments:post_comments(count),
                 user_has_liked:post_likes(user_id)
@@ -82,13 +83,45 @@ export const SocialService = {
             .select(`
                 *,
                 author:profiles!author_id(*),
+                gym:gyms!gym_id(id, name, image_url, config),
                 likes:post_likes(count),
                 comments:post_comments(count),
                 user_has_liked:post_likes(user_id)
             `)
             .eq('author_id', userId)
+            .is('gym_id', null)
             .order('created_at', { ascending: false })
             .limit(limit);
+
+        if (error) return { error };
+
+        const posts = (data || [])
+            .map((item: any) => formatPost(item, currentUserId))
+            .filter((post): post is NonNullable<typeof post> => post !== null);
+
+        return { data: posts, error: null };
+    },
+
+    async getGymPosts(gymId: string, limit = 12, page = 0) {
+        const from = page * limit;
+        const to = from + limit - 1;
+
+        const { data: authData } = await supabase.auth.getUser();
+        const currentUserId = authData.user?.id || null;
+
+        const { data, error } = await supabase
+            .from('posts')
+            .select(`
+                *,
+                author:profiles!author_id(*),
+                gym:gyms!gym_id(id, name, image_url, config),
+                likes:post_likes(count),
+                comments:post_comments(count),
+                user_has_liked:post_likes(user_id)
+            `)
+            .eq('gym_id', gymId)
+            .order('created_at', { ascending: false })
+            .range(from, to);
 
         if (error) return { error };
 
@@ -208,7 +241,7 @@ export const SocialService = {
             .from('followers')
             .select('id')
             .match({ follower_id: user.id, following_id: followingId })
-            .single();
+            .maybeSingle();
 
         return !!data;
     },
@@ -228,9 +261,22 @@ export const SocialService = {
         }
     },
 
-    async createPost(content: string, imageUrl?: string, stats?: any[], location?: string) {
+    async createPost(content: string, imageUrl?: string, stats?: any[], location?: string, gymId?: string) {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return { data: null, error: new Error('User not authenticated') };
+
+        // If posting as gym, validate ownership
+        if (gymId) {
+            const { data: gym } = await supabase
+                .from('gyms')
+                .select('owner_id')
+                .eq('id', gymId)
+                .single();
+
+            if (!gym || gym.owner_id !== user.id) {
+                return { data: null, error: new Error('You do not own this gym') };
+            }
+        }
 
         const { data, error } = await supabase
             .from('posts')
@@ -239,7 +285,8 @@ export const SocialService = {
                 content: content || '',
                 image_url: imageUrl || '',
                 location: location || '',
-                stats: stats || null
+                stats: stats || null,
+                gym_id: gymId || null
             })
             .select()
             .single();

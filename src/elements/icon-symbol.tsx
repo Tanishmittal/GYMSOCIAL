@@ -47,6 +47,7 @@ const MAPPING = {
   'wifi': { family: 'MaterialIcons', name: 'wifi' },
   'pool': { family: 'MaterialIcons', name: 'pool' },
   'fitness-center': { family: 'MaterialIcons', name: 'fitness-center' },
+  'star': { family: 'MaterialIcons', name: 'star-border' },
   'star.fill': { family: 'MaterialIcons', name: 'star' },
   'chevron.down': { family: 'MaterialIcons', name: 'keyboard-arrow-down' },
   'chevron.up': { family: 'MaterialIcons', name: 'keyboard-arrow-up' },
@@ -92,6 +93,10 @@ const MAPPING = {
   'pencil': { family: 'MaterialIcons', name: 'edit' },
   'trash': { family: 'MaterialIcons', name: 'delete' },
   'photo': { family: 'MaterialIcons', name: 'photo' },
+  'person.3.fill': { family: 'MaterialIcons', name: 'groups' },
+  'creditcard.fill': { family: 'MaterialIcons', name: 'credit-card' },
+  'envelope.fill': { family: 'MaterialIcons', name: 'mail' },
+  'globe': { family: 'MaterialIcons', name: 'public' },
 } as const;
 
 /**

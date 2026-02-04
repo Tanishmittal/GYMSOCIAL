@@ -2,16 +2,20 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { AppShell } from '@/layouts/AppShell';
-import { GoalUpdateModal } from '@/widgets/my-fitness/goal-update-modal';
-import { NewGoalModal } from '@/widgets/my-fitness/new-goal-modal';
-import { PrSection } from '@/widgets/my-fitness/pr-section';
-import { StatsOverview } from '@/widgets/my-fitness/stats-overview';
-import { WaterTracker } from '@/widgets/my-fitness/water-tracker';
-import { WeeklySplit } from '@/widgets/my-fitness/weekly-split';
-import { WorkoutHeatmap } from '@/widgets/my-fitness/workout-heatmap';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
+import { Pressable, ScrollView, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
+import { BodyRecoveryMap } from './_widgets/body-recovery-map';
+import { GoalUpdateModal } from './_widgets/goal-update-modal';
+import { MacroLiquidCard } from './_widgets/macro-liquid-card';
+import { DashboardMode, ModeSwitcher } from './_widgets/mode-switcher';
+import { NewGoalModal } from './_widgets/new-goal-modal';
+import { PrSection } from './_widgets/pr-section';
+import { SmartFAB } from './_widgets/smart-fab';
+import { StatsOverview } from './_widgets/stats-overview';
+import { WaterTracker } from './_widgets/water-tracker';
+import { WeeklySplit } from './_widgets/weekly-split';
+import { WorkoutHeatmap } from './_widgets/workout-heatmap';
 import { useMyFitnessPage } from './useMyFitnessPage';
 
 interface BentoBoxProps {
@@ -35,7 +39,11 @@ export function MyFitnessPage() {
     const router = useRouter();
     const primaryColor = useThemeColor({}, 'primary');
     const secondaryText = useThemeColor({}, 'secondary');
+    const accentColor = useThemeColor({}, 'accent');
     const borderColor = useThemeColor({}, 'border');
+
+    // Pro Max Modes
+    const [dashboardMode, setDashboardMode] = React.useState<DashboardMode>('TRAINING');
 
     const {
         user,
@@ -61,165 +69,128 @@ export function MyFitnessPage() {
 
     return (
         <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true}>
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-                {/* Header */}
-                <View style={styles.header}>
-                    <View>
-                        <ThemedText type="title" style={styles.headerTitle}>MyFitness</ThemedText>
-                        <ThemedText style={{ color: secondaryText }}>Fitness Command Center</ThemedText>
-                    </View>
-                    <TouchableOpacity style={[styles.headerIcon, { borderColor }]}>
-                        <IconSymbol name="gearshape" size={24} color={primaryColor} />
-                    </TouchableOpacity>
-                </View>
-
-                {/* --- BENTO GRID START --- */}
-                <View style={styles.bentoGrid}>
-                    {/* 1. Daily Log Hero (2x2) - PRIMARY ACTION */}
-                    <BentoBox style={styles.tile2x2} title="Daily Log">
-                        <View style={styles.passiveLogContent}>
-                            <View style={styles.logStatus}>
-                                <IconSymbol name="calendar" size={20} color={primaryColor} />
-                                <ThemedText style={styles.logStatusText}>Next: Push Day (A)</ThemedText>
-                            </View>
-                            <ThemedText style={[styles.logHint, { color: secondaryText }]}>
-                                Last session: Dec 20 (45m)
-                            </ThemedText>
-
-                            <View style={styles.logActionRow}>
-                                <TouchableOpacity
-                                    style={[styles.miniAction, { backgroundColor: primaryColor }]}
-                                    onPress={() => router.push({ pathname: '/workout/player', params: { id: 'session1', title: 'Chest & Tri Banger' } })}
-                                >
-                                    <ThemedText style={styles.miniActionText}>Log Workout</ThemedText>
-                                </TouchableOpacity>
-                                <TouchableOpacity
-                                    style={[styles.miniAction, { backgroundColor: '#F2F4F7' }]}
-                                    onPress={() => router.push('/log-nutrition')}
-                                >
-                                    <ThemedText style={[styles.miniActionText, { color: '#000' }]}>Log Food</ThemedText>
-                                </TouchableOpacity>
-                            </View>
+            <View style={{ flex: 1 }}>
+                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+                    {/* Header */}
+                    <View style={styles.header}>
+                        <View>
+                            <ThemedText type="title" style={styles.headerTitle}>MyFitness</ThemedText>
+                            <ThemedText style={{ color: secondaryText }}>Command Center</ThemedText>
                         </View>
-                    </BentoBox>
-
-                    {/* 2. Water Tracker (2x1) */}
-                    <BentoBox style={styles.tile2x1} title="Water Tracker">
-                        <WaterTracker
-                            glasses={nutritionStats.water}
-                            onSetGlasses={setWaterAmount}
-                            goalMl={3000}
-                        />
-                    </BentoBox>
-
-                    {/* 3. Today's Nutrition (2x1) */}
-                    <BentoBox style={styles.tile2x1} title="Today's Nutrition">
-                        <View style={styles.nutritionRow}>
-                            <View style={styles.nutritionItem}>
-                                <ThemedText style={styles.nutritionValue}>{nutritionStats.calories}</ThemedText>
-                                <ThemedText style={[styles.nutritionLabel, { color: secondaryText }]}>kcal</ThemedText>
-                            </View>
-                            <View style={[styles.nutritionDivider, { backgroundColor: borderColor }]} />
-                            <View style={styles.nutritionItem}>
-                                <ThemedText style={[styles.nutritionValue, { color: '#F04438' }]}>{nutritionStats.protein}g</ThemedText>
-                                <ThemedText style={[styles.nutritionLabel, { color: secondaryText }]}>protein</ThemedText>
-                            </View>
-                            <View style={[styles.nutritionDivider, { backgroundColor: borderColor }]} />
-                            <View style={styles.nutritionItem}>
-                                <ThemedText style={[styles.nutritionValue, { color: '#12B76A' }]}>{nutritionStats.carbs}g</ThemedText>
-                                <ThemedText style={[styles.nutritionLabel, { color: secondaryText }]}>carbs</ThemedText>
-                            </View>
-                            <View style={[styles.nutritionDivider, { backgroundColor: borderColor }]} />
-                            <View style={styles.nutritionItem}>
-                                <ThemedText style={[styles.nutritionValue, { color: '#FDB022' }]}>{nutritionStats.fats}g</ThemedText>
-                                <ThemedText style={[styles.nutritionLabel, { color: secondaryText }]}>fats</ThemedText>
-                            </View>
-                        </View>
-                    </BentoBox>
-
-                    {/* 3. Active Goals (2x1) */}
-                    <BentoBox style={styles.tile2x1}>
-                        <View style={styles.goalHeaderRow}>
-                            <ThemedText style={styles.bentoTitle}>ACTIVE GOALS</ThemedText>
-                            <TouchableOpacity style={styles.addGoalBtn} onPress={() => setNewGoalModalVisible(true)}>
-                                <IconSymbol name="plus.circle.fill" size={24} color={primaryColor} />
-                            </TouchableOpacity>
-                        </View>
-                        {loading ? (
-                            <ActivityIndicator color={primaryColor} />
-                        ) : goals.length === 0 ? (
-                            <ThemedText style={{ opacity: 0.6, fontSize: 13 }}>No active goals. Add some to stay motivated!</ThemedText>
-                        ) : (
-                            goals.map((goal) => {
-                                const percent = Math.round((goal.current_value / goal.target_value) * 100);
-                                return (
-                                    <Pressable
-                                        key={goal.id}
-                                        style={styles.goalItem}
-                                        onPress={() => {
-                                            setSelectedGoal(goal);
-                                            setUpdateModalVisible(true);
-                                        }}
-                                    >
-                                        <View style={styles.goalHeader}>
-                                            <ThemedText style={styles.goalText}>{goal.title} ({goal.target_value}{goal.unit})</ThemedText>
-                                            <ThemedText style={styles.goalPercent}>{percent}%</ThemedText>
-                                        </View>
-                                        <View style={styles.goalProgressBase}>
-                                            <View style={[styles.goalProgressFill, { width: `${Math.min(100, percent)}%`, backgroundColor: percent >= 100 ? '#12B76A' : primaryColor }]} />
-                                        </View>
-                                    </Pressable>
-                                );
-                            })
-                        )}
-                    </BentoBox>
-
-                    {/* 4. Weekly Plan Widget (Full Width) */}
-                    <View style={{ width: '100%' }}>
-                        <WeeklySplit userId={user?.id} />
+                        <ModeSwitcher mode={dashboardMode} onChange={setDashboardMode} />
                     </View>
 
-                    {/* 5. Muscle Recovery (2x1) - Passive Info */}
-                    <BentoBox style={styles.tile2x1} title="Muscle Recovery">
-                        <View style={styles.fatigueWrapper}>
-                            {fatigue.map((item, i) => (
-                                <View key={item.label} style={styles.fatigueItem}>
-                                    <ThemedText style={styles.fatigueLabel}>{item.label}</ThemedText>
-                                    <View style={styles.fatigueBarBase}>
-                                        <View style={[styles.fatigueBarFill, { width: `${item.value}%`, backgroundColor: i === 0 ? primaryColor : i === 1 ? '#FDB022' : i === 2 ? '#12B76A' : '#F04438' }]} />
-                                    </View>
+                    {/* --- PRO MAX CONTENT START --- */}
+                    <View style={styles.proGrid}>
+                        {dashboardMode === 'TRAINING' ? (
+                            <>
+                                {/* TRAINING MODE WIDGETS */}
+                                <BodyRecoveryMap fatigueData={fatigue} />
+
+                                <BentoBox style={styles.tile2x1} title="Active Splits">
+                                    <WeeklySplit userId={user?.id} />
+                                </BentoBox>
+
+                                <View style={styles.bentoGrid}>
+                                    <BentoBox style={styles.tile1x1} title="Readiness">
+                                        <View style={styles.readinessContainer}>
+                                            <View style={[styles.readinessRing, { borderColor: readinessColor }]}>
+                                                <ThemedText style={[styles.readinessValue, { color: readinessColor }]}>
+                                                    {readiness}%
+                                                </ThemedText>
+                                            </View>
+                                            <ThemedText style={styles.tileSub}>{readinessLabel}</ThemedText>
+                                        </View>
+                                    </BentoBox>
+
+                                    <BentoBox style={styles.tile1x1} title="Next Session">
+                                        <View style={styles.passiveLogContent}>
+                                            <IconSymbol name="dumbbell.fill" size={32} color={accentColor} />
+                                            <ThemedText style={[styles.tileSub, { marginTop: 10 }]}>Push (A)</ThemedText>
+                                            <ThemedText style={{ fontSize: 10, opacity: 0.6 }}>Tomorrow</ThemedText>
+                                        </View>
+                                    </BentoBox>
                                 </View>
-                            ))}
-                        </View>
-                    </BentoBox>
-                </View>
 
-                {/* --- ANALYTICS SECTION --- */}
-                <View style={styles.classicSection}>
-                    <ThemedText style={styles.sectionTitle}>Consistency</ThemedText>
-                    <WorkoutHeatmap userId={user?.id} />
-                    <StatsOverview userId={user?.id} />
-                </View>
+                                <View style={styles.classicSection}>
+                                    <ThemedText style={styles.sectionTitle}>Consistency</ThemedText>
+                                    <WorkoutHeatmap userId={user?.id} />
+                                    <StatsOverview userId={user?.id} />
+                                </View>
 
-                <View style={[styles.classicSection, { marginBottom: 100 }]}>
-                    <ThemedText style={styles.sectionTitle}>Records \u0026 History</ThemedText>
-                    <PrSection userId={user?.id} />
-                </View>
-            </ScrollView>
+                                <View style={[styles.classicSection, { marginBottom: 100 }]}>
+                                    <ThemedText style={styles.sectionTitle}>Records \u0026 History</ThemedText>
+                                    <PrSection userId={user?.id} />
+                                </View>
+                            </>
+                        ) : (
+                            <>
+                                {/* NUTRITION MODE WIDGETS */}
+                                <MacroLiquidCard stats={nutritionStats} />
 
-            <GoalUpdateModal
-                visible={updateModalVisible}
-                goal={selectedGoal}
-                onClose={() => setUpdateModalVisible(false)}
-                onUpdate={loadDashboardData}
-            />
+                                <View style={styles.bentoGrid}>
+                                    <BentoBox style={styles.tile2x1} title="Water Tank">
+                                        {/* Using upgraded Water Tracker visualization */}
+                                        <WaterTracker
+                                            glasses={nutritionStats.water}
+                                            onSetGlasses={setWaterAmount}
+                                            goalMl={3000}
+                                        />
+                                    </BentoBox>
+                                </View>
 
-            <NewGoalModal
-                visible={newGoalModalVisible}
-                userId={user?.id || ''}
-                onClose={() => setNewGoalModalVisible(false)}
-                onCreated={loadDashboardData}
-            />
+                                {/* Goals Section - Fits better in Nutrition context usually */}
+                                <BentoBox style={[styles.tile2x1, { marginHorizontal: 15, marginTop: 10 }]}>
+                                    <View style={styles.goalHeaderRow}>
+                                        <ThemedText style={styles.bentoTitle}>ACTIVE GOALS</ThemedText>
+                                        <TouchableOpacity style={styles.addGoalBtn} onPress={() => setNewGoalModalVisible(true)}>
+                                            <IconSymbol name="plus.circle.fill" size={24} color={primaryColor} />
+                                        </TouchableOpacity>
+                                    </View>
+                                    {goals.map((goal) => {
+                                        const percent = Math.round((goal.current_value / goal.target_value) * 100);
+                                        return (
+                                            <Pressable
+                                                key={goal.id}
+                                                style={styles.goalItem}
+                                                onPress={() => {
+                                                    setSelectedGoal(goal);
+                                                    setUpdateModalVisible(true);
+                                                }}
+                                            >
+                                                <View style={styles.goalHeader}>
+                                                    <ThemedText style={styles.goalText}>{goal.title} ({goal.target_value}{goal.unit})</ThemedText>
+                                                    <ThemedText style={styles.goalPercent}>{percent}%</ThemedText>
+                                                </View>
+                                                <View style={styles.goalProgressBase}>
+                                                    <View style={[styles.goalProgressFill, { width: `${Math.min(100, percent)}%`, backgroundColor: percent >= 100 ? '#12B76A' : primaryColor }]} />
+                                                </View>
+                                            </Pressable>
+                                        );
+                                    })}
+                                </BentoBox>
+                            </>
+                        )}
+                    </View>
+                </ScrollView>
+
+                {/* Floating Action Button */}
+                <SmartFAB mode={dashboardMode} />
+
+                <GoalUpdateModal
+                    visible={updateModalVisible}
+                    goal={selectedGoal}
+                    onClose={() => setUpdateModalVisible(false)}
+                    onUpdate={loadDashboardData}
+                />
+
+                <NewGoalModal
+                    visible={newGoalModalVisible}
+                    userId={user?.id || ''}
+                    onClose={() => setNewGoalModalVisible(false)}
+                    onCreated={loadDashboardData}
+                />
+            </View>
         </AppShell>
     );
 }
@@ -461,5 +432,9 @@ const styles = StyleSheet.create({
     nutritionDivider: {
         width: 1,
         height: 30,
+    },
+    proGrid: {
+        gap: 16,
+        paddingHorizontal: 15,
     },
 });
