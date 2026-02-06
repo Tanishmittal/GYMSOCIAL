@@ -71,12 +71,13 @@ export function WaterTracker({ glasses, onSetGlasses, goalMl }: WaterTrackerProp
 
                 {/* Controls */}
                 <View style={styles.controls}>
-                    <Pressable onPress={removeWater} style={[styles.controlBtn, { backgroundColor: cardBg }]}>
-                        <IconSymbol name="minus" size={20} color={primaryColor} />
-                    </Pressable>
                     <Pressable onPress={addWater} style={[styles.controlBtn, { backgroundColor: primaryColor }]}>
                         <IconSymbol name="plus" size={24} color="#FFF" />
                     </Pressable>
+                    <Pressable onPress={removeWater} style={[styles.controlBtn, { backgroundColor: cardBg }]}>
+                        <IconSymbol name="minus" size={20} color={primaryColor} />
+                    </Pressable>
+
                 </View>
             </View>
         </View>
@@ -92,16 +93,17 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 20,
+
     },
     tank: {
         width: 100,
         height: 140,
         borderRadius: 24,
         borderWidth: 2,
-        backgroundColor: 'rgba(255,255,255,0.05)',
         overflow: 'hidden',
         position: 'relative',
         justifyContent: 'flex-end',
+        backgroundColor: "#2e91fa53",
     },
     liquidBase: {
         width: '100%',

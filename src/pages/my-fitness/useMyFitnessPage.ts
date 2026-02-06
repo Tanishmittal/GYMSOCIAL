@@ -1,12 +1,22 @@
 import { useAuth } from '@/services/auth-context';
 import { FitnessService } from '@/services/fitness.service';
 import { NutritionService } from '@/services/nutrition.service';
+import { ProfileService } from '@/services/profile.service';
 import { UserGoal } from '@/types';
+import { FitnessCalculator } from '@/utils/fitness-calculator.util';
 import { useEffect, useState } from 'react';
 
 export interface FatigueData {
     label: string;
     value: number;
+}
+
+export interface HeatmapDay {
+    date: string;
+    workouts: boolean;
+    nutrition: boolean;
+    water: boolean;
+    score: number;
 }
 
 export interface NutritionStats {
@@ -24,6 +34,11 @@ export function useMyFitnessPage() {
     const [nutritionStats, setNutritionStats] = useState<NutritionStats>({ calories: 0, protein: 0, carbs: 0, fats: 0, water: 0 });
     const [fatigue, setFatigue] = useState<FatigueData[]>([]);
     const [goals, setGoals] = useState<UserGoal[]>([]);
+    const [isProfileComplete, setIsProfileComplete] = useState(true);
+    const [calorieTarget, setCalorieTarget] = useState(2000); // Default
+    const [macroTargets, setMacroTargets] = useState({ protein: 150, carbs: 200, fats: 60 });
+    const [profile, setProfile] = useState<any>(null);
+    const [heatmap, setHeatmap] = useState<HeatmapDay[]>([]);
 
     // UI States
     const [updateModalVisible, setUpdateModalVisible] = useState(false);
@@ -33,15 +48,40 @@ export function useMyFitnessPage() {
     const loadDashboardData = async () => {
         if (!user) return;
         setLoading(true);
+
+        // Check completeness first
+        const hasBiometrics = user.user_metadata?.age && user.user_metadata?.weight;
+        // Optimization: Use profile service for real source of truth
         const today = new Date().toISOString().split('T')[0];
 
         try {
-            const [nutritionRes, fatigueRes, goalsRes, metricsRes] = await Promise.all([
+            const [profileRes, nutritionRes, fatigueRes, goalsRes, metricsRes, heatmapRes] = await Promise.all([
+                ProfileService.getProfile(user.id),
                 NutritionService.getDailyStats(user.id, today),
                 FitnessService.getMuscleFatigue(user.id),
                 FitnessService.getUserGoals(user.id),
-                NutritionService.getDailyMetrics(user.id, today)
+                NutritionService.getDailyMetrics(user.id, today),
+                FitnessService.getActivityHeatmap(user.id)
             ]);
+
+            if (profileRes.data) {
+                const p = profileRes.data;
+                setProfile(p);
+                const complete = !!(p.age && p.height && p.weight);
+                setIsProfileComplete(complete);
+
+                if (complete) {
+                    const bmr = FitnessCalculator.calculateBMR(p.weight!, p.height!, p.age!, p.gender || 'male');
+                    const tdee = FitnessCalculator.calculateTDEE(bmr, p.activityLevel || 'moderate');
+                    const suggestions = FitnessCalculator.suggestMacros(tdee, p.fitnessGoal || 'maintenance', p.weight!);
+                    setCalorieTarget(suggestions.calories);
+                    setMacroTargets({
+                        protein: suggestions.protein,
+                        carbs: suggestions.carbs,
+                        fats: suggestions.fats
+                    });
+                }
+            }
 
             if (nutritionRes.data) {
                 setNutritionStats((prev) => ({
@@ -68,6 +108,10 @@ export function useMyFitnessPage() {
 
             if (goalsRes.data) {
                 setGoals(goalsRes.data as UserGoal[]);
+            }
+
+            if (heatmapRes?.data) {
+                setHeatmap(heatmapRes.data as HeatmapDay[]);
             }
         } catch (err) {
             console.error('Error loading dashboard data:', err);
@@ -112,7 +156,12 @@ export function useMyFitnessPage() {
         fatigue,
         goals,
         readiness,
+        calorieTarget,
+        macroTargets,
+        profile,
+        heatmap,
         loading,
+        isProfileComplete,
         updateModalVisible,
         setUpdateModalVisible,
         newGoalModalVisible,

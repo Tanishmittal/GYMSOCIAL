@@ -4,18 +4,25 @@ import { useThemeColor } from '@/hooks/use-theme-color';
 import { AppShell } from '@/layouts/AppShell';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { Pressable, ScrollView, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
-import { BodyRecoveryMap } from './_widgets/body-recovery-map';
+import { Modal, Pressable, ScrollView, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
+import { ActivityGlide } from './_widgets/activity-glide';
+import { CommandBar } from './_widgets/command-bar';
+import { ConsistencyMatrix } from './_widgets/consistency-matrix';
 import { GoalUpdateModal } from './_widgets/goal-update-modal';
-import { MacroLiquidCard } from './_widgets/macro-liquid-card';
+import { HaloCalorieRing } from './_widgets/halo-calorie-ring';
+import { MacroPillGrid } from './_widgets/macro-pill-grid';
 import { DashboardMode, ModeSwitcher } from './_widgets/mode-switcher';
 import { NewGoalModal } from './_widgets/new-goal-modal';
 import { PrSection } from './_widgets/pr-section';
 import { SmartFAB } from './_widgets/smart-fab';
 import { StatsOverview } from './_widgets/stats-overview';
+import { VitalSignCard } from './_widgets/vital-sign-card';
 import { WaterTracker } from './_widgets/water-tracker';
 import { WeeklySplit } from './_widgets/weekly-split';
 import { WorkoutHeatmap } from './_widgets/workout-heatmap';
+import { ExerciseLibrary } from './exercise-library/ExerciseLibrary';
+import { MyFitnessSetup } from './MyFitnessSetup';
+import { RoutineBuilder } from './routine-builder/RoutineBuilder';
 import { useMyFitnessPage } from './useMyFitnessPage';
 
 interface BentoBoxProps {
@@ -41,6 +48,7 @@ export function MyFitnessPage() {
     const secondaryText = useThemeColor({}, 'secondary');
     const accentColor = useThemeColor({}, 'accent');
     const borderColor = useThemeColor({}, 'border');
+    const cardBg = useThemeColor({}, 'card');
 
     // Pro Max Modes
     const [dashboardMode, setDashboardMode] = React.useState<DashboardMode>('TRAINING');
@@ -51,7 +59,12 @@ export function MyFitnessPage() {
         fatigue,
         goals,
         readiness,
+        calorieTarget,
+        macroTargets,
+        profile,
+        heatmap,
         loading,
+        isProfileComplete,
         updateModalVisible,
         setUpdateModalVisible,
         newGoalModalVisible,
@@ -64,8 +77,19 @@ export function MyFitnessPage() {
         setWaterAmount
     } = useMyFitnessPage();
 
+    const greeting = new Date().getHours() < 12 ? 'Morning' : new Date().getHours() < 17 ? 'Afternoon' : 'Evening';
+    const kcalLeft = calorieTarget - nutritionStats.calories;
+    const briefing = `Good ${greeting}, ${profile?.name?.split(' ')[0] || 'Warrior'}. You're ${kcalLeft > 0 ? `${kcalLeft}kcal away from your goal.` : 'on track today!'}`;
+
+    const [routineBuilderVisible, setRoutineBuilderVisible] = React.useState(false);
+    const [exerciseLibraryVisible, setExerciseLibraryVisible] = React.useState(false);
+
     const readinessLabel = readiness > 80 ? 'Optimal' : readiness > 50 ? 'Moderate' : 'Fatigued';
     const readinessColor = readiness > 80 ? primaryColor : readiness > 50 ? '#FDB022' : '#F04438';
+
+    if (!isProfileComplete && !loading) {
+        return <MyFitnessSetup userId={user?.id || ''} onComplete={loadDashboardData} />;
+    }
 
     return (
         <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true}>
@@ -80,57 +104,123 @@ export function MyFitnessPage() {
                         <ModeSwitcher mode={dashboardMode} onChange={setDashboardMode} />
                     </View>
 
+                    <VitalSignCard profile={profile} />
+
+                    <View style={styles.briefingContainer}>
+                        <IconSymbol name="sparkles" size={14} color={accentColor} />
+                        <ThemedText style={styles.briefingText}>{briefing}</ThemedText>
+                    </View>
+
+                    <CommandBar
+                        onAddWater={incrementWater}
+                        onLogWeight={() => { }} // Placeholder for now
+                        onNewMeal={() => router.push('/log-nutrition')}
+                        onStartWorkout={() => setDashboardMode('TRAINING')}
+                    />
+
+                    <ConsistencyMatrix data={heatmap} />
+
                     {/* --- PRO MAX CONTENT START --- */}
                     <View style={styles.proGrid}>
                         {dashboardMode === 'TRAINING' ? (
                             <>
-                                {/* TRAINING MODE WIDGETS */}
-                                <BodyRecoveryMap fatigueData={fatigue} />
+                                {/* TRAINING MODE WIDGETS - IRREGULAR BENTO GRID */}
+                                <View style={styles.irregularGrid}>
+                                    {/* Column 1: Visual Anchor & Passive Info */}
+                                    <View style={styles.gridColumn}>
+                                        <BentoBox style={styles.tile2x2} title="SYSTEM STATUS">
+                                            <HaloCalorieRing
+                                                readiness={readiness}
+                                                caloriesConsumed={nutritionStats.calories}
+                                                calorieTarget={calorieTarget}
+                                            />
+                                        </BentoBox>
 
-                                <BentoBox style={styles.tile2x1} title="Active Splits">
-                                    <WeeklySplit userId={user?.id} />
-                                </BentoBox>
-
-                                <View style={styles.bentoGrid}>
-                                    <BentoBox style={styles.tile1x1} title="Readiness">
-                                        <View style={styles.readinessContainer}>
-                                            <View style={[styles.readinessRing, { borderColor: readinessColor }]}>
-                                                <ThemedText style={[styles.readinessValue, { color: readinessColor }]}>
-                                                    {readiness}%
-                                                </ThemedText>
+                                        <BentoBox style={styles.tile1x1} title="NEXT UP">
+                                            <View style={styles.passiveLogContent}>
+                                                <IconSymbol name="dumbbell.fill" size={32} color={accentColor} />
+                                                <ThemedText style={[styles.tileSub, { marginTop: 10 }]}>Push (A)</ThemedText>
+                                                <ThemedText style={{ fontSize: 10, opacity: 0.6 }}>Tomorrow</ThemedText>
                                             </View>
-                                            <ThemedText style={styles.tileSub}>{readinessLabel}</ThemedText>
-                                        </View>
-                                    </BentoBox>
+                                        </BentoBox>
+                                    </View>
 
-                                    <BentoBox style={styles.tile1x1} title="Next Session">
-                                        <View style={styles.passiveLogContent}>
-                                            <IconSymbol name="dumbbell.fill" size={32} color={accentColor} />
-                                            <ThemedText style={[styles.tileSub, { marginTop: 10 }]}>Push (A)</ThemedText>
-                                            <ThemedText style={{ fontSize: 10, opacity: 0.6 }}>Tomorrow</ThemedText>
-                                        </View>
-                                    </BentoBox>
+                                    {/* Column 2: Data Hub & Consistency */}
+                                    <View style={styles.gridColumn}>
+                                        <BentoBox style={styles.tile2x2_long} title="ACTIVE SPLIT">
+                                            <WeeklySplit userId={user?.id} />
+                                        </BentoBox>
+
+                                        <BentoBox style={styles.tile1x1} title="ACTIVITY INTENSITY">
+                                            <ActivityGlide height={60} />
+                                        </BentoBox>
+                                    </View>
                                 </View>
 
                                 <View style={styles.classicSection}>
-                                    <ThemedText style={styles.sectionTitle}>Consistency</ThemedText>
+                                    <View style={styles.sectionHeaderRow}>
+                                        <ThemedText style={styles.sectionTitle}>Workout Tools</ThemedText>
+                                    </View>
+                                    <View style={styles.toolGrid}>
+                                        <Pressable
+                                            style={[styles.toolCard, { backgroundColor: cardBg, borderColor }]}
+                                            onPress={() => setRoutineBuilderVisible(true)}
+                                        >
+                                            <IconSymbol name="plus.circle.fill" size={24} color={accentColor} />
+                                            <ThemedText style={styles.toolText}>Create Routine</ThemedText>
+                                        </Pressable>
+                                        <Pressable
+                                            style={[styles.toolCard, { backgroundColor: cardBg, borderColor }]}
+                                            onPress={() => setExerciseLibraryVisible(true)}
+                                        >
+                                            <IconSymbol name="book.fill" size={24} color={accentColor} />
+                                            <ThemedText style={styles.toolText}>Exercise Library</ThemedText>
+                                        </Pressable>
+                                    </View>
+                                </View>
+
+                                <View style={styles.classicSection}>
+                                    <View style={styles.sectionHeaderRow}>
+                                        <ThemedText style={styles.sectionTitle}>Workout Tools</ThemedText>
+                                    </View>
+                                    <View style={styles.toolGrid}>
+                                        <Pressable
+                                            style={[styles.toolCard, { backgroundColor: cardBg, borderColor }]}
+                                            onPress={() => setRoutineBuilderVisible(true)}
+                                        >
+                                            <IconSymbol name="plus.circle.fill" size={24} color={accentColor} />
+                                            <ThemedText style={styles.toolText}>Create Routine</ThemedText>
+                                        </Pressable>
+                                        <Pressable
+                                            style={[styles.toolCard, { backgroundColor: cardBg, borderColor }]}
+                                            onPress={() => setExerciseLibraryVisible(true)}
+                                        >
+                                            <IconSymbol name="book.fill" size={24} color={accentColor} />
+                                            <ThemedText style={styles.toolText}>Exercise Library</ThemedText>
+                                        </Pressable>
+                                    </View>
+                                </View>
+
+                                <View style={styles.classicSection}>
+                                    <ThemedText style={styles.sectionTitle}>Performance Analytics</ThemedText>
                                     <WorkoutHeatmap userId={user?.id} />
                                     <StatsOverview userId={user?.id} />
                                 </View>
 
                                 <View style={[styles.classicSection, { marginBottom: 100 }]}>
-                                    <ThemedText style={styles.sectionTitle}>Records \u0026 History</ThemedText>
+                                    <ThemedText style={styles.sectionTitle}>Records & History</ThemedText>
                                     <PrSection userId={user?.id} />
                                 </View>
                             </>
                         ) : (
                             <>
                                 {/* NUTRITION MODE WIDGETS */}
-                                <MacroLiquidCard stats={nutritionStats} />
+                                <View style={{ paddingHorizontal: 15, marginBottom: 15 }}>
+                                    <MacroPillGrid stats={nutritionStats} targets={macroTargets} />
+                                </View>
 
                                 <View style={styles.bentoGrid}>
                                     <BentoBox style={styles.tile2x1} title="Water Tank">
-                                        {/* Using upgraded Water Tracker visualization */}
                                         <WaterTracker
                                             glasses={nutritionStats.water}
                                             onSetGlasses={setWaterAmount}
@@ -139,7 +229,6 @@ export function MyFitnessPage() {
                                     </BentoBox>
                                 </View>
 
-                                {/* Goals Section - Fits better in Nutrition context usually */}
                                 <BentoBox style={[styles.tile2x1, { marginHorizontal: 15, marginTop: 10 }]}>
                                     <View style={styles.goalHeaderRow}>
                                         <ThemedText style={styles.bentoTitle}>ACTIVE GOALS</ThemedText>
@@ -159,7 +248,7 @@ export function MyFitnessPage() {
                                                 }}
                                             >
                                                 <View style={styles.goalHeader}>
-                                                    <ThemedText style={styles.goalText}>{goal.title} ({goal.target_value}{goal.unit})</ThemedText>
+                                                    <ThemedText style={styles.goalText}>{goal.title} ({goal.unit})</ThemedText>
                                                     <ThemedText style={styles.goalPercent}>{percent}%</ThemedText>
                                                 </View>
                                                 <View style={styles.goalProgressBase}>
@@ -174,7 +263,6 @@ export function MyFitnessPage() {
                     </View>
                 </ScrollView>
 
-                {/* Floating Action Button */}
                 <SmartFAB mode={dashboardMode} />
 
                 <GoalUpdateModal
@@ -183,6 +271,25 @@ export function MyFitnessPage() {
                     onClose={() => setUpdateModalVisible(false)}
                     onUpdate={loadDashboardData}
                 />
+
+                <RoutineBuilder
+                    visible={routineBuilderVisible}
+                    onClose={() => setRoutineBuilderVisible(false)}
+                    userId={user?.id || ''}
+                />
+
+                <Modal visible={exerciseLibraryVisible} animationType="slide">
+                    <View style={{ flex: 1, backgroundColor: useThemeColor({}, 'background') }}>
+                        <View style={[styles.modalHeader, { borderBottomColor: borderColor }]}>
+                            <Pressable onPress={() => setExerciseLibraryVisible(false)}>
+                                <IconSymbol name="xmark" size={24} color={useThemeColor({}, 'text')} />
+                            </Pressable>
+                            <ThemedText style={styles.modalTitle}>Exercise Library</ThemedText>
+                            <View style={{ width: 24 }} />
+                        </View>
+                        <ExerciseLibrary />
+                    </View>
+                </Modal>
 
                 <NewGoalModal
                     visible={newGoalModalVisible}
@@ -210,19 +317,29 @@ const styles = StyleSheet.create({
         fontSize: 32,
         fontWeight: '900',
     },
-    headerIcon: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        borderWidth: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    bentoGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
+    proGrid: {
+        gap: 16,
         paddingHorizontal: 15,
-        gap: 10,
+    },
+    briefingContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        marginBottom: 16,
+        paddingHorizontal: 20, // Adjusted from 4 to 20 for consistency with other padding
+    },
+    briefingText: {
+        fontSize: 13,
+        fontWeight: '700',
+        opacity: 0.8,
+    },
+    irregularGrid: {
+        flexDirection: 'row',
+        gap: 12,
+    },
+    gridColumn: {
+        flex: 1,
+        gap: 12,
     },
     bentoBox: {
         borderRadius: 24,
@@ -236,7 +353,7 @@ const styles = StyleSheet.create({
         opacity: 0.6,
     },
     tile1x1: {
-        width: '48.2%',
+        width: '100%',
         aspectRatio: 1,
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -247,127 +364,75 @@ const styles = StyleSheet.create({
     },
     tile2x2: {
         width: '100%',
-        aspectRatio: 1.6,
+        height: 220,
+        justifyContent: 'center',
     },
-    tileLabel: {
-        fontSize: 12,
-        fontWeight: 'bold',
-        textTransform: 'uppercase',
-        letterSpacing: 1,
+    tile2x2_long: {
+        width: '100%',
+        height: 312,
     },
     tileSub: {
         fontSize: 12,
         fontWeight: '700',
     },
-    readinessContainer: {
-        flex: 1,
-        justifyContent: 'center',
-    },
-    readinessRing: {
-        width: 80,
-        height: 80,
-        borderRadius: 40,
-        borderWidth: 8,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    readinessValue: {
-        fontSize: 24,
-        fontWeight: '900',
-    },
-    waterContainer: {
-        width: 60,
-        height: 90,
-        backgroundColor: '#F2F4F7',
-        borderRadius: 12,
-        overflow: 'hidden',
-        justifyContent: 'flex-end',
-        alignItems: 'center',
-    },
-    waterFill: {
-        width: '100%',
-        position: 'absolute',
-        bottom: 0,
-    },
-    waterIcon: {
-        marginBottom: 10,
-    },
-    waterTrackerHeader: {
-        flexDirection: 'row',
-        justifyContent: 'flex-end',
-        marginTop: -35,
-        marginBottom: 15,
-    },
-    waterRow: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 8,
-        justifyContent: 'center',
-    },
-    waterGlass: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        borderWidth: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
     passiveLogContent: {
         flex: 1,
         justifyContent: 'center',
-    },
-    logStatus: {
-        flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
-        marginBottom: 6,
     },
-    logStatusText: {
+    classicSection: {
+        marginTop: 40,
+    },
+    sectionHeaderRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 8,
+    },
+    toolGrid: {
+        flexDirection: 'row',
+        gap: 12,
+        marginTop: 12,
+    },
+    toolCard: {
+        flex: 1,
+        borderRadius: 16,
+        padding: 16,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+    },
+    toolText: {
+        fontSize: 14,
+        fontWeight: 'bold',
+    },
+    modalHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        borderBottomWidth: 1,
+    },
+    modalTitle: {
         fontSize: 18,
         fontWeight: 'bold',
     },
-    logHint: {
-        fontSize: 13,
-        marginBottom: 20,
+    sectionTitle: {
+        fontSize: 20,
+        fontWeight: '900',
+        paddingHorizontal: 5,
+        marginBottom: 16,
     },
-    logActionRow: {
+    goalHeaderRow: {
         flexDirection: 'row',
-        gap: 10,
-    },
-    miniAction: {
-        flex: 1,
-        height: 44,
-        borderRadius: 12,
+        justifyContent: 'space-between',
         alignItems: 'center',
-        justifyContent: 'center',
+        marginBottom: 16,
     },
-    miniActionText: {
-        color: '#FFF',
-        fontWeight: 'bold',
-        fontSize: 14,
-    },
-    fatigueWrapper: {
-        gap: 12,
-    },
-    fatigueItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-    },
-    fatigueLabel: {
-        width: 50,
-        fontSize: 12,
-        fontWeight: 'bold',
-    },
-    fatigueBarBase: {
-        flex: 1,
-        height: 6,
-        backgroundColor: '#EAECF0',
-        borderRadius: 3,
-    },
-    fatigueBarFill: {
-        height: '100%',
-        borderRadius: 3,
+    addGoalBtn: {
+        padding: 4,
     },
     goalItem: {
         marginBottom: 16,
@@ -394,47 +459,24 @@ const styles = StyleSheet.create({
         height: '100%',
         borderRadius: 4,
     },
-    classicSection: {
-        marginTop: 40,
+    miniHeatmap: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
-    sectionTitle: {
-        fontSize: 20,
+    miniHeatmapText: {
+        fontSize: 14,
         fontWeight: '900',
-        paddingHorizontal: 20,
-        marginBottom: 16,
+        marginTop: 8,
     },
-    goalHeaderRow: {
+    miniHeatmapSub: {
+        fontSize: 10,
+        opacity: 0.5,
+        fontWeight: '600',
+    },
+    bentoGrid: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 16,
-    },
-    addGoalBtn: {
-        padding: 4,
-    },
-    nutritionRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-around',
-        alignItems: 'center',
-        paddingTop: 8,
-    },
-    nutritionItem: {
-        alignItems: 'center',
-    },
-    nutritionValue: {
-        fontSize: 18,
-        fontWeight: 'bold',
-    },
-    nutritionLabel: {
-        fontSize: 11,
-        marginTop: 2,
-    },
-    nutritionDivider: {
-        width: 1,
-        height: 30,
-    },
-    proGrid: {
-        gap: 16,
-        paddingHorizontal: 15,
+        flexWrap: 'wrap',
+        gap: 10,
     },
 });

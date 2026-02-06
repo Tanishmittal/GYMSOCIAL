@@ -28,6 +28,27 @@ export interface Profile {
     mutualCount?: number;
     followersCount?: number;
     followingCount?: number;
+    // Biometrics (Phase 40)
+    age?: number;
+    height?: number;
+    weight?: number;
+    gender?: string;
+    activityLevel?: 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
+    fitnessGoal?: 'fat_loss' | 'muscle_gain' | 'strength' | 'maintenance' | 'endurance';
+    equipmentAccess?: string[];
+}
+
+export interface User extends Profile {
+    // Union of profile and auth fields if needed, 
+    // for now used as alias for updates
+}
+
+export interface UserPR {
+    id: string;
+    exercise: string;
+    value: string;
+    unit: string;
+    date: string;
 }
 
 // Deprecated: Moving towards unified Profile
@@ -145,4 +166,26 @@ export interface Story {
     imageUrl: string;
     timeAgo: string;
     isSeen: boolean;
+}
+
+export interface WorkoutSession {
+    id: string;
+    user_id: string;
+    gym_id?: string;
+    title: string;
+    duration?: string;
+    started_at: string;
+    ended_at?: string;
+    exercise_logs?: {
+        id: string;
+        exercise_id?: string;
+        exercise_name?: string;
+        sets?: {
+            id: string;
+            weight: number;
+            reps: number;
+            rpe?: number;
+            is_pr?: boolean;
+        }[];
+    }[];
 }

@@ -1,8 +1,8 @@
 import { IconSymbol, IconSymbolName } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { WeeklySplit } from '@/widgets/my-fitness/weekly-split';
-import { WorkoutHeatmap } from '@/widgets/my-fitness/workout-heatmap';
+import { WeeklySplit } from '@/pages/my-fitness/_widgets/weekly-split';
+import { WorkoutHeatmap } from '@/pages/my-fitness/_widgets/workout-heatmap';
 import { PostGrid } from '@/widgets/shared/post-grid';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';

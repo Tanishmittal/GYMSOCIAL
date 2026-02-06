@@ -70,6 +70,14 @@ export const ProfileService = {
             specialties: profileData.specialties || [],
             certifications: profileData.certifications || [],
             location: profileData.bio ?? undefined,
+            // Biometrics (Phase 40)
+            age: profileData.age,
+            height: profileData.height,
+            weight: profileData.weight,
+            gender: profileData.gender,
+            activityLevel: profileData.activity_level,
+            fitnessGoal: profileData.fitness_goal,
+            equipmentAccess: profileData.equipment_access,
         };
 
         // Extend User with follower counts (clean approach)
@@ -138,7 +146,15 @@ export const ProfileService = {
                 title: updates.title,
                 bio: updates.bio,
                 avatar_url: updates.avatar,
-                is_verified: updates.isVerified
+                is_verified: updates.isVerified,
+                // Biometrics (Phase 40)
+                age: updates.age,
+                height: updates.height,
+                weight: updates.weight,
+                gender: updates.gender,
+                activity_level: updates.activityLevel,
+                fitness_goal: updates.fitnessGoal,
+                equipment_access: updates.equipmentAccess
             })
             .eq('id', userId)
             .select()

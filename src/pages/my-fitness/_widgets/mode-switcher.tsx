@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
         borderRadius: 22,
         position: 'relative',
         overflow: 'hidden',
-        padding: 4,
+        padding: 8,
     },
     indicator: {
         position: 'absolute',
@@ -76,10 +76,11 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: '600',
         opacity: 0.6,
+        padding: 8,
     },
     activeLabel: {
         color: '#FFF',
-        fontWeight: '800',
+        fontWeight: '600',
         opacity: 1,
     },
 });

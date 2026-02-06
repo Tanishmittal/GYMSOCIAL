@@ -364,5 +364,56 @@ export const FitnessService = {
         }));
 
         return { data: challenges, error: null };
+    },
+
+    async getActivityHeatmap(userId: string, days = 28) {
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - days + 1);
+        startDate.setHours(0, 0, 0, 0);
+        const startIso = startDate.toISOString();
+
+        try {
+            const [workouts, nutrition, metrics] = await Promise.all([
+                supabase.from('workout_sessions').select('start_time').eq('user_id', userId).gte('start_time', startIso),
+                supabase.from('nutrition_logs').select('logged_at').eq('user_id', userId).gte('logged_at', startIso),
+                supabase.from('daily_metrics').select('log_date, water_intake').eq('user_id', userId).gte('log_date', startIso.split('T')[0])
+            ]);
+
+            const heatmap: Record<string, { workouts: boolean; nutrition: boolean; water: boolean }> = {};
+
+            // Initialize heatmap with empty days
+            for (let i = 0; i < days; i++) {
+                const date = new Date(startDate);
+                date.setDate(date.getDate() + i);
+                const dateKey = date.toISOString().split('T')[0];
+                heatmap[dateKey] = { workouts: false, nutrition: false, water: false };
+            }
+
+            workouts.data?.forEach(w => {
+                const day = w.start_time.split('T')[0];
+                if (heatmap[day]) heatmap[day].workouts = true;
+            });
+
+            nutrition.data?.forEach(n => {
+                const day = n.logged_at.split('T')[0];
+                if (heatmap[day]) heatmap[day].nutrition = true;
+            });
+
+            metrics.data?.forEach(m => {
+                const day = m.log_date;
+                if (heatmap[day] && m.water_intake > 0) heatmap[day].water = true;
+            });
+
+            return {
+                data: Object.entries(heatmap).map(([date, activity]) => ({
+                    date,
+                    ...activity,
+                    score: (activity.workouts ? 1 : 0) + (activity.nutrition ? 1 : 0) + (activity.water ? 1 : 0)
+                })).sort((a, b) => a.date.localeCompare(b.date)),
+                error: null
+            };
+        } catch (err) {
+            return { data: null, error: err };
+        }
     }
 };

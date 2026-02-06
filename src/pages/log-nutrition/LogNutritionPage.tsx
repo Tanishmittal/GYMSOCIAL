@@ -3,8 +3,8 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { WaterTracker } from '@/pages/my-fitness/_widgets/water-tracker';
 import { ScreenHeader } from '@/widgets/headers';
-import { WaterTracker } from '@/widgets/my-fitness/water-tracker';
 import { AddMealModal } from '@/widgets/nutrition/add-meal-modal';
 import React, { useState } from 'react';
 import {
