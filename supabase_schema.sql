@@ -49,7 +49,7 @@ create table public.posts (
 );
 
 create table public.post_likes (
-  post_id uuid references public.posts(id) not null,
+  post_id uuid references public.posts(id) on delete cascade not null,
   user_id uuid references public.profiles(id) not null,
   created_at timestamp with time zone default timezone('utc'::text, now()) not null,
   primary key (post_id, user_id)
@@ -57,7 +57,7 @@ create table public.post_likes (
 
 create table public.post_comments (
   id uuid default uuid_generate_v4() primary key,
-  post_id uuid references public.posts(id) not null,
+  post_id uuid references public.posts(id) on delete cascade not null,
   author_id uuid references public.profiles(id) not null,
   content text not null,
   parent_id uuid references public.post_comments(id) on delete cascade,
@@ -65,11 +65,23 @@ create table public.post_comments (
 );
 
 create table public.comment_likes (
-  comment_id uuid references public.post_comments(id) not null,
+  comment_id uuid references public.post_comments(id) on delete cascade not null,
   user_id uuid references public.profiles(id) not null,
   created_at timestamp with time zone default timezone('utc'::text, now()) not null,
   primary key (comment_id, user_id)
 );
+
+create table public.saved_posts (
+  post_id uuid references public.posts(id) on delete cascade not null,
+  user_id uuid references public.profiles(id) on delete cascade not null,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  primary key (post_id, user_id)
+);
+
+alter table public.saved_posts enable row level security;
+create policy "Saved posts are viewable by owner" on public.saved_posts for select using (auth.uid() = user_id);
+create policy "Users can save posts" on public.saved_posts for insert with check (auth.uid() = user_id);
+create policy "Users can unsave posts" on public.saved_posts for delete using (auth.uid() = user_id);
 
 create table public.stories (
     id uuid default uuid_generate_v4() primary key,
@@ -436,3 +448,10 @@ create policy "Gym images are publicly accessible" on storage.objects for select
 create policy "Authenticated users can upload gym images" on storage.objects for insert with check ( bucket_id = 'gyms' and auth.role() = 'authenticated' );
 create policy "Authenticated users can update gym images" on storage.objects for update using ( bucket_id = 'gyms' );
 
+-- 11. Performance Indexes
+create index if not exists idx_posts_created_at on public.posts (created_at desc);
+create index if not exists idx_messages_participants on public.messages (sender_id, receiver_id);
+create index if not exists idx_followers_lookup on public.followers (following_id, follower_id);
+create index if not exists idx_post_comments_post_id on public.post_comments (post_id);
+create index if not exists idx_post_likes_post_id on public.post_likes (post_id);
+*/

@@ -42,3 +42,6 @@ app-example
 # generated native folders
 /ios
 /android
+
+# Supabase local CLI state
+supabase/.temp/

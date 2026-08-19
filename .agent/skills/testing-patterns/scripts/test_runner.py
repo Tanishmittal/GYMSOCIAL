@@ -14,6 +14,7 @@ Supports:
 import subprocess
 import sys
 import json
+import platform
 from pathlib import Path
 from datetime import datetime
 
@@ -95,7 +96,8 @@ def run_tests(cmd: list, cwd: Path) -> dict:
             text=True,
             encoding='utf-8',
             errors='replace',
-            timeout=300  # 5 min timeout for tests
+            timeout=300,  # 5 min timeout for tests
+            shell=platform.system() == "Windows"
         )
         
         result["output"] = proc.stdout[:3000] if proc.stdout else ""
