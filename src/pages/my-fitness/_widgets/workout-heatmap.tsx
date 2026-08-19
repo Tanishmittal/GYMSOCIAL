@@ -2,15 +2,9 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { FitnessService } from '@/services/fitness.service';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, useColorScheme, View } from 'react-native';
 
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-
-const getColor = (intensity: number, accentColor: string) => {
-    const opacity = intensity * 0.25;
-    if (intensity === 0) return '#E5E5EA';
-    return `rgba(127, 86, 217, ${opacity})`;
-};
 
 interface WorkoutHeatmapProps {
     userId?: string;
@@ -20,41 +14,70 @@ export function WorkoutHeatmap({ userId }: WorkoutHeatmapProps) {
     const [heatmapData, setHeatmapData] = useState<number[][]>([]);
     const [loading, setLoading] = useState(true);
 
+    const colorScheme = useColorScheme();
+    const isDark = colorScheme === 'dark';
+
+    const textColor = useThemeColor({}, 'text');
+    const secondaryColor = useThemeColor({}, 'secondary');
+    const primaryColor = useThemeColor({}, 'primary');
+    const cardBg = useThemeColor({}, 'card');
+    const border = useThemeColor({}, 'border');
+
     useEffect(() => {
-        if (!userId) return;
+        const buildEmptyGrid = () => {
+            const grid: number[][] = [];
+            for (let w = 15; w >= 0; w--) {
+                grid.push([0, 0, 0, 0, 0, 0, 0]);
+            }
+            return grid;
+        };
+
+        if (!userId) {
+            setHeatmapData(buildEmptyGrid());
+            setLoading(false);
+            return;
+        }
 
         const loadHeatmap = async () => {
             setLoading(true);
-            const { data } = await FitnessService.getHeatmapData(userId);
-            if (data) {
-                // Map database counts to the 16x7 grid
+            try {
+                const { data } = await FitnessService.getHeatmapData(userId);
                 const grid: number[][] = [];
                 const now = new Date();
 
                 for (let w = 15; w >= 0; w--) {
                     const weekData: number[] = [];
                     for (let d = 0; d < 7; d++) {
-                        // Calculate date for this cell
                         const date = new Date(now);
                         date.setDate(date.getDate() - (w * 7 + (6 - d)));
                         const dateString = date.toISOString().split('T')[0];
-                        weekData.push(data[dateString] || 0);
+                        weekData.push(data?.[dateString] || 0);
                     }
                     grid.push(weekData);
                 }
                 setHeatmapData(grid);
+            } catch {
+                setHeatmapData(buildEmptyGrid());
+            } finally {
+                setLoading(false);
             }
-            setLoading(false);
         };
 
         loadHeatmap();
     }, [userId]);
 
-    const textColor = useThemeColor({}, 'text');
-    const secondaryColor = useThemeColor({}, 'secondary');
-    const accentColor = useThemeColor({}, 'accent');
-    const cardBg = useThemeColor({}, 'card');
-    const border = useThemeColor({}, 'border');
+    const getColor = (intensity: number) => {
+        if (intensity === 0) {
+            return isDark ? '#262626' : '#EAECF0';
+        }
+        if (intensity === 1) {
+            return isDark ? 'rgba(255, 255, 255, 0.3)' : 'rgba(0, 0, 0, 0.25)';
+        }
+        if (intensity === 2) {
+            return isDark ? 'rgba(255, 255, 255, 0.6)' : 'rgba(0, 0, 0, 0.55)';
+        }
+        return primaryColor; // High intensity
+    };
 
     return (
         <View style={[styles.container, { backgroundColor: cardBg, borderColor: border }]}>
@@ -76,7 +99,7 @@ export function WorkoutHeatmap({ userId }: WorkoutHeatmapProps) {
                     <View style={styles.grid}>
                         {loading ? (
                             <View style={{ height: 120, justifyContent: 'center', width: 300 }}>
-                                <ActivityIndicator color={accentColor} />
+                                <ActivityIndicator color={primaryColor} />
                             </View>
                         ) : (
                             heatmapData.map((week, weekIndex) => (
@@ -86,7 +109,7 @@ export function WorkoutHeatmap({ userId }: WorkoutHeatmapProps) {
                                             key={dayIndex}
                                             style={[
                                                 styles.cell,
-                                                { backgroundColor: getColor(intensity, accentColor) }
+                                                { backgroundColor: getColor(intensity) }
                                             ]}
                                         />
                                     ))}
@@ -100,8 +123,8 @@ export function WorkoutHeatmap({ userId }: WorkoutHeatmapProps) {
             {/* Legend */}
             <View style={styles.legend}>
                 <ThemedText style={[styles.legendText, { color: secondaryColor }]}>Less</ThemedText>
-                {[0, 1, 2, 3, 4].map((i) => (
-                    <View key={i} style={[styles.legendCell, { backgroundColor: getColor(i, accentColor) }]} />
+                {[0, 1, 2, 3].map((i) => (
+                    <View key={i} style={[styles.legendCell, { backgroundColor: getColor(i) }]} />
                 ))}
                 <ThemedText style={[styles.legendText, { color: secondaryColor }]}>More</ThemedText>
             </View>
@@ -111,7 +134,6 @@ export function WorkoutHeatmap({ userId }: WorkoutHeatmapProps) {
 
 const styles = StyleSheet.create({
     container: {
-        marginHorizontal: 20,
         marginVertical: 10,
         padding: 16,
         borderRadius: 16,

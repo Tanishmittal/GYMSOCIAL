@@ -3,26 +3,29 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useColorScheme, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 interface WaterTrackerProps {
-    glasses: number;
+    glasses?: number;
     onSetGlasses: (glasses: number) => void;
-    goalMl: number;
+    goalMl?: number;
 }
 
-export function WaterTracker({ glasses, onSetGlasses, goalMl }: WaterTrackerProps) {
-    const currentMl = glasses * 1000;
-    const progress = Math.min(Math.max(currentMl / goalMl, 0.1), 1); // min 10% for visual
+export function WaterTracker({ glasses = 0, onSetGlasses, goalMl = 3000 }: WaterTrackerProps) {
+    const colorScheme = useColorScheme();
+    const isDark = colorScheme === 'dark';
+
+    const currentMl = Math.max(0, (glasses || 0) * 1000);
+    const safeGoal = Math.max(1000, goalMl || 3000);
+    const progress = Math.min(Math.max(currentMl / safeGoal, 0.08), 1); // min 8% for visual liquid
 
     // Animation Values
     const liquidHeight = useSharedValue(0);
-    const waveOffset = useSharedValue(0);
 
     const primaryColor = useThemeColor({}, 'primary');
-    const accentColor = useThemeColor({}, 'accent');
     const cardBg = useThemeColor({}, 'card');
+    const borderColor = useThemeColor({}, 'border');
 
     useEffect(() => {
         liquidHeight.value = withSpring(progress * 100, { damping: 15, stiffness: 90 });
@@ -37,11 +40,14 @@ export function WaterTracker({ glasses, onSetGlasses, goalMl }: WaterTrackerProp
     const addWater = () => onSetGlasses(glasses + 0.25);
     const removeWater = () => onSetGlasses(Math.max(0, glasses - 0.25));
 
+    const plusIconColor = isDark ? '#000000' : '#FFFFFF';
+    const tankBorderColor = isDark ? 'rgba(255,255,255,0.2)' : 'rgba(46,144,250,0.35)';
+
     return (
         <View style={styles.container}>
             <View style={styles.tankWrapper}>
                 {/* Glass Tank */}
-                <View style={[styles.tank, { borderColor: '#FFFFFF40' }]}>
+                <View style={[styles.tank, { borderColor: tankBorderColor }]}>
                     {/* Liquid Fill */}
                     <Animated.View style={[styles.liquidBase, liquidStyle]}>
                         <LinearGradient
@@ -65,19 +71,26 @@ export function WaterTracker({ glasses, onSetGlasses, goalMl }: WaterTrackerProp
                     <View style={styles.tankLabel}>
                         <IconSymbol name="drop.fill" size={24} color="#FFF" />
                         <ThemedText style={styles.mlText}>{Math.round(currentMl)}ml</ThemedText>
-                        <ThemedText style={styles.percentText}>{Math.round((currentMl / goalMl) * 100)}%</ThemedText>
+                        <ThemedText style={styles.percentText}>{Math.round((currentMl / safeGoal) * 100)}%</ThemedText>
                     </View>
                 </View>
 
                 {/* Controls */}
                 <View style={styles.controls}>
-                    <Pressable onPress={addWater} style={[styles.controlBtn, { backgroundColor: primaryColor }]}>
-                        <IconSymbol name="plus" size={24} color="#FFF" />
+                    <Pressable
+                        onPress={addWater}
+                        style={[styles.controlBtn, { backgroundColor: primaryColor }]}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                        <IconSymbol name="plus" size={24} color={plusIconColor} />
                     </Pressable>
-                    <Pressable onPress={removeWater} style={[styles.controlBtn, { backgroundColor: cardBg }]}>
+                    <Pressable
+                        onPress={removeWater}
+                        style={[styles.controlBtn, { backgroundColor: cardBg, borderWidth: 1, borderColor }]}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
                         <IconSymbol name="minus" size={20} color={primaryColor} />
                     </Pressable>
-
                 </View>
             </View>
         </View>
@@ -93,7 +106,6 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 20,
-
     },
     tank: {
         width: 100,
@@ -103,7 +115,7 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
         position: 'relative',
         justifyContent: 'flex-end',
-        backgroundColor: "#2e91fa53",
+        backgroundColor: "rgba(46,145,250,0.15)",
     },
     liquidBase: {
         width: '100%',

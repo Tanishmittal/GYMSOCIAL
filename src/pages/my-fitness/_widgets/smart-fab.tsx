@@ -1,29 +1,35 @@
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Modal, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
-import { DashboardMode } from './mode-switcher';
+import { Modal, Pressable, StyleSheet, TouchableOpacity, useColorScheme, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 interface SmartFABProps {
-    mode: DashboardMode;
+    onAddWater?: () => void;
+    onAddSplitDay?: () => void;
+    onLogWorkout?: () => void;
+    onLogMeal?: () => void;
 }
 
-export function SmartFAB({ mode }: SmartFABProps) {
+export function SmartFAB({ onAddWater, onAddSplitDay, onLogWorkout, onLogMeal }: SmartFABProps) {
     const [expanded, setExpanded] = useState(false);
     const router = useRouter();
+    const colorScheme = useColorScheme();
+    const isDark = colorScheme === 'dark';
+
     const primaryColor = useThemeColor({}, 'primary');
+    const cardBg = useThemeColor({}, 'card');
 
     // Animation Values
     const rotation = useSharedValue(0);
     const scale = useSharedValue(1);
 
-    const handlePress = () => {
-        setExpanded(!expanded);
-        rotation.value = withSpring(expanded ? 0 : 45);
+    const toggleExpand = () => {
+        const next = !expanded;
+        setExpanded(next);
+        rotation.value = withSpring(next ? 45 : 0);
     };
 
     const fabStyle = useAnimatedStyle(() => {
@@ -32,36 +38,36 @@ export function SmartFAB({ mode }: SmartFABProps) {
         };
     });
 
-    const actions = mode === 'TRAINING' ? [
-        { label: 'Log Workout', icon: 'dumbbell.fill', color: '#12B76A', onPress: () => router.push('/workout/player?id=new&title=Custom Session') },
-        { label: 'Add Split Day', icon: 'calendar', color: '#2E90FA', onPress: () => { } },
-        { label: 'Update PRs', icon: 'trophy.fill', color: '#FDB022', onPress: () => { } }
-    ] : [
-        { label: 'Log Meal', icon: 'carrot.fill', color: '#F04438', onPress: () => router.push('/log-nutrition') },
-        { label: 'Scan Barcode', icon: 'barcode.viewfinder', color: '#667085', onPress: () => { } },
-        { label: 'Water +250ml', icon: 'drop.fill', color: '#2E90FA', onPress: () => { } }
+    const actions = [
+        { label: 'Log Workout', icon: 'dumbbell.fill', color: '#12B76A', onPress: () => onLogWorkout ? onLogWorkout() : router.push('/log-workout') },
+        { label: 'Log Meal', icon: 'fork.knife', color: '#F04438', onPress: () => onLogMeal ? onLogMeal() : router.push('/log-nutrition') },
+        { label: 'Water +250ml', icon: 'drop.fill', color: '#2E90FA', onPress: () => onAddWater ? onAddWater() : router.push('/log-nutrition') },
+        { label: 'Add Routine', icon: 'calendar', color: '#2E90FA', onPress: () => onAddSplitDay ? onAddSplitDay() : router.push('/(tabs)/my-fitness') },
     ];
+
+    const fabIconColor = isDark ? '#000000' : '#FFFFFF';
 
     return (
         <>
             {/* Expanded Overlay */}
-            <Modal visible={expanded} transparent animationType="fade">
-                <Pressable style={styles.overlay} onPress={handlePress}>
+            <Modal visible={expanded} transparent animationType="fade" onRequestClose={toggleExpand}>
+                <Pressable style={styles.overlay} onPress={toggleExpand}>
                     <View style={styles.actionContainer}>
                         {actions.map((action, i) => (
                             <TouchableOpacity
                                 key={i}
                                 style={styles.actionRow}
+                                activeOpacity={0.8}
                                 onPress={() => {
-                                    handlePress();
+                                    toggleExpand();
                                     action.onPress();
                                 }}
                             >
-                                <View style={[styles.labelTag, { backgroundColor: '#FFF' }]}>
-                                    <ThemedText style={styles.labelText}>{action.label}</ThemedText>
+                                <View style={[styles.actionLabelCard, { backgroundColor: cardBg }]}>
+                                    <ThemedText style={styles.actionLabelText}>{action.label}</ThemedText>
                                 </View>
-                                <View style={[styles.actionBtn, { backgroundColor: action.color }]}>
-                                    <IconSymbol name={action.icon as any} size={20} color="#FFF" />
+                                <View style={[styles.actionCircle, { backgroundColor: action.color }]}>
+                                    <IconSymbol name={action.icon as any} size={20} color="#FFFFFF" />
                                 </View>
                             </TouchableOpacity>
                         ))}
@@ -69,96 +75,83 @@ export function SmartFAB({ mode }: SmartFABProps) {
                 </Pressable>
             </Modal>
 
-            {/* Smart FAB */}
-            <Pressable
-                onPress={handlePress}
-                onPressIn={() => scale.value = withTiming(0.9)}
-                onPressOut={() => scale.value = withTiming(1)}
-                style={styles.fabWrapper}
+            {/* Main Primary FAB */}
+            <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={toggleExpand}
+                style={[
+                    styles.fab,
+                    {
+                        backgroundColor: primaryColor,
+                        shadowColor: primaryColor,
+                    }
+                ]}
             >
-                <Animated.View style={[styles.fabContainer, fabStyle]}>
-                    <LinearGradient
-                        colors={[primaryColor, '#7F56D9']}
-                        style={styles.gradient}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                    >
-                        <IconSymbol name="plus" size={28} color="#FFF" />
-                    </LinearGradient>
+                <Animated.View style={fabStyle}>
+                    <IconSymbol name="plus" size={28} color={fabIconColor} />
                 </Animated.View>
-            </Pressable>
+            </TouchableOpacity>
         </>
     );
 }
 
 const styles = StyleSheet.create({
-    fabWrapper: {
+    fab: {
         position: 'absolute',
         bottom: 24,
-        right: 24,
-        shadowColor: process.env.EXPO_OS === 'ios' ? '#000' : undefined,
-        shadowOffset: {
-            width: 0,
-            height: 4,
-        },
-        shadowOpacity: 0.3,
-        shadowRadius: 4.65,
-        elevation: 8,
-    },
-    fabContainer: {
-        width: 64,
-        height: 64,
-        borderRadius: 32,
-    },
-    gradient: {
-        width: '100%',
-        height: '100%',
-        borderRadius: 32,
-        alignItems: 'center',
+        right: 20,
+        width: 56,
+        height: 56,
+        borderRadius: 28,
         justifyContent: 'center',
+        alignItems: 'center',
+        elevation: 8,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.35,
+        shadowRadius: 8,
+        zIndex: 99,
     },
     overlay: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.4)', // Glassmorphic dim
+        backgroundColor: 'rgba(0,0,0,0.4)',
         justifyContent: 'flex-end',
         alignItems: 'flex-end',
-        paddingBottom: 100, // Space for FAB
-        paddingRight: 24,
+        paddingBottom: 90,
+        paddingRight: 20,
     },
     actionContainer: {
-        gap: 16,
         alignItems: 'flex-end',
+        gap: 16,
     },
     actionRow: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
     },
-    labelTag: {
-        paddingVertical: 6,
+    actionLabelCard: {
         paddingHorizontal: 12,
+        paddingVertical: 6,
         borderRadius: 8,
-        shadowColor: "#000",
+        elevation: 2,
+        shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.1,
-        shadowRadius: 2,
-        elevation: 2,
+        shadowRadius: 4,
     },
-    labelText: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#101828',
+    actionLabelText: {
+        fontSize: 13,
+        fontWeight: 'bold',
     },
-    actionBtn: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
-        alignItems: 'center',
+    actionCircle: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         justifyContent: 'center',
-        shadowColor: "#000",
+        alignItems: 'center',
+        elevation: 4,
+        shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.2,
-        shadowRadius: 3,
-        elevation: 4,
-    },
+        shadowRadius: 4,
+    }
 });

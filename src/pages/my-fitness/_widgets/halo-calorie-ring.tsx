@@ -2,7 +2,7 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useColorScheme, View } from 'react-native';
 import Animated, {
     Easing,
     interpolate,
@@ -12,24 +12,34 @@ import Animated, {
     withRepeat,
     withTiming
 } from 'react-native-reanimated';
-import Svg, { Circle, Defs, Stop, LinearGradient as SvgGradient } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient as SvgGradient, Stop } from 'react-native-svg';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 interface HaloCalorieRingProps {
-    readiness: number;
-    caloriesConsumed: number;
-    calorieTarget: number;
+    readiness?: number;
+    caloriesConsumed?: number;
+    calorieTarget?: number;
     label?: string;
 }
 
-export function HaloCalorieRing({ readiness, caloriesConsumed, calorieTarget, label = 'COMMAND CENTER' }: HaloCalorieRingProps) {
+export function HaloCalorieRing({
+    readiness = 100,
+    caloriesConsumed = 0,
+    calorieTarget = 2000,
+    label = 'COMMAND CENTER'
+}: HaloCalorieRingProps) {
+    const colorScheme = useColorScheme();
+    const isDark = colorScheme === 'dark';
+
     const primaryColor = useThemeColor({}, 'primary');
     const accentColor = useThemeColor({}, 'accent');
     const cardBg = useThemeColor({}, 'card');
 
-    const caloriePercentage = Math.min(1, caloriesConsumed / (calorieTarget || 2000));
-    const remainingCalories = Math.max(0, calorieTarget - caloriesConsumed);
+    const safeTarget = calorieTarget || 2000;
+    const safeConsumed = caloriesConsumed || 0;
+    const caloriePercentage = Math.min(1, Math.max(0, safeConsumed / safeTarget));
+    const remainingCalories = Math.max(0, safeTarget - safeConsumed);
 
     // Animations
     const pulse = useSharedValue(0);
@@ -62,6 +72,8 @@ export function HaloCalorieRing({ readiness, caloriesConsumed, calorieTarget, la
     }));
 
     const statusColor = readiness > 80 ? primaryColor : readiness > 50 ? '#FDB022' : '#F04438';
+    const trackColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)';
+    const circleBorder = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)';
 
     return (
         <View style={styles.container}>
@@ -79,7 +91,7 @@ export function HaloCalorieRing({ readiness, caloriesConsumed, calorieTarget, la
                         cx="80"
                         cy="80"
                         r="70"
-                        stroke="rgba(255,255,255,0.05)"
+                        stroke={trackColor}
                         strokeWidth="8"
                         fill="transparent"
                     />
@@ -101,9 +113,9 @@ export function HaloCalorieRing({ readiness, caloriesConsumed, calorieTarget, la
 
                 {/* Inner Readiness Core */}
                 <Animated.View style={[styles.core, innerPulseStyle]}>
-                    <View style={[styles.glassCircle, { backgroundColor: cardBg, borderColor: 'rgba(255,255,255,0.1)' }]}>
+                    <View style={[styles.glassCircle, { backgroundColor: cardBg, borderColor: circleBorder }]}>
                         <LinearGradient
-                            colors={['transparent', 'rgba(255,255,255,0.03)', 'transparent']}
+                            colors={isDark ? ['transparent', 'rgba(255,255,255,0.03)', 'transparent'] : ['transparent', 'rgba(0,0,0,0.02)', 'transparent']}
                             style={StyleSheet.absoluteFill}
                         />
 
@@ -113,7 +125,7 @@ export function HaloCalorieRing({ readiness, caloriesConsumed, calorieTarget, la
 
                             <View style={[styles.readinessTag, { backgroundColor: statusColor + '20' }]}>
                                 <ThemedText style={[styles.readinessText, { color: statusColor }]}>
-                                    {readiness}% READY
+                                    {Math.round(readiness)}% READY
                                 </ThemedText>
                             </View>
                         </View>
@@ -156,11 +168,11 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
         alignItems: 'center',
         justifyContent: 'center',
-        elevation: 8,
+        elevation: 4,
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 10,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.15,
+        shadowRadius: 6,
     },
     content: {
         alignItems: 'center',
@@ -178,9 +190,9 @@ const styles = StyleSheet.create({
         marginTop: -4,
     },
     readinessTag: {
-        marginTop: 8,
+        marginTop: 6,
         paddingHorizontal: 8,
-        paddingVertical: 4,
+        paddingVertical: 3,
         borderRadius: 8,
     },
     readinessText: {

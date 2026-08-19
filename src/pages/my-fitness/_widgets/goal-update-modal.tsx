@@ -2,8 +2,8 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { FitnessService } from '@/services/fitness.service';
-import React, { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, TextInput, TouchableOpacity, useColorScheme, View } from 'react-native';
 
 interface GoalUpdateModalProps {
     visible: boolean;
@@ -13,8 +13,10 @@ interface GoalUpdateModalProps {
 }
 
 export function GoalUpdateModal({ visible, goal, onClose, onUpdate }: GoalUpdateModalProps) {
-    const [value, setValue] = useState(goal?.current_value?.toString() || '');
+    const [value, setValue] = useState('');
     const [loading, setLoading] = useState(false);
+    const colorScheme = useColorScheme();
+    const isDark = colorScheme === 'dark';
 
     const primaryColor = useThemeColor({}, 'primary');
     const cardBg = useThemeColor({}, 'card');
@@ -22,21 +24,30 @@ export function GoalUpdateModal({ visible, goal, onClose, onUpdate }: GoalUpdate
     const secondaryColor = useThemeColor({}, 'secondary');
     const border = useThemeColor({}, 'border');
 
+    // Keep state in sync whenever goal or visibility changes
+    useEffect(() => {
+        if (goal) {
+            setValue(goal.current_value !== undefined && goal.current_value !== null ? goal.current_value.toString() : '');
+        }
+    }, [goal, visible]);
+
     const handleUpdate = async () => {
         if (!goal) return;
-        setLoading(true);
         const numValue = parseFloat(value);
-        if (!isNaN(numValue)) {
-            const { error } = await FitnessService.updateGoalProgress(goal.id, numValue);
-            if (!error) {
-                onUpdate();
-                onClose();
-            }
+        if (isNaN(numValue)) return;
+
+        setLoading(true);
+        const { error } = await FitnessService.updateGoalProgress(goal.id, numValue);
+        if (!error) {
+            onUpdate();
+            onClose();
         }
         setLoading(false);
     };
 
     if (!goal) return null;
+
+    const btnTextColor = isDark ? '#000000' : '#FFFFFF';
 
     return (
         <Modal
@@ -46,10 +57,10 @@ export function GoalUpdateModal({ visible, goal, onClose, onUpdate }: GoalUpdate
             onRequestClose={onClose}
         >
             <Pressable style={styles.overlay} onPress={onClose}>
-                <Pressable style={[styles.content, { backgroundColor: cardBg }]}>
+                <Pressable style={[styles.content, { backgroundColor: cardBg, borderColor: border }]} onPress={(e) => e.stopPropagation()}>
                     <View style={styles.header}>
                         <ThemedText style={styles.title}>Update Progress</ThemedText>
-                        <TouchableOpacity onPress={onClose}>
+                        <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                             <IconSymbol name="xmark" size={24} color={textColor} />
                         </TouchableOpacity>
                     </View>
@@ -70,18 +81,19 @@ export function GoalUpdateModal({ visible, goal, onClose, onUpdate }: GoalUpdate
                     </View>
 
                     <ThemedText style={[styles.hint, { color: secondaryColor }]}>
-                        Target: {goal.target_value}{goal.unit}
+                        Target: {goal.target_value} {goal.unit}
                     </ThemedText>
 
                     <TouchableOpacity
                         style={[styles.saveButton, { backgroundColor: primaryColor }]}
                         onPress={handleUpdate}
                         disabled={loading}
+                        activeOpacity={0.8}
                     >
                         {loading ? (
-                            <ActivityIndicator color="#FFF" />
+                            <ActivityIndicator color={btnTextColor} />
                         ) : (
-                            <ThemedText style={styles.saveButtonText}>Update Goal</ThemedText>
+                            <ThemedText style={[styles.saveButtonText, { color: btnTextColor }]}>Update Goal</ThemedText>
                         )}
                     </TouchableOpacity>
                 </Pressable>
@@ -99,6 +111,7 @@ const styles = StyleSheet.create({
     content: {
         borderTopLeftRadius: 24,
         borderTopRightRadius: 24,
+        borderTopWidth: 1,
         padding: 24,
         paddingBottom: 40,
     },
@@ -148,7 +161,6 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     saveButtonText: {
-        color: '#FFF',
         fontSize: 16,
         fontWeight: 'bold',
     }

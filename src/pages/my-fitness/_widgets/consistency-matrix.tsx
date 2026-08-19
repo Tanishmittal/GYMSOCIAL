@@ -1,27 +1,61 @@
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useColorScheme, View } from 'react-native';
 import { HeatmapDay } from '../useMyFitnessPage';
 
 interface ConsistencyMatrixProps {
-    data: HeatmapDay[];
+    data?: HeatmapDay[];
 }
 
-export function ConsistencyMatrix({ data }: ConsistencyMatrixProps) {
+export function ConsistencyMatrix({ data = [] }: ConsistencyMatrixProps) {
+    const colorScheme = useColorScheme();
+    const isDark = colorScheme === 'dark';
     const cardColor = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const primaryColor = useThemeColor({}, 'primary');
-    const secondaryText = useThemeColor({}, 'secondary');
 
-    // Default to last 28 days if data is empty or short
-    const displayData = data.slice(-28);
+    // Always guarantee 28 days of data
+    const rawData = Array.isArray(data) ? data : [];
+    let displayData: HeatmapDay[] = [];
+
+    if (rawData.length >= 28) {
+        displayData = rawData.slice(-28);
+    } else {
+        // Build 28 days ending today with existing data merged in
+        const existingMap: Record<string, HeatmapDay> = {};
+        rawData.forEach(d => {
+            if (d && d.date) existingMap[d.date] = d;
+        });
+
+        const today = new Date();
+        for (let i = 27; i >= 0; i--) {
+            const d = new Date(today);
+            d.setDate(d.getDate() - i);
+            const dateStr = d.toISOString().split('T')[0];
+            displayData.push(
+                existingMap[dateStr] || {
+                    date: dateStr,
+                    workouts: false,
+                    nutrition: false,
+                    water: false,
+                    score: 0
+                }
+            );
+        }
+    }
 
     const getIntensityColor = (score: number) => {
-        if (score === 0) return 'rgba(152, 162, 179, 0.1)'; // Empty
-        if (score === 1) return `${primaryColor}30`; // Low
-        if (score === 2) return `${primaryColor}70`; // Medium
-        return primaryColor; // High (3 goals hit)
+        if (score === 0) {
+            return isDark ? '#262626' : '#EAECF0';
+        }
+        if (score === 1) {
+            return isDark ? 'rgba(255, 255, 255, 0.25)' : 'rgba(0, 0, 0, 0.2)';
+        }
+        if (score === 2) {
+            return isDark ? 'rgba(255, 255, 255, 0.6)' : 'rgba(0, 0, 0, 0.55)';
+        }
+        return primaryColor; // High (all 3 goals hit)
     };
 
     return (
@@ -34,10 +68,10 @@ export function ConsistencyMatrix({ data }: ConsistencyMatrixProps) {
             <View style={styles.grid}>
                 {displayData.map((day, index) => (
                     <View
-                        key={day.date}
+                        key={day.date || index}
                         style={[
                             styles.cell,
-                            { backgroundColor: getIntensityColor(day.score) }
+                            { backgroundColor: getIntensityColor(day.score || 0) }
                         ]}
                     />
                 ))}
@@ -94,7 +128,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     cell: {
-        width: 32, // (screen_width - padding - (intervals * gap)) / 7
+        width: 32,
         height: 32,
         borderRadius: 8,
     },

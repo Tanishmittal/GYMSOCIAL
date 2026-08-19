@@ -6,17 +6,16 @@ import { ActivityLevel, FitnessCalculator, FitnessGoal } from '@/utils/fitness-c
 import React, { useState } from 'react';
 import {
     ActivityIndicator,
-    Dimensions,
     KeyboardAvoidingView,
     Platform,
+    ScrollView,
     StyleSheet,
     TextInput,
     TouchableOpacity,
     View,
 } from 'react-native';
 import Animated, { FadeInRight, FadeOutLeft } from 'react-native-reanimated';
-
-const { width } = Dimensions.get('window');
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface MyFitnessSetupProps {
     userId: string;
@@ -24,11 +23,13 @@ interface MyFitnessSetupProps {
 }
 
 export function MyFitnessSetup({ userId, onComplete }: MyFitnessSetupProps) {
+    const insets = useSafeAreaInsets();
     const primaryColor = useThemeColor({}, 'primary');
     const cardBg = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const secondaryText = useThemeColor({}, 'secondary');
     const textColor = useThemeColor({}, 'text');
+    const bgColor = useThemeColor({}, 'background');
 
     const [step, setStep] = useState(1);
     const [loading, setLoading] = useState(false);
@@ -87,6 +88,7 @@ export function MyFitnessSetup({ userId, onComplete }: MyFitnessSetupProps) {
                 <TextInput
                     style={[styles.input, { backgroundColor: cardBg, borderColor, color: textColor }]}
                     placeholder="e.g. 25"
+                    placeholderTextColor={secondaryText}
                     keyboardType="numeric"
                     value={age}
                     onChangeText={setAge}
@@ -99,6 +101,7 @@ export function MyFitnessSetup({ userId, onComplete }: MyFitnessSetupProps) {
                     <TextInput
                         style={[styles.input, { backgroundColor: cardBg, borderColor, color: textColor }]}
                         placeholder="175"
+                        placeholderTextColor={secondaryText}
                         keyboardType="numeric"
                         value={height}
                         onChangeText={setHeight}
@@ -109,6 +112,7 @@ export function MyFitnessSetup({ userId, onComplete }: MyFitnessSetupProps) {
                     <TextInput
                         style={[styles.input, { backgroundColor: cardBg, borderColor, color: textColor }]}
                         placeholder="72"
+                        placeholderTextColor={secondaryText}
                         keyboardType="numeric"
                         value={weight}
                         onChangeText={setWeight}
@@ -135,14 +139,17 @@ export function MyFitnessSetup({ userId, onComplete }: MyFitnessSetupProps) {
                             activityLevel === level && { borderColor: primaryColor, borderWidth: 2 }
                         ]}
                         onPress={() => setActivityLevel(level)}
+                        activeOpacity={0.7}
                     >
                         <ThemedText style={[styles.optionTitle, activityLevel === level && { color: primaryColor }]}>
                             {level.replace('_', ' ').toUpperCase()}
                         </ThemedText>
                         <ThemedText style={styles.optionDesc}>
                             {level === 'sedentary' ? 'Desk job, little exercise' :
-                                level === 'moderate' ? 'Exercise 3-5 days/week' :
-                                    'High intensity training daily'}
+                                level === 'light' ? 'Light exercise 1-3 days/week' :
+                                    level === 'moderate' ? 'Exercise 3-5 days/week' :
+                                        level === 'active' ? 'Hard exercise 6-7 days/week' :
+                                            'High intensity training daily'}
                         </ThemedText>
                     </TouchableOpacity>
                 ))}
@@ -167,6 +174,7 @@ export function MyFitnessSetup({ userId, onComplete }: MyFitnessSetupProps) {
                             goal === g && { borderColor: primaryColor, borderWidth: 2 }
                         ]}
                         onPress={() => setGoal(g)}
+                        activeOpacity={0.7}
                     >
                         <View style={styles.goalHeader}>
                             <IconSymbol
@@ -226,90 +234,110 @@ export function MyFitnessSetup({ userId, onComplete }: MyFitnessSetupProps) {
     };
 
     return (
-        <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            style={styles.container}
-        >
-            <View style={styles.header}>
-                <TouchableOpacity onPress={handleBack} disabled={step === 1}>
-                    <IconSymbol name="chevron.left" size={24} color={step === 1 ? 'transparent' : textColor} />
-                </TouchableOpacity>
-                <View style={styles.progressBase}>
-                    <View style={[styles.progressFill, { width: `${(step / 4) * 100}%`, backgroundColor: primaryColor }]} />
+        <View style={[styles.wrapper, { backgroundColor: bgColor, paddingTop: Math.max(insets.top, 16) }]}>
+            <KeyboardAvoidingView
+                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                style={styles.keyboardContainer}
+            >
+                <View style={styles.header}>
+                    <TouchableOpacity
+                        onPress={handleBack}
+                        disabled={step === 1}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    >
+                        <IconSymbol name="chevron.left" size={24} color={step === 1 ? 'transparent' : textColor} />
+                    </TouchableOpacity>
+                    <View style={styles.progressBase}>
+                        <View style={[styles.progressFill, { width: `${(step / 4) * 100}%`, backgroundColor: primaryColor }]} />
+                    </View>
+                    <View style={{ width: 24 }} />
                 </View>
-                <View style={{ width: 24 }} />
-            </View>
 
-            <View style={styles.content}>
-                {step === 1 && renderStep1()}
-                {step === 2 && renderStep2()}
-                {step === 3 && renderStep3()}
-                {step === 4 && renderStep4()}
-            </View>
-
-            <View style={styles.footer}>
-                <TouchableOpacity
-                    style={[
-                        styles.btn,
-                        { backgroundColor: isNextDisabled() ? secondaryText : primaryColor },
-                        loading && { opacity: 0.7 }
+                <ScrollView
+                    style={styles.scrollView}
+                    contentContainerStyle={[
+                        styles.scrollContent,
+                        { paddingBottom: Math.max(insets.bottom, 20) + 90 }
                     ]}
-                    onPress={step === 4 ? handleSave : handleNext}
-                    disabled={isNextDisabled() || loading}
+                    showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
                 >
-                    {loading ? (
-                        <ActivityIndicator color="#fff" />
-                    ) : (
-                        <ThemedText style={styles.btnText}>
-                            {step === 4 ? 'START MY JOURNY' : 'CONTINUE'}
-                        </ThemedText>
-                    )}
-                </TouchableOpacity>
-            </View>
-        </KeyboardAvoidingView>
+                    {step === 1 && renderStep1()}
+                    {step === 2 && renderStep2()}
+                    {step === 3 && renderStep3()}
+                    {step === 4 && renderStep4()}
+                </ScrollView>
+
+                <View style={[styles.footer, { paddingBottom: 4, backgroundColor: bgColor }]}>
+                    <TouchableOpacity
+                        style={[
+                            styles.btn,
+                            { backgroundColor: isNextDisabled() ? secondaryText : primaryColor },
+                            loading && { opacity: 0.7 }
+                        ]}
+                        onPress={step === 4 ? handleSave : handleNext}
+                        disabled={isNextDisabled() || loading}
+                        activeOpacity={0.8}
+                    >
+                        {loading ? (
+                            <ActivityIndicator color="#fff" />
+                        ) : (
+                            <ThemedText style={styles.btnText}>
+                                {step === 4 ? 'START MY JOURNEY' : 'CONTINUE'}
+                            </ThemedText>
+                        )}
+                    </TouchableOpacity>
+                </View>
+            </KeyboardAvoidingView>
+        </View>
     );
 }
 
 const styles = StyleSheet.create({
-    container: {
+    wrapper: {
         flex: 1,
-        paddingHorizontal: 25,
-        paddingTop: 60,
+    },
+    keyboardContainer: {
+        flex: 1,
     },
     header: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        marginBottom: 40,
+        paddingHorizontal: 25,
+        marginBottom: 20,
     },
     progressBase: {
         height: 6,
         width: 150,
-        backgroundColor: 'rgba(0,0,0,0.05)',
+        backgroundColor: 'rgba(0,0,0,0.08)',
         borderRadius: 3,
         overflow: 'hidden',
     },
     progressFill: {
         height: '100%',
     },
-    content: {
+    scrollView: {
         flex: 1,
+    },
+    scrollContent: {
+        paddingHorizontal: 25,
     },
     stepContainer: {
         flex: 1,
     },
     title: {
-        fontSize: 32,
+        fontSize: 30,
         fontWeight: '900',
-        marginBottom: 10,
+        marginBottom: 8,
     },
     subtitle: {
-        fontSize: 16,
-        marginBottom: 30,
+        fontSize: 15,
+        marginBottom: 24,
         lineHeight: 22,
     },
     inputGroup: {
-        marginBottom: 25,
+        marginBottom: 20,
     },
     label: {
         fontSize: 12,
@@ -334,7 +362,7 @@ const styles = StyleSheet.create({
     },
     optionCard: {
         padding: 16,
-        borderRadius: 20,
+        borderRadius: 18,
         borderWidth: 1,
     },
     optionTitle: {
@@ -394,15 +422,20 @@ const styles = StyleSheet.create({
     disclaimer: {
         fontSize: 12,
         textAlign: 'center',
-        marginTop: 24,
+        marginTop: 20,
         lineHeight: 18,
     },
     footer: {
-        paddingBottom: 40,
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        paddingHorizontal: 25,
+        paddingTop: 12,
     },
     btn: {
-        height: 60,
-        borderRadius: 30,
+        height: 56,
+        borderRadius: 28,
         alignItems: 'center',
         justifyContent: 'center',
         elevation: 8,

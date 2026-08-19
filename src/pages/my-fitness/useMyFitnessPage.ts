@@ -2,9 +2,10 @@ import { useAuth } from '@/services/auth-context';
 import { FitnessService } from '@/services/fitness.service';
 import { NutritionService } from '@/services/nutrition.service';
 import { ProfileService } from '@/services/profile.service';
-import { UserGoal } from '@/types';
 import { FitnessCalculator } from '@/utils/fitness-calculator.util';
 import { useEffect, useState } from 'react';
+
+type UserGoal = any;
 
 export interface FatigueData {
     label: string;

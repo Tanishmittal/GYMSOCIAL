@@ -34,15 +34,22 @@ interface StatsOverviewProps {
 export function StatsOverview({ userId }: StatsOverviewProps) {
     const [stats, setStats] = useState({ workouts: 0, volume: 0, hours: 0 });
     const [loading, setLoading] = useState(true);
+    const primaryColor = useThemeColor({}, 'primary');
 
     useEffect(() => {
-        if (!userId) return;
+        if (!userId) {
+            setLoading(false);
+            return;
+        }
 
         const loadStats = async () => {
             setLoading(true);
-            const { data } = await FitnessService.getWorkoutStats(userId);
-            if (data) setStats(data);
-            setLoading(false);
+            try {
+                const { data } = await FitnessService.getWorkoutStats(userId);
+                if (data) setStats(data);
+            } finally {
+                setLoading(false);
+            }
         };
 
         loadStats();
@@ -50,8 +57,8 @@ export function StatsOverview({ userId }: StatsOverviewProps) {
 
     if (loading) {
         return (
-            <View style={[styles.container, { justifyContent: 'center' }]}>
-                <ActivityIndicator color="#7F56D9" />
+            <View style={[styles.container, { justifyContent: 'center', height: 100 }]}>
+                <ActivityIndicator color={primaryColor} />
             </View>
         );
     }
@@ -62,7 +69,7 @@ export function StatsOverview({ userId }: StatsOverviewProps) {
                 label="Workouts"
                 value={String(stats.workouts)}
                 icon="barbell.fill"
-                color="#7F56D9"
+                color={primaryColor}
             />
             <StatBox
                 label="Volume (kg)"
@@ -84,8 +91,7 @@ const styles = StyleSheet.create({
     container: {
         flexDirection: 'row',
         justifyContent: 'space-between',
-        paddingHorizontal: 20,
-        marginTop: 20,
+        marginTop: 16,
         gap: 12,
     },
     statBox: {

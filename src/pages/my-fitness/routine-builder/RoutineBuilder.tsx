@@ -26,6 +26,7 @@ export function RoutineBuilder({ visible, onClose, userId }: RoutineBuilderProps
     const primaryColor = useThemeColor({}, 'primary');
     const secondaryText = useThemeColor({}, 'secondary');
     const bgColor = useThemeColor({}, 'background');
+    const textColor = useThemeColor({}, 'text');
 
     const [routineName, setRoutineName] = useState('');
     const [selectedExercises, setSelectedExercises] = useState<Partial<RoutineExercise>[]>([]);
@@ -49,17 +50,16 @@ export function RoutineBuilder({ visible, onClose, userId }: RoutineBuilderProps
                 if (item.exercise_id) {
                     await FitnessTrackingService.addExerciseToRoutine(routine.id, item.exercise_id, {
                         order_index: item.order_index,
-                        target_sets: item.target_sets || 3,
-                        target_reps: item.target_reps || '12',
+                        target_sets: item.target_sets,
+                        target_reps: item.target_reps,
                         weight_kg: item.weight_kg,
-                        rest_seconds: item.rest_seconds || 60
+                        rest_seconds: item.rest_seconds
                     });
                 }
             }
+            Alert.alert('Success', 'Routine created!');
+            onClose();
         }
-
-        Alert.alert('Success', 'Routine created successfully!');
-        onClose();
     };
 
     const addExercise = (ex: Exercise) => {
@@ -99,7 +99,7 @@ export function RoutineBuilder({ visible, onClose, userId }: RoutineBuilderProps
                     <View style={styles.inputSection}>
                         <ThemedText style={styles.label}>Routine Name</ThemedText>
                         <TextInput
-                            style={[styles.nameInput, { backgroundColor: cardBg, borderColor, color: useThemeColor({}, 'text') }]}
+                            style={[styles.nameInput, { backgroundColor: cardBg, borderColor, color: textColor }]}
                             placeholder="e.g. Chest & Triceps"
                             placeholderTextColor={secondaryText}
                             value={routineName}
@@ -135,7 +135,7 @@ export function RoutineBuilder({ visible, onClose, userId }: RoutineBuilderProps
                                     <View style={styles.settingBox}>
                                         <ThemedText style={styles.settingLabel}>Sets</ThemedText>
                                         <TextInput
-                                            style={[styles.settingInput, { color: useThemeColor({}, 'text') }]}
+                                            style={[styles.settingInput, { color: textColor }]}
                                             keyboardType="numeric"
                                             value={item.target_sets?.toString()}
                                             onChangeText={(val) => {
@@ -148,7 +148,7 @@ export function RoutineBuilder({ visible, onClose, userId }: RoutineBuilderProps
                                     <View style={styles.settingBox}>
                                         <ThemedText style={styles.settingLabel}>Reps</ThemedText>
                                         <TextInput
-                                            style={[styles.settingInput, { color: useThemeColor({}, 'text') }]}
+                                            style={[styles.settingInput, { color: textColor }]}
                                             value={item.target_reps}
                                             onChangeText={(val) => {
                                                 const newEx = [...selectedExercises];

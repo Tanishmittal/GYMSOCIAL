@@ -1,129 +1,742 @@
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ProfileService } from '@/services/profile.service';
+import React, { useEffect, useState } from 'react';
+import {
+    ActivityIndicator,
+    KeyboardAvoidingView,
+    Modal,
+    Platform,
+    Pressable,
+    StyleSheet,
+    TextInput,
+    TouchableOpacity,
+    useColorScheme,
+    View,
+} from 'react-native';
 
 interface VitalSignCardProps {
     profile: any;
+    briefing?: string;
+    nutritionStats?: {
+        calories: number;
+        protein: number;
+        carbs: number;
+        fats: number;
+        water: number;
+    };
+    calorieTarget?: number;
+    macroTargets?: {
+        protein: number;
+        carbs: number;
+        fats: number;
+    };
+    onAddWater?: (amount?: number) => void;
+    onMinusWater?: () => void;
+    onUpdate?: () => void;
 }
 
-export function VitalSignCard({ profile }: VitalSignCardProps) {
+export function VitalSignCard({
+    profile,
+    briefing,
+    nutritionStats,
+    calorieTarget = 2400,
+    macroTargets = { protein: 160, carbs: 220, fats: 65 },
+    onAddWater,
+    onMinusWater,
+    onUpdate
+}: VitalSignCardProps) {
     const cardColor = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const primaryColor = useThemeColor({}, 'primary');
     const secondaryText = useThemeColor({}, 'secondary');
+    const accentColor = useThemeColor({}, 'accent');
+    const textColor = useThemeColor({}, 'text');
+
+    const colorScheme = useColorScheme();
+    const isDark = colorScheme === 'dark';
+
+    const [modalVisible, setModalVisible] = useState(false);
+    const [saving, setSaving] = useState(false);
+
+    // Form states
+    const [weight, setWeight] = useState('');
+    const [height, setHeight] = useState('');
+    const [age, setAge] = useState('');
+
+    useEffect(() => {
+        if (profile) {
+            setWeight(profile.weight ? String(profile.weight) : '');
+            setHeight(profile.height ? String(profile.height) : '');
+            setAge(profile.age ? String(profile.age) : '');
+        }
+    }, [profile]);
 
     if (!profile) return null;
 
-    const stats = [
-        { label: 'AGE', value: profile.age || '--', unit: 'yrs', icon: 'person.fill' },
-        { label: 'HEIGHT', value: profile.height || '--', unit: 'cm', icon: 'ruler.fill' },
-        { label: 'WEIGHT', value: profile.weight || '--', unit: 'kg', icon: 'scalemass.fill' },
+    const currentHeightM = (profile.height || 0) / 100;
+    const currentWeightKg = profile.weight || 0;
+    const currentBmi = currentHeightM > 0 && currentWeightKg > 0
+        ? (currentWeightKg / (currentHeightM * currentHeightM)).toFixed(1)
+        : '--';
+
+    const goalLabel = profile.fitnessGoal
+        ? profile.fitnessGoal.replace(/_/g, ' ').toUpperCase()
+        : 'MAINTENANCE';
+
+    // 4 Vitals: Weight, Height, Age (with small edit buttons) & BMI
+    const vitals = [
+        { label: 'WEIGHT', value: profile.weight || '--', unit: 'kg', icon: 'scalemass.fill', editable: true },
+        { label: 'HEIGHT', value: profile.height || '--', unit: 'cm', icon: 'ruler.fill', editable: true },
+        { label: 'AGE', value: profile.age || '--', unit: 'yrs', icon: 'person.fill', editable: true },
+        { label: 'BMI', value: currentBmi, unit: '', icon: 'heart.fill', editable: false },
     ];
+
+    // Live preview BMI inside edit modal
+    const inputHeightM = parseFloat(height) / 100;
+    const inputWeightKg = parseFloat(weight);
+    const previewBmi = inputHeightM > 0 && inputWeightKg > 0
+        ? (inputWeightKg / (inputHeightM * inputHeightM)).toFixed(1)
+        : '--';
+
+    // Nutrition & Hydration calculations
+    const caloriesConsumed = nutritionStats?.calories || 0;
+    const calTarget = calorieTarget || 2400;
+    const calPercent = Math.min(100, Math.round((caloriesConsumed / calTarget) * 100));
+
+    const waterLiters = nutritionStats?.water || 0;
+    const waterMl = Math.round(waterLiters * 1000);
+    const waterGoalMl = 3000;
+    const waterPercent = Math.min(100, Math.round((waterMl / waterGoalMl) * 100));
+
+    const handleSave = async () => {
+        if (!profile?.id) return;
+        setSaving(true);
+        try {
+            const updates = {
+                weight: parseFloat(weight) || profile.weight,
+                height: parseFloat(height) || profile.height,
+                age: parseInt(age) || profile.age,
+            };
+            const { error } = await ProfileService.updateProfile(profile.id, updates as any);
+            if (!error) {
+                setModalVisible(false);
+                if (onUpdate) onUpdate();
+            }
+        } catch (err) {
+            console.error('Error saving vitals:', err);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const activeBtnTextColor = isDark ? '#000000' : '#FFFFFF';
 
     return (
         <View style={[styles.container, { backgroundColor: cardColor, borderColor }]}>
+            {/* Header: Title, Goal Badge, ECG Status Icon */}
             <View style={styles.topRow}>
                 <View style={styles.mainInfo}>
-                    <ThemedText style={styles.title}>VITAL SIGNS</ThemedText>
+                    <ThemedText style={styles.title}>ATHLETE STATUS</ThemedText>
                     <View style={styles.goalBadge}>
-                        <ThemedText style={[styles.goalText, { color: primaryColor }]}>
-                            {profile.fitnessGoal?.toUpperCase() || 'MAINTENANCE'}
+                        <ThemedText style={[styles.goalText, { color: '#12B76A' }]}>
+                            {goalLabel}
                         </ThemedText>
                     </View>
                 </View>
-                <IconSymbol name="waveform.path.ecg" size={20} color={primaryColor} opacity={0.6} />
+
+                <IconSymbol name="waveform.path.ecg" size={18} color={primaryColor} />
             </View>
 
-            <View style={styles.statsRow}>
-                {stats.map((stat, index) => (
-                    <View key={stat.label} style={[styles.statItem, index < stats.length - 1 && { borderRightWidth: 1, borderRightColor: borderColor }]}>
-                        <View style={styles.statHeader}>
-                            <IconSymbol name={stat.icon as any} size={12} color={secondaryText} />
-                            <ThemedText style={styles.statLabel}>{stat.label}</ThemedText>
+            {/* AI Briefing Message */}
+            {briefing ? (
+                <View style={styles.briefingBox}>
+                    <IconSymbol name="sparkles" size={13} color={accentColor} />
+                    <ThemedText style={styles.briefingText} numberOfLines={2}>
+                        {briefing}
+                    </ThemedText>
+                </View>
+            ) : null}
+
+            {/* SECTION 1: 4 Body Vitals (Weight, Height, Age & BMI) */}
+            <View style={styles.vitalsRow}>
+                {vitals.map((vital, index) => (
+                    <TouchableOpacity
+                        key={vital.label}
+                        activeOpacity={vital.editable ? 0.6 : 1}
+                        onPress={vital.editable ? () => setModalVisible(true) : undefined}
+                        style={[
+                            styles.vitalItem,
+                            index < vitals.length - 1 && { borderRightWidth: 1, borderRightColor: borderColor }
+                        ]}
+                    >
+                        <View style={styles.vitalHeader}>
+                            <IconSymbol name={vital.icon as any} size={11} color={secondaryText} />
+                            <ThemedText style={styles.vitalLabel}>{vital.label}</ThemedText>
+                            {vital.editable && (
+                                <View style={styles.miniPencilBadge}>
+                                    <IconSymbol name="pencil" size={10} color={primaryColor} />
+                                </View>
+                            )}
                         </View>
-                        <View style={styles.statValueRow}>
-                            <ThemedText style={styles.statValue}>{stat.value}</ThemedText>
-                            <ThemedText style={styles.statUnit}>{stat.unit}</ThemedText>
+                        <View style={styles.vitalValueRow}>
+                            <ThemedText style={styles.vitalValue}>{vital.value}</ThemedText>
+                            {vital.unit ? <ThemedText style={styles.vitalUnit}>{vital.unit}</ThemedText> : null}
                         </View>
-                    </View>
+                    </TouchableOpacity>
                 ))}
             </View>
+
+            {/* SUBTLE DIVIDER */}
+            <View style={[styles.sectionDivider, { backgroundColor: isDark ? '#262626' : '#EAECF0' }]} />
+
+            {/* SECTION 2: Daily Fuel & Macros Bar */}
+            <View style={styles.fuelRow}>
+                {/* Calories Block */}
+                <View style={styles.calorieBlock}>
+                    <View style={styles.fuelHeaderRow}>
+                        <IconSymbol name="flame.fill" size={12} color="#F04438" />
+                        <ThemedText style={styles.fuelSectionLabel}>CALORIES</ThemedText>
+                    </View>
+                    <View style={styles.fuelValueRow}>
+                        <ThemedText style={styles.fuelValueMain}>{caloriesConsumed}</ThemedText>
+                        <ThemedText style={styles.fuelValueTarget}>/{calTarget} kcal</ThemedText>
+                    </View>
+                    <View style={[styles.miniProgressBarBase, { backgroundColor: isDark ? '#262626' : '#EAECF0' }]}>
+                        <View
+                            style={[
+                                styles.miniProgressBarFill,
+                                {
+                                    width: `${calPercent}%`,
+                                    backgroundColor: calPercent >= 100 ? '#12B76A' : primaryColor
+                                }
+                            ]}
+                        />
+                    </View>
+                </View>
+
+                {/* Vertical Divider */}
+                <View style={[styles.verticalDivider, { backgroundColor: isDark ? '#262626' : '#EAECF0' }]} />
+
+                {/* Macros Block (P / C / F) */}
+                <View style={styles.macrosBlock}>
+                    <View style={styles.macroPill}>
+                        <ThemedText style={[styles.macroTag, { color: '#2E90FA' }]}>PROTEIN</ThemedText>
+                        <ThemedText style={styles.macroNum}>
+                            {nutritionStats?.protein || 0}
+                            <ThemedText style={styles.macroSub}>g</ThemedText>
+                        </ThemedText>
+                        <ThemedText style={styles.macroTargetNum}>/{macroTargets?.protein || 160}g</ThemedText>
+                    </View>
+                    <View style={styles.macroPill}>
+                        <ThemedText style={[styles.macroTag, { color: '#FDB022' }]}>CARBS</ThemedText>
+                        <ThemedText style={styles.macroNum}>
+                            {nutritionStats?.carbs || 0}
+                            <ThemedText style={styles.macroSub}>g</ThemedText>
+                        </ThemedText>
+                        <ThemedText style={styles.macroTargetNum}>/{macroTargets?.carbs || 220}g</ThemedText>
+                    </View>
+                    <View style={styles.macroPill}>
+                        <ThemedText style={[styles.macroTag, { color: '#12B76A' }]}>FATS</ThemedText>
+                        <ThemedText style={styles.macroNum}>
+                            {nutritionStats?.fats || 0}
+                            <ThemedText style={styles.macroSub}>g</ThemedText>
+                        </ThemedText>
+                        <ThemedText style={styles.macroTargetNum}>/{macroTargets?.fats || 65}g</ThemedText>
+                    </View>
+                </View>
+            </View>
+
+            {/* SUBTLE DIVIDER */}
+            <View style={[styles.sectionDivider, { backgroundColor: isDark ? '#262626' : '#EAECF0' }]} />
+
+            {/* SECTION 3: Water Hydration Bar */}
+            <View style={styles.waterContainer}>
+                <View style={styles.waterTopRow}>
+                    <View style={styles.waterLeftGroup}>
+                        <IconSymbol name="drop.fill" size={13} color="#2E90FA" />
+                        <ThemedText style={styles.waterLabel}>WATER</ThemedText>
+                        <ThemedText style={styles.waterValue}>
+                            {waterMl} <ThemedText style={styles.waterUnit}>/ {waterGoalMl} ml</ThemedText>
+                        </ThemedText>
+                    </View>
+
+                    <View style={styles.waterActionGroup}>
+                        {onMinusWater && (
+                            <TouchableOpacity
+                                style={[
+                                    styles.waterActionBtn,
+                                    { backgroundColor: isDark ? '#222' : '#F2F4F7', borderColor: isDark ? '#333' : '#EAECF0' }
+                                ]}
+                                onPress={onMinusWater}
+                                activeOpacity={0.7}
+                                disabled={waterMl <= 0}
+                            >
+                                <IconSymbol name="minus" size={10} color={waterMl <= 0 ? secondaryText : '#F04438'} />
+                                <ThemedText style={[styles.waterActionText, { color: waterMl <= 0 ? secondaryText : '#F04438' }]}>
+                                    -250ml
+                                </ThemedText>
+                            </TouchableOpacity>
+                        )}
+
+                        {onAddWater && (
+                            <TouchableOpacity
+                                style={[
+                                    styles.waterActionBtn,
+                                    { backgroundColor: isDark ? '#182838' : '#EFF8FF', borderColor: '#2E90FA40' }
+                                ]}
+                                onPress={() => onAddWater(1)}
+                                activeOpacity={0.7}
+                            >
+                                <IconSymbol name="plus" size={10} color="#2E90FA" />
+                                <ThemedText style={[styles.waterActionText, { color: '#2E90FA' }]}>
+                                    +250ml
+                                </ThemedText>
+                            </TouchableOpacity>
+                        )}
+                    </View>
+                </View>
+
+                {/* Full-width Smooth Water Progress Bar */}
+                <View style={[styles.waterProgressBase, { backgroundColor: isDark ? '#262626' : '#EAECF0' }]}>
+                    <View style={[styles.waterProgressFill, { width: `${waterPercent}%`, backgroundColor: '#2E90FA' }]} />
+                </View>
+            </View>
+
+            {/* Edit Vitals Bottom Sheet Modal */}
+            <Modal
+                visible={modalVisible}
+                transparent
+                animationType="slide"
+                onRequestClose={() => setModalVisible(false)}
+            >
+                <KeyboardAvoidingView
+                    behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                    style={styles.sheetOverlay}
+                >
+                    <Pressable style={styles.backdrop} onPress={() => setModalVisible(false)} />
+                    <View style={[styles.sheetContent, { backgroundColor: cardColor, borderColor }]}>
+                        {/* Drag Handle Indicator */}
+                        <View style={styles.handleBar} />
+
+                        {/* Sheet Header */}
+                        <View style={styles.sheetHeader}>
+                            <View>
+                                <ThemedText style={styles.sheetTitle}>Edit Vitals</ThemedText>
+                                <ThemedText style={{ color: secondaryText, fontSize: 12, marginTop: 2 }}>
+                                    Keep your weight, height, and age up to date
+                                </ThemedText>
+                            </View>
+                            <TouchableOpacity
+                                style={styles.closeBtn}
+                                onPress={() => setModalVisible(false)}
+                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            >
+                                <IconSymbol name="xmark" size={20} color={secondaryText} />
+                            </TouchableOpacity>
+                        </View>
+
+                        {/* Form Inputs */}
+                        <View style={styles.formContainer}>
+                            {/* Weight */}
+                            <View style={styles.inputGroup}>
+                                <ThemedText style={styles.inputLabel}>BODY WEIGHT</ThemedText>
+                                <View style={[styles.inputBox, { backgroundColor: isDark ? '#1C1C1E' : '#F9FAFB', borderColor }]}>
+                                    <IconSymbol name="scalemass.fill" size={16} color={secondaryText} />
+                                    <TextInput
+                                        style={[styles.textInput, { color: textColor }]}
+                                        placeholder="e.g. 72.5"
+                                        placeholderTextColor={secondaryText}
+                                        keyboardType="decimal-pad"
+                                        value={weight}
+                                        onChangeText={setWeight}
+                                    />
+                                    <ThemedText style={styles.unitTag}>kg</ThemedText>
+                                </View>
+                            </View>
+
+                            {/* Height */}
+                            <View style={styles.inputGroup}>
+                                <ThemedText style={styles.inputLabel}>HEIGHT</ThemedText>
+                                <View style={[styles.inputBox, { backgroundColor: isDark ? '#1C1C1E' : '#F9FAFB', borderColor }]}>
+                                    <IconSymbol name="ruler.fill" size={16} color={secondaryText} />
+                                    <TextInput
+                                        style={[styles.textInput, { color: textColor }]}
+                                        placeholder="e.g. 178"
+                                        placeholderTextColor={secondaryText}
+                                        keyboardType="numeric"
+                                        value={height}
+                                        onChangeText={setHeight}
+                                    />
+                                    <ThemedText style={styles.unitTag}>cm</ThemedText>
+                                </View>
+                            </View>
+
+                            {/* Age */}
+                            <View style={styles.inputGroup}>
+                                <ThemedText style={styles.inputLabel}>AGE</ThemedText>
+                                <View style={[styles.inputBox, { backgroundColor: isDark ? '#1C1C1E' : '#F9FAFB', borderColor }]}>
+                                    <IconSymbol name="person.fill" size={16} color={secondaryText} />
+                                    <TextInput
+                                        style={[styles.textInput, { color: textColor }]}
+                                        placeholder="e.g. 24"
+                                        placeholderTextColor={secondaryText}
+                                        keyboardType="numeric"
+                                        value={age}
+                                        onChangeText={setAge}
+                                    />
+                                    <ThemedText style={styles.unitTag}>years</ThemedText>
+                                </View>
+                            </View>
+
+                            {/* Live BMI Preview Card */}
+                            <View style={[styles.bmiPreviewCard, { backgroundColor: isDark ? '#1C1C1E' : '#F2F4F7' }]}>
+                                <ThemedText style={{ fontSize: 13, fontWeight: '700' }}>Calculated BMI</ThemedText>
+                                <ThemedText style={{ fontSize: 16, fontWeight: '900', color: primaryColor }}>
+                                    {previewBmi}
+                                </ThemedText>
+                            </View>
+
+                            {/* Save Action Button */}
+                            <TouchableOpacity
+                                style={[styles.saveBtn, { backgroundColor: primaryColor }]}
+                                onPress={handleSave}
+                                disabled={saving}
+                                activeOpacity={0.8}
+                            >
+                                {saving ? (
+                                    <ActivityIndicator color={activeBtnTextColor} />
+                                ) : (
+                                    <ThemedText style={[styles.saveBtnText, { color: activeBtnTextColor }]}>
+                                        Save Changes
+                                    </ThemedText>
+                                )}
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </KeyboardAvoidingView>
+            </Modal>
         </View>
     );
 }
 
 const styles = StyleSheet.create({
     container: {
-        borderRadius: 24,
-        padding: 20,
+        borderRadius: 20,
+        padding: 16,
         borderWidth: 1,
-        marginBottom: 20,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.05,
-        shadowRadius: 10,
-        elevation: 2,
+        gap: 12,
     },
     topRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
-        alignItems: 'flex-start',
-        marginBottom: 20,
+        alignItems: 'center',
     },
     mainInfo: {
-        gap: 6,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
     },
     title: {
-        fontSize: 10,
+        fontSize: 11,
         fontWeight: '900',
-        letterSpacing: 1,
-        opacity: 0.5,
+        letterSpacing: 0.8,
+        opacity: 0.6,
     },
     goalBadge: {
-        backgroundColor: 'rgba(52, 199, 89, 0.1)', // Subtle green background
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 8,
-        alignSelf: 'flex-start',
+        backgroundColor: 'rgba(18, 183, 106, 0.12)',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
     },
     goalText: {
-        fontSize: 12,
-        fontWeight: '800',
+        fontSize: 10,
+        fontWeight: '900',
+        letterSpacing: 0.4,
     },
-    statsRow: {
+    briefingBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        backgroundColor: 'rgba(255, 255, 255, 0.04)',
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 10,
+    },
+    briefingText: {
+        fontSize: 12,
+        fontWeight: '600',
+        opacity: 0.85,
+        flex: 1,
+    },
+    vitalsRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
+        alignItems: 'center',
     },
-    statItem: {
+    vitalItem: {
         flex: 1,
         alignItems: 'center',
-        paddingHorizontal: 10,
+        justifyContent: 'center',
+        paddingHorizontal: 4,
+        gap: 3,
     },
-    statHeader: {
+    vitalHeader: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 4,
-        marginBottom: 4,
     },
-    statLabel: {
+    miniPencilBadge: {
+        padding: 1,
+    },
+    vitalLabel: {
         fontSize: 9,
-        fontWeight: '700',
-        opacity: 0.6,
+        fontWeight: '800',
+        opacity: 0.55,
+        letterSpacing: 0.4,
     },
-    statValueRow: {
+    vitalValueRow: {
         flexDirection: 'row',
         alignItems: 'baseline',
         gap: 2,
     },
-    statValue: {
-        fontSize: 18,
+    vitalValue: {
+        fontSize: 15,
         fontWeight: '900',
     },
-    statUnit: {
-        fontSize: 10,
-        fontWeight: '600',
+    vitalUnit: {
+        fontSize: 9,
+        fontWeight: '700',
         opacity: 0.5,
+    },
+    sectionDivider: {
+        height: 1,
+        width: '100%',
+    },
+    fuelRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 12,
+    },
+    calorieBlock: {
+        flex: 1.1,
+        gap: 3,
+    },
+    fuelHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+    },
+    fuelSectionLabel: {
+        fontSize: 9,
+        fontWeight: '800',
+        letterSpacing: 0.5,
+        opacity: 0.6,
+    },
+    fuelValueRow: {
+        flexDirection: 'row',
+        alignItems: 'baseline',
+        gap: 3,
+    },
+    fuelValueMain: {
+        fontSize: 15,
+        fontWeight: '900',
+    },
+    fuelValueTarget: {
+        fontSize: 10,
+        fontWeight: '700',
+        opacity: 0.5,
+    },
+    miniProgressBarBase: {
+        height: 4,
+        borderRadius: 2,
+        overflow: 'hidden',
+        marginTop: 2,
+    },
+    miniProgressBarFill: {
+        height: '100%',
+        borderRadius: 2,
+    },
+    verticalDivider: {
+        width: 1,
+        height: 38,
+    },
+    macrosBlock: {
+        flex: 1.5,
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: 4,
+    },
+    macroPill: {
+        alignItems: 'center',
+        flex: 1,
+        gap: 1,
+    },
+    macroTag: {
+        fontSize: 8,
+        fontWeight: '900',
+        letterSpacing: 0.3,
+    },
+    macroNum: {
+        fontSize: 13,
+        fontWeight: '900',
+    },
+    macroSub: {
+        fontSize: 8,
+        fontWeight: '700',
+        opacity: 0.5,
+    },
+    macroTargetNum: {
+        fontSize: 8,
+        fontWeight: '700',
+        opacity: 0.45,
+    },
+    waterContainer: {
+        gap: 6,
+    },
+    waterTopRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    waterLeftGroup: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    waterLabel: {
+        fontSize: 9,
+        fontWeight: '800',
+        letterSpacing: 0.4,
+        opacity: 0.6,
+    },
+    waterValue: {
+        fontSize: 12,
+        fontWeight: '900',
+    },
+    waterUnit: {
+        fontSize: 9,
+        fontWeight: '700',
+        opacity: 0.5,
+    },
+    waterProgressBase: {
+        height: 4,
+        width: '100%',
+        borderRadius: 2,
+        overflow: 'hidden',
+    },
+    waterProgressFill: {
+        height: '100%',
+        borderRadius: 2,
+    },
+    waterActionGroup: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    waterActionBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 3,
+        paddingHorizontal: 7,
+        paddingVertical: 3,
+        borderRadius: 8,
+        borderWidth: 1,
+    },
+    waterActionText: {
+        fontSize: 9,
+        fontWeight: '800',
+    },
+    sheetOverlay: {
+        flex: 1,
+        justifyContent: 'flex-end',
+    },
+    backdrop: {
+        ...StyleSheet.absoluteFillObject,
+        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    },
+    sheetContent: {
+        borderTopLeftRadius: 28,
+        borderTopRightRadius: 28,
+        borderTopWidth: 1,
+        borderLeftWidth: 1,
+        borderRightWidth: 1,
+        padding: 24,
+        paddingBottom: Platform.OS === 'ios' ? 40 : 28,
+        gap: 18,
+    },
+    handleBar: {
+        width: 36,
+        height: 4,
+        borderRadius: 2,
+        backgroundColor: 'rgba(150, 150, 150, 0.4)',
+        alignSelf: 'center',
+        marginBottom: 4,
+    },
+    sheetHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+    },
+    sheetTitle: {
+        fontSize: 20,
+        fontWeight: '900',
+    },
+    closeBtn: {
+        padding: 4,
+    },
+    formContainer: {
+        gap: 14,
+    },
+    inputGroup: {
+        gap: 6,
+    },
+    inputLabel: {
+        fontSize: 10,
+        fontWeight: '800',
+        letterSpacing: 0.5,
+        opacity: 0.6,
+    },
+    inputBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderWidth: 1,
+        borderRadius: 14,
+        paddingHorizontal: 14,
+        height: 48,
+        gap: 10,
+    },
+    textInput: {
+        flex: 1,
+        fontSize: 16,
+        fontWeight: '700',
+    },
+    unitTag: {
+        fontSize: 12,
+        fontWeight: '700',
+        opacity: 0.5,
+    },
+    bmiPreviewCard: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        borderRadius: 14,
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        marginTop: 4,
+    },
+    saveBtn: {
+        height: 50,
+        borderRadius: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 4,
+    },
+    saveBtnText: {
+        fontSize: 15,
+        fontWeight: '800',
     },
 });

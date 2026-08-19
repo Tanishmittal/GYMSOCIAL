@@ -2,79 +2,113 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 interface CommandBarProps {
     onAddWater: () => void;
-    onLogWeight: () => void;
     onNewMeal: () => void;
     onStartWorkout: () => void;
+    onCreateRoutine: () => void;
+    onExerciseLibrary: () => void;
+    onCreateGoal: () => void;
 }
 
-export function CommandBar({ onAddWater, onLogWeight, onNewMeal, onStartWorkout }: CommandBarProps) {
+export function CommandBar({
+    onAddWater,
+    onNewMeal,
+    onStartWorkout,
+    onCreateRoutine,
+    onExerciseLibrary,
+    onCreateGoal
+}: CommandBarProps) {
     const cardColor = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
-    const accentColor = useThemeColor({}, 'accent');
 
-    const actions = [
-        { label: 'Add Water', icon: 'drop.fill', onPress: onAddWater, color: '#3FB9FC' },
-        { label: 'Log Weight', icon: 'scalemass.fill', onPress: onLogWeight, color: '#FDB022' },
-        { label: 'New Meal', icon: 'fork.knife', onPress: onNewMeal, color: '#F04438' },
-        { label: 'Start Workout', icon: 'play.fill', onPress: onStartWorkout, color: '#12B76A' },
+    const row1Actions = [
+        { label: 'Log Water', icon: 'drop.fill', onPress: onAddWater, color: '#3FB9FC' },
+        { label: 'Log Meal', icon: 'fork.knife', onPress: onNewMeal, color: '#F04438' },
+        { label: 'Log Workout', icon: 'play.fill', onPress: onStartWorkout, color: '#12B76A' },
+    ];
+
+    const row2Actions = [
+        { label: 'New Routine', icon: 'plus.circle.fill', onPress: onCreateRoutine, color: '#0284C7' },
+        { label: 'Exercise Library', icon: 'book.fill', onPress: onExerciseLibrary, color: '#16A34A' },
+        { label: 'Set Goal', icon: 'flag.fill', onPress: onCreateGoal, color: '#F59E0B' },
     ];
 
     return (
-        <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.scrollContent}
-            style={styles.container}
-        >
-            {actions.map((action) => (
-                <Pressable
-                    key={action.label}
-                    style={({ pressed }) => [
-                        styles.actionBtn,
-                        { backgroundColor: cardColor, borderColor, opacity: pressed ? 0.7 : 1 }
-                    ]}
-                    onPress={action.onPress}
-                >
-                    <View style={[styles.iconCircle, { backgroundColor: `${action.color}15` }]}>
-                        <IconSymbol name={action.icon as any} size={20} color={action.color} />
-                    </View>
-                    <ThemedText style={styles.actionLabel}>{action.label}</ThemedText>
-                </Pressable>
-            ))}
-        </ScrollView>
+        <View style={styles.container}>
+            {/* Row 1: 3 Ultra-Compact Inline Quick Loggers */}
+            <View style={styles.row}>
+                {row1Actions.map((action) => (
+                    <Pressable
+                        key={action.label}
+                        style={({ pressed }) => [
+                            styles.actionBtn,
+                            { backgroundColor: cardColor, borderColor, opacity: pressed ? 0.7 : 1 }
+                        ]}
+                        onPress={action.onPress}
+                    >
+                        <IconSymbol name={action.icon as any} size={13} color={action.color} />
+                        <ThemedText
+                            style={styles.actionLabel}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                        >
+                            {action.label}
+                        </ThemedText>
+                    </Pressable>
+                ))}
+            </View>
+
+            {/* Row 2: 3 Ultra-Compact Inline Builders & Library Actions */}
+            <View style={styles.row}>
+                {row2Actions.map((action) => (
+                    <Pressable
+                        key={action.label}
+                        style={({ pressed }) => [
+                            styles.actionBtn,
+                            { backgroundColor: cardColor, borderColor, opacity: pressed ? 0.7 : 1 }
+                        ]}
+                        onPress={action.onPress}
+                    >
+                        <IconSymbol name={action.icon as any} size={13} color={action.color} />
+                        <ThemedText
+                            style={styles.actionLabel}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                        >
+                            {action.label}
+                        </ThemedText>
+                    </Pressable>
+                ))}
+            </View>
+        </View>
     );
 }
 
 const styles = StyleSheet.create({
     container: {
-        marginBottom: 24,
+        gap: 6,
+        marginBottom: 12,
     },
-    scrollContent: {
-        paddingRight: 20,
-        gap: 12,
+    row: {
+        flexDirection: 'row',
+        gap: 6,
     },
     actionBtn: {
+        flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 16,
-        paddingVertical: 12,
-        borderRadius: 16,
-        borderWidth: 1,
-        gap: 10,
-    },
-    iconCircle: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        alignItems: 'center',
         justifyContent: 'center',
+        borderRadius: 12,
+        borderWidth: 1,
+        paddingHorizontal: 6,
+        gap: 5,
+        height: 36,
     },
     actionLabel: {
-        fontSize: 13,
+        fontSize: 11,
         fontWeight: '700',
     },
 });

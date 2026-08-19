@@ -14,35 +14,44 @@ interface Macro {
 }
 
 interface MacroPillGridProps {
-    stats: {
-        protein: number;
-        carbs: number;
-        fats: number;
+    stats?: {
+        protein?: number;
+        carbs?: number;
+        fats?: number;
     };
-    targets: {
-        protein: number;
-        carbs: number;
-        fats: number;
+    targets?: {
+        protein?: number;
+        carbs?: number;
+        fats?: number;
     };
 }
 
 export function MacroPillGrid({ stats, targets }: MacroPillGridProps) {
     const cardBg = useThemeColor({}, 'card');
+    const borderColor = useThemeColor({}, 'border');
     const secondaryText = useThemeColor({}, 'secondary');
 
+    const proVal = stats?.protein || 0;
+    const carbVal = stats?.carbs || 0;
+    const fatVal = stats?.fats || 0;
+
+    const proTarget = targets?.protein || 150;
+    const carbTarget = targets?.carbs || 200;
+    const fatTarget = targets?.fats || 60;
+
     const macros: Macro[] = [
-        { label: 'PRO', value: stats.protein, target: targets.protein, color: '#12B76A', icon: 'bolt.fill' },
-        { label: 'CARB', value: stats.carbs, target: targets.carbs, color: '#2E90FA', icon: 'leaf.fill' },
-        { label: 'FAT', value: stats.fats, target: targets.fats, color: '#FDB022', icon: 'drop.fill' },
+        { label: 'PRO', value: proVal, target: proTarget, color: '#12B76A', icon: 'bolt.fill' },
+        { label: 'CARB', value: carbVal, target: carbTarget, color: '#2E90FA', icon: 'leaf.fill' },
+        { label: 'FAT', value: fatVal, target: fatTarget, color: '#FDB022', icon: 'drop.fill' },
     ];
 
     return (
         <View style={styles.container}>
             {macros.map((m) => {
-                const percentage = Math.min(1, m.value / (m.target || 100));
+                const percentage = Math.min(1, Math.max(0, m.value / (m.target || 100)));
 
                 return (
-                    <View key={m.label} style={[styles.pillCard, { backgroundColor: cardBg }]}>
+                    <View key={m.label} style={[styles.pillCard, { backgroundColor: cardBg, borderColor }]}>
                         <View style={styles.pillTrack}>
                             {/* The Progress Fill */}
                             <View style={[styles.pillFillBase, { backgroundColor: m.color + '20' }]}>
@@ -75,6 +84,7 @@ const styles = StyleSheet.create({
         flex: 1,
         borderRadius: 24,
         padding: 10,
+        borderWidth: 1,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,

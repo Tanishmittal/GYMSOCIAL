@@ -3,7 +3,7 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { FitnessService } from '@/services/fitness.service';
 import React, { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput, TouchableOpacity, useColorScheme, View } from 'react-native';
 
 interface NewGoalModalProps {
     visible: boolean;
@@ -28,23 +28,42 @@ export function NewGoalModal({ visible, userId, onClose, onCreated }: NewGoalMod
     const [unit, setUnit] = useState('kg');
     const [loading, setLoading] = useState(false);
 
+    const colorScheme = useColorScheme();
+    const isDark = colorScheme === 'dark';
+
     const primaryColor = useThemeColor({}, 'primary');
     const cardBg = useThemeColor({}, 'card');
     const textColor = useThemeColor({}, 'text');
     const secondaryColor = useThemeColor({}, 'secondary');
     const border = useThemeColor({}, 'border');
 
+    const resetForm = () => {
+        setTitle('');
+        setStart('');
+        setTarget('');
+        setExercise('');
+        setType('strength');
+        setUnit('kg');
+    };
+
+    const handleClose = () => {
+        resetForm();
+        onClose();
+    };
+
     const handleCreate = async () => {
-        if (!title || !target) return;
+        const parsedTarget = parseFloat(target);
+        if (!title.trim() || isNaN(parsedTarget)) return;
+
         setLoading(true);
 
         const goalData = {
-            title,
+            title: title.trim(),
             goal_type: type,
-            exercise_name: type === 'strength' ? exercise : null,
+            exercise_name: type === 'strength' ? (exercise.trim() || null) : null,
             start_value: parseFloat(start) || 0,
-            target_value: parseFloat(target),
-            unit,
+            target_value: parsedTarget,
+            unit: unit.trim() || 'kg',
             current_value: parseFloat(start) || 0,
             is_completed: false
         };
@@ -52,28 +71,25 @@ export function NewGoalModal({ visible, userId, onClose, onCreated }: NewGoalMod
         const { error } = await FitnessService.createGoal(userId, goalData);
         if (!error) {
             onCreated();
-            onClose();
-            // Reset form
-            setTitle('');
-            setStart('');
-            setTarget('');
-            setExercise('');
+            handleClose();
         }
         setLoading(false);
     };
+
+    const btnTextColor = isDark ? '#000000' : '#FFFFFF';
 
     return (
         <Modal
             visible={visible}
             transparent
             animationType="slide"
-            onRequestClose={onClose}
+            onRequestClose={handleClose}
         >
-            <Pressable style={styles.overlay} onPress={onClose}>
-                <Pressable style={[styles.content, { backgroundColor: cardBg }]}>
+            <Pressable style={styles.overlay} onPress={handleClose}>
+                <Pressable style={[styles.content, { backgroundColor: cardBg, borderColor: border }]} onPress={(e) => e.stopPropagation()}>
                     <View style={styles.header}>
                         <ThemedText style={styles.title}>New Goal</ThemedText>
-                        <TouchableOpacity onPress={onClose}>
+                        <TouchableOpacity onPress={handleClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                             <IconSymbol name="xmark" size={24} color={textColor} />
                         </TouchableOpacity>
                     </View>
@@ -87,7 +103,7 @@ export function NewGoalModal({ visible, userId, onClose, onCreated }: NewGoalMod
                                     style={[
                                         styles.typeItem,
                                         { borderColor: border },
-                                        type === t.id && { backgroundColor: primaryColor + '15', borderColor: primaryColor }
+                                        type === t.id && { backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)', borderColor: primaryColor }
                                     ]}
                                     onPress={() => {
                                         setType(t.id);
@@ -169,12 +185,13 @@ export function NewGoalModal({ visible, userId, onClose, onCreated }: NewGoalMod
                         <TouchableOpacity
                             style={[styles.saveButton, { backgroundColor: primaryColor }]}
                             onPress={handleCreate}
-                            disabled={loading}
+                            disabled={loading || !title.trim() || !target.trim()}
+                            activeOpacity={0.8}
                         >
                             {loading ? (
-                                <ActivityIndicator color="#FFF" />
+                                <ActivityIndicator color={btnTextColor} />
                             ) : (
-                                <ThemedText style={styles.saveButtonText}>Create Goal</ThemedText>
+                                <ThemedText style={[styles.saveButtonText, { color: btnTextColor }]}>Create Goal</ThemedText>
                             )}
                         </TouchableOpacity>
                     </ScrollView>
@@ -193,8 +210,9 @@ const styles = StyleSheet.create({
     content: {
         borderTopLeftRadius: 24,
         borderTopRightRadius: 24,
+        borderTopWidth: 1,
         padding: 24,
-        maxHeight: '80%',
+        maxHeight: '85%',
     },
     header: {
         flexDirection: 'row',
@@ -221,7 +239,7 @@ const styles = StyleSheet.create({
     typeItem: {
         flex: 1,
         minWidth: '45%',
-        height: 60,
+        height: 56,
         borderRadius: 12,
         borderWidth: 1,
         flexDirection: 'row',
@@ -252,7 +270,6 @@ const styles = StyleSheet.create({
         marginBottom: 20,
     },
     saveButtonText: {
-        color: '#FFF',
         fontSize: 16,
         fontWeight: 'bold',
     }
