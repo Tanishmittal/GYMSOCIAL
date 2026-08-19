@@ -1,11 +1,12 @@
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { AppShell } from '@/layouts/AppShell';
 import { AddMealModal } from '@/widgets/nutrition/add-meal-modal';
 import { useRouter } from 'expo-router';
 import React, { useMemo } from 'react';
-import { Modal, Pressable, ScrollView, StyleProp, StyleSheet, TouchableOpacity, useColorScheme, View, ViewStyle } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { CommandBar } from './_widgets/command-bar';
 import { ConsistencyMatrix } from './_widgets/consistency-matrix';
 import { GoalUpdateModal } from './_widgets/goal-update-modal';

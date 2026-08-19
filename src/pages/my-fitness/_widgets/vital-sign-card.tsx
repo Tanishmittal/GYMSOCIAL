@@ -1,5 +1,6 @@
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { ProfileService } from '@/services/profile.service';
 import React, { useEffect, useState } from 'react';
@@ -12,7 +13,6 @@ import {
     StyleSheet,
     TextInput,
     TouchableOpacity,
-    useColorScheme,
     View,
 } from 'react-native';
 
