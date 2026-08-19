@@ -336,12 +336,12 @@ export function GymProfileContent({ data }: GymProfileContentProps) {
     return (
         <ScrollView style={[styles.container, { backgroundColor }]} showsVerticalScrollIndicator={false}>
             {/* ===== HERO ===== */}
-            <GymHeader imageUrl={data.headerUrl} />
+            <GymHeader imageUrl={data.headerUrl || ''} />
             <GymInfoCard
                 name={data.name}
-                location={data.location}
+                location={data.location || ''}
                 rating={data.rating}
-                logoUrl={data.logoUrl}
+                logoUrl={data.logoUrl || ''}
             />
 
             {/* ===== FOLLOW / JOIN BUTTONS ===== */}

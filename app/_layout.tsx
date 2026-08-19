@@ -51,7 +51,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
 
     const inAuthGroup = segments[0] === '(auth)';
     // Root '/' has 0 segments. 'gym' and 'landing-variant' are public.
-    const isPublicRoute = segments.length === 0 || segments[0] === 'gym' || segments[0] === 'landing-variant';
+    const isPublicRoute = (segments as any).length === 0 || segments[0] === 'gym' || segments[0] === 'landing-variant';
 
     if (!user) {
       // Not logged in
@@ -77,7 +77,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
       router.replace('/(tabs)');
     }
     // If user is logged in and on root '/', we might want to redirect to tabs?
-    else if (user && segments.length === 0) {
+    else if (user && (segments as any).length === 0) {
       router.replace('/(tabs)');
     }
 

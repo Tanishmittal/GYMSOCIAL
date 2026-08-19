@@ -111,7 +111,8 @@ export function CommentSheet({ isVisible, onClose, postTitle, postId, currentUse
         let current = allComments.find(c => c.id === commentId);
         while (current && current.parentId) {
             path.add(current.parentId);
-            current = allComments.find(c => c.id === current.parentId);
+            const parentId: string = current.parentId;
+            current = allComments.find(c => c.id === parentId);
         }
         setExpandedThreads(prev => new Set([...prev, ...path]));
     }, []);
@@ -187,7 +188,7 @@ export function CommentSheet({ isVisible, onClose, postTitle, postId, currentUse
                                 </View>
                             )}
                             <View style={styles.inputContainer}>
-                                <Avatar source={null} size={32} />
+                                <Avatar source={undefined} size={32} />
                                 <TextInput
                                     ref={inputRef}
                                     style={[styles.input, { color: textColor, backgroundColor: 'rgba(150,150,150,0.1)' }]}

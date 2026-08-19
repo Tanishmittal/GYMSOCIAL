@@ -181,7 +181,7 @@ export function PostDetailModal({ visible, onClose, posts, initialIndex }: PostD
                 </View>
 
                 {/* Bottom Overlay: Content */}
-                {(currentPost.stats?.length > 0 || currentPost.content?.trim()) && (
+                {((currentPost.stats && currentPost.stats.length > 0) || currentPost.content?.trim()) && (
                     <View style={[styles.bottomContent, { paddingBottom: insets.bottom + 20 }]}>
                         {currentPost.stats && currentPost.stats.length > 0 && (
                             <View style={styles.statsRow}>

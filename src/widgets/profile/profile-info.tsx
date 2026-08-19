@@ -18,12 +18,13 @@ interface ProfileInfoProps {
         isVerified?: boolean;
     };
     isOwner?: boolean;
+    isFollowing?: boolean;
     onEditProfile?: () => void;
     onFollow?: () => void;
     onMessage?: () => void;
 }
 
-export function ProfileInfo({ user, isOwner, onEditProfile, onFollow, onMessage }: ProfileInfoProps) {
+export function ProfileInfo({ user, isOwner, isFollowing, onEditProfile, onFollow, onMessage }: ProfileInfoProps) {
     const primaryColor = useThemeColor({}, 'primary');
     const secondaryColor = useThemeColor({}, 'secondary');
     const badgeBg = useThemeColor({}, 'badgeBg');
@@ -34,7 +35,7 @@ export function ProfileInfo({ user, isOwner, onEditProfile, onFollow, onMessage 
     const handleRelationsPress = (type: 'followers' | 'following') => {
         router.push({
             pathname: '/user/relations',
-            params: { type, username: user.username }
+            params: { type, username: user.username, userId: (user as any).id }
         });
     };
 
@@ -80,8 +81,16 @@ export function ProfileInfo({ user, isOwner, onEditProfile, onFollow, onMessage 
                     </>
                 ) : (
                     <>
-                        <Pressable style={[styles.primaryButton, { backgroundColor: primaryColor }]} onPress={onFollow}>
-                            <ThemedText style={styles.primaryButtonText}>Follow</ThemedText>
+                        <Pressable
+                            style={[
+                                styles.primaryButton,
+                                { backgroundColor: isFollowing ? badgeBg : primaryColor }
+                            ]}
+                            onPress={onFollow}
+                        >
+                            <ThemedText style={[styles.primaryButtonText, isFollowing && { color: badgeText }]}>
+                                {isFollowing ? 'Following' : 'Follow'}
+                            </ThemedText>
                         </Pressable>
                         <Pressable style={[styles.secondaryButton, { backgroundColor: badgeBg }]} onPress={onMessage}>
                             <ThemedText style={[styles.secondaryButtonText, { color: badgeText }]}>Message</ThemedText>

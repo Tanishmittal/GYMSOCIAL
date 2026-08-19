@@ -2,9 +2,12 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { useAuth } from '@/services/auth-context';
+import { ChatMessage, ConversationSummary, MessageService } from '@/services/message.service';
 import { useNavigation } from '@/ui-state/navigation-context';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+    ActivityIndicator,
     Image,
     KeyboardAvoidingView,
     Platform,
@@ -16,54 +19,15 @@ import {
     useWindowDimensions
 } from 'react-native';
 
-interface Conversation {
-    id: string;
-    user: {
-        name: string;
-        avatar: string;
-        isOnline: boolean;
-    };
-    lastMessage: string;
-    time: string;
-    unreadCount: number;
-}
-
-const MOCK_CONVERSATIONS: Conversation[] = [
-    {
-        id: '1',
-        user: {
-            name: 'Sarah Wilson',
-            avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=200',
-            isOnline: true
-        },
-        lastMessage: 'Definitely down for legs tomorrow! 🦵',
-        time: '2m',
-        unreadCount: 2
-    },
-    {
-        id: '2',
-        user: {
-            name: 'Alex Johnson',
-            avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200',
-            isOnline: false
-        },
-        lastMessage: 'What\'s your routine for chest day?',
-        time: '45m',
-        unreadCount: 0
-    }
-];
-
-const MOCK_MESSAGES = [
-    { id: '1', text: 'Hey Marcus! Saw you at the gym today. That bench set was insane! 🔥', senderId: 'sarah', time: '10:30 AM' },
-    { id: '2', text: 'Thanks Sarah! Felt good today. Going for a new PR next week.', senderId: 'me', time: '10:35 AM' },
-    { id: '3', text: 'Definitely down for legs tomorrow! 🦵', senderId: 'sarah', time: '10:36 AM' },
-    { id: '4', text: 'Sweet! What time are you thinking? I\'ll be there around 5pm.', senderId: 'me', time: '10:40 AM' },
-];
-
 export function FloatingChat() {
     const { width } = useWindowDimensions();
+    const { user } = useAuth();
     const { isChatOpen, setChatOpen, activeConvoId, setActiveConvoId } = useNavigation();
-    const [message, setMessage] = useState('');
+    const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
+    const [messageText, setMessageText] = useState('');
+    const [loadingConvos, setLoadingConvos] = useState(false);
+    const [loadingMsgs, setLoadingMsgs] = useState(false);
     const scrollViewRef = useRef<ScrollView>(null);
 
     // Theme colors
@@ -76,13 +40,65 @@ export function FloatingChat() {
 
     const isLargeScreen = width >= 768;
 
+    // Fetch Conversations
+    useEffect(() => {
+        if (!user?.id || !isChatOpen) return;
+        const loadConvos = async () => {
+            setLoadingConvos(true);
+            const { data } = await MessageService.getConversations(user.id);
+            setConversations(data || []);
+            setLoadingConvos(false);
+        };
+        loadConvos();
+    }, [user?.id, isChatOpen]);
+
+    // Fetch Active Conversation Messages & Subscribe
+    useEffect(() => {
+        if (!user?.id || !activeConvoId) {
+            setMessages([]);
+            return;
+        }
+
+        const loadMsgs = async () => {
+            setLoadingMsgs(true);
+            const { data } = await MessageService.getMessages(user.id, activeConvoId);
+            setMessages(data || []);
+            setLoadingMsgs(false);
+        };
+        loadMsgs();
+
+        // Realtime subscription
+        const unsubscribe = MessageService.subscribeToMessages(user.id, (newMsg) => {
+            if (newMsg.sender_id === activeConvoId || newMsg.receiver_id === activeConvoId) {
+                setMessages((prev) => [...prev, newMsg]);
+            }
+        });
+
+        return () => {
+            unsubscribe();
+        };
+    }, [user?.id, activeConvoId]);
+
     if (!isLargeScreen) return null;
 
-    const currentConvo = MOCK_CONVERSATIONS.find(c => c.id === activeConvoId);
+    const currentConvo = conversations.find(c => c.id === activeConvoId);
 
-    const handleSend = () => {
-        if (!message.trim()) return;
-        setMessage('');
+    const handleSend = async () => {
+        if (!messageText.trim() || !user?.id || !activeConvoId) return;
+        const text = messageText.trim();
+        setMessageText('');
+
+        const optimisticMsg: ChatMessage = {
+            id: Date.now().toString(),
+            sender_id: user.id,
+            receiver_id: activeConvoId,
+            content: text,
+            is_read: false,
+            created_at: new Date().toISOString(),
+        };
+
+        setMessages((prev) => [...prev, optimisticMsg]);
+        await MessageService.sendMessage(user.id, activeConvoId, text);
     };
 
     if (!isChatOpen) {
@@ -108,7 +124,15 @@ export function FloatingChat() {
                 <View style={[styles.headerRight, activeConvoId ? { borderLeftWidth: 1, borderLeftColor: borderColor } : {}]}>
                     {activeConvoId && (
                         <View style={styles.headerRecipient}>
-                            <Image source={{ uri: currentConvo?.user.avatar }} style={styles.headerAvatar} />
+                            {currentConvo?.user.avatar ? (
+                                <Image source={{ uri: currentConvo.user.avatar }} style={styles.headerAvatar} />
+                            ) : (
+                                <View style={[styles.headerAvatar, { backgroundColor: primaryColor, alignItems: 'center', justifyContent: 'center' }]}>
+                                    <ThemedText style={{ color: '#FFF', fontSize: 10, fontWeight: 'bold' }}>
+                                        {(currentConvo?.user.name || 'U')[0].toUpperCase()}
+                                    </ThemedText>
+                                </View>
+                            )}
                             <ThemedText style={styles.headerTitle}>{currentConvo?.user.name}</ThemedText>
                         </View>
                     )}
@@ -122,30 +146,51 @@ export function FloatingChat() {
             <View style={styles.content}>
                 {/* Left Column: Inbox */}
                 <View style={[styles.leftColumn, { borderRightColor: borderColor }]}>
-                    <ScrollView showsVerticalScrollIndicator={false}>
-                        {MOCK_CONVERSATIONS.map((conv) => (
-                            <TouchableOpacity
-                                key={conv.id}
-                                style={[
-                                    styles.convItem,
-                                    { borderBottomColor: borderColor },
-                                    activeConvoId === conv.id && { backgroundColor: backgroundColor }
-                                ]}
-                                onPress={() => setActiveConvoId(conv.id)}
-                            >
-                                <Image source={{ uri: conv.user.avatar }} style={styles.avatar} />
-                                <View style={styles.convDetails}>
-                                    <View style={styles.convTop}>
-                                        <ThemedText style={styles.userName} numberOfLines={1}>{conv.user.name}</ThemedText>
-                                        <ThemedText style={[styles.timeText, { color: secondaryText }]}>{conv.time}</ThemedText>
-                                    </View>
-                                    <ThemedText style={[styles.lastMsg, { color: secondaryText }]} numberOfLines={1}>
-                                        {conv.lastMessage}
+                    {loadingConvos ? (
+                        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+                            <ActivityIndicator size="small" color={primaryColor} />
+                        </View>
+                    ) : (
+                        <ScrollView showsVerticalScrollIndicator={false}>
+                            {conversations.length === 0 ? (
+                                <View style={{ padding: 20, alignItems: 'center' }}>
+                                    <ThemedText style={{ color: secondaryText, fontSize: 12, textAlign: 'center' }}>
+                                        No active chats yet.
                                     </ThemedText>
                                 </View>
-                            </TouchableOpacity>
-                        ))}
-                    </ScrollView>
+                            ) : (
+                                conversations.map((conv) => (
+                                    <TouchableOpacity
+                                        key={conv.id}
+                                        style={[
+                                            styles.convItem,
+                                            { borderBottomColor: borderColor },
+                                            activeConvoId === conv.id && { backgroundColor: backgroundColor }
+                                        ]}
+                                        onPress={() => setActiveConvoId(conv.id)}
+                                    >
+                                        {conv.user.avatar ? (
+                                            <Image source={{ uri: conv.user.avatar }} style={styles.avatar} />
+                                        ) : (
+                                            <View style={[styles.avatar, { backgroundColor: primaryColor, alignItems: 'center', justifyContent: 'center' }]}>
+                                                <ThemedText style={{ color: '#FFF', fontSize: 14, fontWeight: 'bold' }}>
+                                                    {(conv.user.name || 'U')[0].toUpperCase()}
+                                                </ThemedText>
+                                            </View>
+                                        )}
+                                        <View style={styles.convDetails}>
+                                            <View style={styles.convTop}>
+                                                <ThemedText style={styles.userName} numberOfLines={1}>{conv.user.name}</ThemedText>
+                                            </View>
+                                            <ThemedText style={[styles.lastMsg, { color: secondaryText }]} numberOfLines={1}>
+                                                {conv.lastMessage}
+                                            </ThemedText>
+                                        </View>
+                                    </TouchableOpacity>
+                                ))
+                            )}
+                        </ScrollView>
+                    )}
                 </View>
 
                 {/* Right Column: Active Chat */}
@@ -155,42 +200,52 @@ export function FloatingChat() {
                             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
                             style={{ flex: 1 }}
                         >
-                            <ScrollView
-                                ref={scrollViewRef}
-                                style={styles.chatScroll}
-                                contentContainerStyle={styles.chatContent}
-                                onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
-                            >
-                                {MOCK_MESSAGES.map((msg) => (
-                                    <View
-                                        key={msg.id}
-                                        style={[
-                                            styles.msgWrapper,
-                                            msg.senderId === 'me' ? styles.myMsg : styles.otherMsg
-                                        ]}
-                                    >
-                                        <View style={[
-                                            styles.bubble,
-                                            { backgroundColor: msg.senderId === 'me' ? primaryColor : backgroundColor }
-                                        ]}>
-                                            <ThemedText style={{ color: msg.senderId === 'me' ? '#FFF' : textColor, fontSize: 13 }}>
-                                                {msg.text}
-                                            </ThemedText>
-                                        </View>
-                                    </View>
-                                ))}
-                            </ScrollView>
+                            {loadingMsgs ? (
+                                <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+                                    <ActivityIndicator size="small" color={primaryColor} />
+                                </View>
+                            ) : (
+                                <ScrollView
+                                    ref={scrollViewRef}
+                                    style={styles.chatScroll}
+                                    contentContainerStyle={styles.chatContent}
+                                    onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
+                                >
+                                    {messages.map((msg) => {
+                                        const isMine = msg.sender_id === user?.id;
+                                        return (
+                                            <View
+                                                key={msg.id}
+                                                style={[
+                                                    styles.msgWrapper,
+                                                    isMine ? styles.myMsg : styles.otherMsg
+                                                ]}
+                                            >
+                                                <View style={[
+                                                    styles.bubble,
+                                                    { backgroundColor: isMine ? primaryColor : backgroundColor }
+                                                ]}>
+                                                    <ThemedText style={{ color: isMine ? '#FFF' : textColor, fontSize: 13 }}>
+                                                        {msg.content}
+                                                    </ThemedText>
+                                                </View>
+                                            </View>
+                                        );
+                                    })}
+                                </ScrollView>
+                            )}
 
                             <View style={[styles.inputBar, { borderTopColor: borderColor }]}>
                                 <TextInput
                                     style={[styles.input, { color: textColor, backgroundColor }]}
                                     placeholder="Message..."
                                     placeholderTextColor={secondaryText}
-                                    value={message}
-                                    onChangeText={setMessage}
+                                    value={messageText}
+                                    onChangeText={setMessageText}
+                                    onSubmitEditing={handleSend}
                                 />
                                 <TouchableOpacity onPress={handleSend}>
-                                    <IconSymbol name="paperplane.fill" size={20} color={message.trim() ? primaryColor : secondaryText} />
+                                    <IconSymbol name="paperplane.fill" size={20} color={messageText.trim() ? primaryColor : secondaryText} />
                                 </TouchableOpacity>
                             </View>
                         </KeyboardAvoidingView>

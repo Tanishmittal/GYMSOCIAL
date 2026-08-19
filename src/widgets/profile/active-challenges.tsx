@@ -2,6 +2,7 @@ import { IconSymbol, IconSymbolName } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { FitnessService } from '@/services/fitness.service';
+import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -27,6 +28,7 @@ interface ActiveChallengesProps {
 }
 
 export function ActiveChallenges({ userId, onJoinPress }: ActiveChallengesProps) {
+    const router = useRouter();
     const [challenges, setChallenges] = useState<Challenge[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -44,7 +46,7 @@ export function ActiveChallenges({ userId, onJoinPress }: ActiveChallengesProps)
                 return;
             }
             setLoading(true);
-            const { data, error } = await FitnessService.getUserChallenges(userId);
+            const { data } = await FitnessService.getUserChallenges(userId);
             if (data && data.length > 0) {
                 setChallenges(data as Challenge[]);
             } else {
@@ -59,7 +61,7 @@ export function ActiveChallenges({ userId, onJoinPress }: ActiveChallengesProps)
         <View style={[styles.container, { backgroundColor: cardBg, borderColor: border }]}>
             <View style={styles.header}>
                 <ThemedText style={[styles.title, { color: textColor }]}>ACTIVE CHALLENGES</ThemedText>
-                <Pressable onPress={onJoinPress}>
+                <Pressable onPress={onJoinPress || (() => router.push({ pathname: '/challenge/[id]', params: { id: '1' } }))}>
                     <ThemedText style={[styles.joinButton, { color: accentColor }]}>Join New</ThemedText>
                 </Pressable>
             </View>
@@ -73,7 +75,11 @@ export function ActiveChallenges({ userId, onJoinPress }: ActiveChallengesProps)
                     {challenges.map((challenge) => {
                         const progressPercent = (challenge.progress / challenge.total) * 100;
                         return (
-                            <View key={challenge.id} style={[styles.challengeCard, { borderColor: border }]}>
+                            <Pressable
+                                key={challenge.id}
+                                style={[styles.challengeCard, { borderColor: border }]}
+                                onPress={() => router.push({ pathname: '/challenge/[id]', params: { id: challenge.id } })}
+                            >
                                 <View style={[styles.iconCircle, { backgroundColor: challenge.color + '20' }]}>
                                     <IconSymbol name={challenge.icon} size={20} color={challenge.color} />
                                 </View>
@@ -88,7 +94,7 @@ export function ActiveChallenges({ userId, onJoinPress }: ActiveChallengesProps)
                                         {challenge.progress}/{challenge.total} days
                                     </ThemedText>
                                 </View>
-                            </View>
+                            </Pressable>
                         );
                     })}
                 </ScrollView>

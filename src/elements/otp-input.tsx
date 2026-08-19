@@ -51,6 +51,9 @@ export function OTPInput({ length = 6, onComplete }: OTPInputProps) {
                         }
                     ]}
                     value={digit}
+                    placeholder="-"
+                    placeholderTextColor={borderColor}
+                    accessibilityLabel={`Digit ${index + 1}`}
                     onChangeText={(text) => handleChange(text, index)}
                     onKeyPress={(e) => handleKeyPress(e, index)}
                     keyboardType="number-pad"

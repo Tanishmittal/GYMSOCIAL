@@ -44,7 +44,6 @@ export function StoryCircle({ user, isAddButton = false, onPress }: StoryCircleP
 const styles = StyleSheet.create({
     container: {
         alignItems: 'center',
-        marginRight: 16,
         width: 72,
     },
     avatarContainer: {

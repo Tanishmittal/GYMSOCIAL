@@ -8,8 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
     const insets = useSafeAreaInsets();
-    const activeColor = useThemeColor({}, 'tint');
-    const inactiveColor = useThemeColor({}, 'icon');
+    const activeColor = useThemeColor({}, 'tabIconSelected');
+    const inactiveColor = useThemeColor({}, 'tabIconDefault');
     const backgroundColor = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
 

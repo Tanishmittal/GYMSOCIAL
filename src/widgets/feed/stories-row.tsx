@@ -49,7 +49,7 @@ export function StoriesRow({ stories }: StoriesRowProps) {
 
 const styles = StyleSheet.create({
     container: {
-        paddingHorizontal: 10,
-        paddingVertical: 12,
+        paddingHorizontal: 8,
+        paddingVertical: 8,
     },
 });

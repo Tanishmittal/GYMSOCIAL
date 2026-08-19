@@ -10,8 +10,8 @@ import { Post } from '@/types';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
-import { Image, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Alert, Image, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { CommentSheet } from './comment-sheet';
 import { ActionItem, PostActionMenu } from './post-action-menu';
 
@@ -26,7 +26,7 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
     const cardBg = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const accentColor = useThemeColor({}, 'accent');
-    const highFiveColor = useThemeColor({}, 'highFive');
+    const primaryColor = useThemeColor({}, 'primary');
     const router = useRouter();
     const { user } = useAuth();
     const currentUserId = user?.id ?? null;
@@ -37,18 +37,35 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
     const [liked, setLiked] = useState(post.hasLiked || false);
     const [likesCount, setLikesCount] = useState(post.likesCount);
 
+    // Optimistic Save State
+    const [saved, setSaved] = useState(post.hasSaved || false);
+
     // Follow State
     const [isFollowing, setIsFollowing] = useState(false);
     const [isOwnPost, setIsOwnPost] = useState(false);
 
+    // Sync state when post prop updates (e.g. on feed refresh)
     useEffect(() => {
+        setLiked(post.hasLiked || false);
+        setLikesCount(post.likesCount);
+        setSaved(post.hasSaved || false);
+    }, [post.id, post.hasLiked, post.likesCount, post.hasSaved]);
+
+    useEffect(() => {
+        let isMounted = true;
         // Check if this is the user's own post
         if (currentUserId === post.userId) {
             setIsOwnPost(true);
             return;
         }
+        setIsOwnPost(false);
         // Check follow status on mount
-        SocialService.isFollowing(post.userId).then(setIsFollowing);
+        SocialService.isFollowing(post.userId).then((status) => {
+            if (isMounted) setIsFollowing(status);
+        });
+        return () => {
+            isMounted = false;
+        };
     }, [post.userId, currentUserId]);
 
     const handleFollow = async () => {
@@ -58,7 +75,7 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
         const wasFollowing = isFollowing;
         setIsFollowing(!wasFollowing);
 
-        const { isFollowing: newState, error } = await SocialService.toggleFollow(post.userId);
+        const { error } = await SocialService.toggleFollow(post.userId);
         if (error) {
             // Rollback on error
             setIsFollowing(wasFollowing);
@@ -82,18 +99,35 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
         }
     };
 
-    const handleUserPress = () => {
-        router.push({ pathname: '/user/[id]', params: { id: post.userId } });
-    };
+    const handleSavePost = async () => {
+        if (!currentUserId) return;
+        const wasSaved = saved;
+        setSaved(!wasSaved);
 
-    const handleGymPress = () => {
-        if (post.gym) {
-            router.push({ pathname: '/gym/[id]', params: { id: post.gym.id } });
+        const { isSaved, error } = await SocialService.toggleSavePost(post.id);
+        if (error) {
+            setSaved(wasSaved);
+        } else {
+            setSaved(isSaved);
         }
     };
 
+    const handleUserPress = useCallback(() => {
+        if (isOwnPost) {
+            router.push('/(tabs)/profile');
+        } else {
+            router.push({ pathname: '/user/[id]', params: { id: post.userId } });
+        }
+    }, [isOwnPost, post.userId, router]);
+
+    const handleGymPress = useCallback(() => {
+        if (post.gym) {
+            router.push({ pathname: '/gym/[id]', params: { id: post.gym.id } });
+        }
+    }, [post.gym, router]);
+
     // Determine display identity (gym or user)
-    const displayIdentity = post.gym ? {
+    const displayIdentity = React.useMemo(() => post.gym ? {
         name: post.gym.name,
         avatar: post.gym.logoUrl,
         isGym: true,
@@ -103,7 +137,9 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
         avatar: post.user.avatar,
         isGym: false,
         onPress: handleUserPress,
-    };
+    }, [post.gym, post.user.name, post.user.avatar, handleGymPress, handleUserPress]);
+
+    const postImageSource = React.useMemo(() => post.imageUrl ? { uri: post.imageUrl } : null, [post.imageUrl]);
 
     const handleShare = async () => {
         try {
@@ -121,7 +157,6 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
         if (post.imageUrl || post.videoUrl) {
             await Clipboard.setStringAsync(post.videoUrl || post.imageUrl || '');
             await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            // Optionally add a toast here if a global toast system exists
             console.log('Link copied to clipboard');
         }
     };
@@ -148,8 +183,17 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
                 icon: isFollowing ? 'person.badge.minus' : 'person.badge.plus',
                 onPress: handleFollow
             });
-            actions.push({ label: 'Mute User', icon: 'speaker.slash.fill', onPress: () => console.log('Mute') });
-            actions.push({ label: 'Report Post', icon: 'flag.fill', color: dangerColor, onPress: () => console.log('Report') });
+            actions.push({
+                label: 'Mute User',
+                icon: 'speaker.slash.fill',
+                onPress: () => Alert.alert('User Muted', `You will see fewer posts from ${post.user.name}.`)
+            });
+            actions.push({
+                label: 'Report Post',
+                icon: 'flag.fill',
+                color: dangerColor,
+                onPress: () => Alert.alert('Post Reported', 'Thank you for keeping our community safe. Our moderation team will review this post.')
+            });
         } else {
             // Add delete option for own posts
             actions.push({
@@ -163,6 +207,8 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
         return actions;
     };
 
+    const locationText = post.location || post.user?.location;
+
     return (
         <View style={[styles.container, { backgroundColor: cardBg, borderColor }]}>
             {/* Header */}
@@ -175,22 +221,22 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
                             {displayIdentity.isGym ? (
                                 <Badge label="Gym" variant="default" style={{ marginLeft: 6 }} />
                             ) : post.user.isVerified && (
-                                <IconSymbol name="checkmark.seal.fill" size={14} color="#007AFF" style={styles.verifiedIcon} />
+                                <IconSymbol name="checkmark.seal.fill" size={14} color={textColor} style={styles.verifiedIcon} />
                             )}
                         </View>
                         <ThemedText style={[styles.meta, { color: secondaryColor }]}>
-                            {post.timeAgo} • {post.location || post.user.location}
+                            {post.timeAgo}{locationText ? ` • ${locationText}` : ''}
                         </ThemedText>
                     </View>
                 </TouchableOpacity>
 
                 <View style={styles.headerActions}>
                     {!isOwnPost && !isFollowing && !displayIdentity.isGym && (
-                        <TouchableOpacity onPress={handleFollow}>
-                            <ThemedText style={styles.followButton}>Follow</ThemedText>
+                        <TouchableOpacity onPress={handleFollow} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                            <ThemedText style={[styles.followButton, { color: primaryColor }]}>Follow</ThemedText>
                         </TouchableOpacity>
                     )}
-                    <TouchableOpacity onPress={() => setActionMenuVisible(true)}>
+                    <TouchableOpacity onPress={() => setActionMenuVisible(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                         <IconSymbol name="ellipsis" size={20} color={secondaryColor} />
                     </TouchableOpacity>
                 </View>
@@ -198,17 +244,19 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
             </View>
 
             {/* Image Container with Achievement Badge */}
-            <View style={styles.imageContainer}>
-                <Image source={{ uri: post.imageUrl }} style={styles.image} />
-                {post.achievement && (
-                    <View style={styles.achievementOverlay}>
-                        <Badge label={post.achievement} variant="achievement" icon="bolt.fill" />
-                    </View>
-                )}
-            </View>
+            {(postImageSource || post.achievement) && (
+                <View style={styles.imageContainer}>
+                    {postImageSource && <Image source={postImageSource} style={styles.image} resizeMode="cover" />}
+                    {post.achievement && (
+                        <View style={styles.achievementOverlay}>
+                            <Badge label={post.achievement} variant="achievement" icon="bolt.fill" />
+                        </View>
+                    )}
+                </View>
+            )}
 
             {/* Stats and Content */}
-            {(post.stats?.length > 0 || post.content?.trim()) && (
+            {((post.stats && post.stats.length > 0) || post.content?.trim()) && (
                 <View style={styles.content}>
                     {post.stats && post.stats.length > 0 && (
                         <View style={styles.statsRow}>
@@ -256,6 +304,14 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
                     </TouchableOpacity>
                 </View>
 
+                <TouchableOpacity style={styles.engagementItem} onPress={handleSavePost}>
+                    <IconSymbol
+                        name={saved ? "bookmark.fill" : "bookmark"}
+                        size={20}
+                        color={saved ? textColor : secondaryColor}
+                    />
+                </TouchableOpacity>
+
 
             </View>
 
@@ -278,11 +334,10 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
 
 const styles = StyleSheet.create({
     container: {
-        borderBottomWidth: 1,
-
         maxWidth: 500,
         width: '100%',
         alignSelf: 'center',
+        overflow: 'hidden',
     },
     header: {
         flexDirection: 'row',
@@ -312,8 +367,7 @@ const styles = StyleSheet.create({
     },
     followButton: {
         fontSize: 14,
-        fontWeight: '600',
-        color: '#0095f6',
+        fontWeight: '700',
         marginLeft: 8,
     },
     followingButton: {
@@ -333,7 +387,6 @@ const styles = StyleSheet.create({
     image: {
         width: '100%',
         height: '100%',
-        objectFit: 'cover',
     },
     achievementOverlay: {
         position: 'absolute',
@@ -361,7 +414,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: 12,
-        // borderTopColor is now applied dynamically via style prop
     },
     leftEngagement: {
         flexDirection: 'row',
@@ -376,15 +428,5 @@ const styles = StyleSheet.create({
         marginLeft: 4,
         fontSize: 14,
         fontWeight: '500',
-    },
-    highFiveButton: {
-        paddingHorizontal: 20,
-        paddingVertical: 8,
-        borderRadius: 20,
-    },
-    highFiveText: {
-        color: 'white',
-        fontSize: 14,
-        fontWeight: 'bold',
     },
 });

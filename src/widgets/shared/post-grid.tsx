@@ -21,31 +21,40 @@ export function PostGrid({ userId, gymId }: PostGridProps) {
     const accentColor = useThemeColor({}, 'accent');
     const border = useThemeColor({}, 'border');
     const secondaryColor = useThemeColor({}, 'secondary');
-    const surfaceColor = useThemeColor({}, 'surface');
+    const surfaceColor = useThemeColor({}, 'card');
     const router = useRouter();
     const { width } = useWindowDimensions();
     const columnWidth = (width) / 3;
+
+    const [activeTab, setActiveTab] = useState('posts');
 
     useEffect(() => {
         const loadPosts = async () => {
             setLoading(true);
             let response;
-            if (userId) {
+            if (activeTab === 'saved') {
+                response = await SocialService.getSavedPosts(userId);
+            } else if (userId) {
                 response = await SocialService.getUserPosts(userId);
             } else if (gymId) {
                 response = await SocialService.getGymPosts(gymId);
             }
 
             if (response?.data) {
-                setPosts(response.data);
+                const data = response.data;
+                if (activeTab === 'reels') {
+                    setPosts(data.filter((p: any) => p.mediaType === 'video' || p.videoUrl));
+                } else {
+                    setPosts(data);
+                }
+            } else {
+                setPosts([]);
             }
             setLoading(false);
         };
 
         loadPosts();
-    }, [userId, gymId]);
-
-    const [activeTab, setActiveTab] = useState('posts');
+    }, [userId, gymId, activeTab]);
 
     const tabs: { id: string; icon: IconSymbolName }[] = [
         { id: 'posts', icon: 'square.grid.3x3.fill' },
@@ -54,18 +63,19 @@ export function PostGrid({ userId, gymId }: PostGridProps) {
     ];
 
     const handlePress = (index: number) => {
-        if (activeTab === 'posts') {
-            const post = posts[index];
-            if (post) {
-                router.push({
-                    pathname: '/social/post-feed',
-                    params: {
-                        userId,
-                        gymId,
-                        initialPostId: post.id
-                    }
-                });
-            }
+        const post = posts[index];
+        if (!post) return;
+
+        if (activeTab === 'posts' || activeTab === 'saved') {
+            router.push({
+                pathname: '/social/post-feed',
+                params: {
+                    userId,
+                    gymId,
+                    isSaved: activeTab === 'saved' ? 'true' : undefined,
+                    initialPostId: post.id
+                }
+            });
         } else {
             setSelectedIndex(index);
             setViewerVisible(true);

@@ -29,13 +29,14 @@ const MAPPING = {
   'bubble.left.fill': { family: 'MaterialIcons', name: 'chat-bubble' },
   'arrowshape.turn.up.right.fill': { family: 'MaterialIcons', name: 'share' },
   'bookmark.fill': { family: 'MaterialIcons', name: 'bookmark' },
+  'bookmark': { family: 'MaterialIcons', name: 'bookmark-border' },
   'ellipsis': { family: 'MaterialIcons', name: 'more-horiz' },
   'person.fill': { family: 'MaterialIcons', name: 'person' },
   'hand.raised.fill': { family: 'MaterialIcons', name: 'front-hand' },
   'message.fill': { family: 'MaterialIcons', name: 'chat-bubble-outline' },
   'share.fill': { family: 'MaterialIcons', name: 'share' },
   'checkmark.seal.fill': { family: 'MaterialIcons', name: 'verified' },
-  'bolt.fill': { family: 'MaterialIcons', name: 'electric-bolt' },
+  'bolt.fill': { family: 'MaterialIcons', name: 'flash-on' },
   'ruler.fill': { family: 'MaterialIcons', name: 'straighten' },
   'menu': { family: 'AntDesign', name: 'menu' },
   'xmark': { family: 'MaterialIcons', name: 'close' },
@@ -97,6 +98,30 @@ const MAPPING = {
   'creditcard.fill': { family: 'MaterialIcons', name: 'credit-card' },
   'envelope.fill': { family: 'MaterialIcons', name: 'mail' },
   'globe': { family: 'MaterialIcons', name: 'public' },
+  'link': { family: 'MaterialIcons', name: 'link' },
+  'person.badge.minus': { family: 'MaterialIcons', name: 'person-remove' },
+  'speaker.slash.fill': { family: 'MaterialIcons', name: 'volume-off' },
+  'flag.fill': { family: 'MaterialIcons', name: 'flag' },
+  'trash.fill': { family: 'MaterialIcons', name: 'delete' },
+  'clock': { family: 'MaterialIcons', name: 'access-time' },
+  'photo.on.rectangle': { family: 'MaterialIcons', name: 'photo-library' },
+  'square.stack.3d.up.slash': { family: 'MaterialIcons', name: 'layers-clear' },
+  'building.2': { family: 'MaterialIcons', name: 'business' },
+  'camera.shutter.button.fill': { family: 'MaterialIcons', name: 'camera' },
+  'photo.on.rectangle.angled': { family: 'MaterialIcons', name: 'photo-library' },
+  'photo.fill': { family: 'MaterialIcons', name: 'photo' },
+  'flame.fill': { family: 'MaterialIcons', name: 'local-fire-department' },
+  'location.fill': { family: 'MaterialIcons', name: 'location-on' },
+  'leaf.fill': { family: 'MaterialIcons', name: 'eco' },
+  'waveform.path.ecg': { family: 'MaterialIcons', name: 'monitor-heart' },
+  'xmark.circle.fill': { family: 'MaterialIcons', name: 'cancel' },
+  'sparkles': { family: 'MaterialIcons', name: 'auto-awesome' },
+  'checkmark.seal': { family: 'MaterialIcons', name: 'verified' },
+  'person.fill.viewfinder': { family: 'MaterialIcons', name: 'person-search' },
+  'arrow.right': { family: 'MaterialIcons', name: 'arrow-forward' },
+  'g.circle.fill': { family: 'FontAwesome6', name: 'google' },
+  'apple.logo': { family: 'FontAwesome6', name: 'apple' },
+  'fork.knife': { family: 'MaterialIcons', name: 'restaurant' },
 } as const;
 
 /**
@@ -114,9 +139,7 @@ export function IconSymbol({
   style?: StyleProp<TextStyle>;
   weight?: SymbolWeight;
 }) {
-  const icon = MAPPING[name];
-
-  if (!icon) return null;
+  const icon = MAPPING[name] || MAPPING['dumbbell.fill'];
 
   // Use switch for better type narrowing
   switch (icon.family) {
