@@ -1,7 +1,7 @@
 import { SocialService } from '@/services/social.service';
 import { Post, Story } from '@/types';
 import { useNavigation as useAppNavigation } from '@/ui-state/navigation-context';
-import { useNavigation } from 'expo-router';
+import { useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
@@ -16,17 +16,12 @@ export function useHomePage() {
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    // Ensure header is visible on Home screen whenever it gets focus
-    useEffect(() => {
-        const unsubscribe = navigation.addListener('focus', () => {
+    // Ensure header is visible on Home screen whenever focused
+    useFocusEffect(
+        useCallback(() => {
             setHideHeader(false);
-        });
-
-        // Also run once on mount
-        setHideHeader(false);
-
-        return unsubscribe;
-    }, [navigation, setHideHeader]);
+        }, [setHideHeader])
+    );
 
     const loadFeed = useCallback(async (isRefresh = false) => {
         try {

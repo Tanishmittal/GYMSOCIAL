@@ -12,7 +12,7 @@ interface SearchBarProps {
     onClear?: () => void;
 }
 
-export function SearchBar({ placeholder, value, onChangeText, onSubmit }: SearchBarProps) {
+export function SearchBar({ placeholder, value, onChangeText, onSubmit, onClear }: SearchBarProps) {
     const router = useRouter();
     const [internalValue, setInternalValue] = useState(value || '');
 

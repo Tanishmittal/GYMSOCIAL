@@ -31,10 +31,17 @@ export function OnboardingPage() {
         setStep,
         loading,
         avatar,
+        pickImage,
         fullName,
         setFullName,
         username,
         checkUsername,
+        bio,
+        setBio,
+        title,
+        setTitle,
+        isTrainer,
+        setIsTrainer,
         selectedGoals,
         setSelectedGoals,
         handleNext,
@@ -55,7 +62,7 @@ export function OnboardingPage() {
                     <Animated.View entering={FadeIn} style={styles.stepContent}>
                         <Text style={styles.stepTitle}>{LABELS.ONBOARDING.STEP_AVATAR}</Text>
                         <View style={styles.avatarSection}>
-                            <TouchableOpacity style={styles.avatarUpload}>
+                            <TouchableOpacity style={styles.avatarUpload} onPress={pickImage}>
                                 {avatar ? (
                                     <Image source={{ uri: avatar }} style={styles.avatarImage} />
                                 ) : (
@@ -95,6 +102,40 @@ export function OnboardingPage() {
                                     autoCapitalize="none"
                                 />
                             </View>
+                            <View style={styles.inputContainer}>
+                                <Text style={styles.label}>TITLE / TAGLINE</Text>
+                                <TextInput
+                                    style={styles.input}
+                                    value={title}
+                                    onChangeText={setTitle}
+                                    placeholder="e.g. Marathon Runner & HIIT Lover"
+                                    placeholderTextColor="#CCC"
+                                />
+                            </View>
+                            <View style={styles.inputContainer}>
+                                <Text style={styles.label}>BIO</Text>
+                                <TextInput
+                                    style={[styles.input, { height: 80, paddingTop: 12 }]}
+                                    value={bio}
+                                    onChangeText={setBio}
+                                    placeholder="Tell the community about yourself..."
+                                    placeholderTextColor="#CCC"
+                                    multiline
+                                />
+                            </View>
+                            <TouchableOpacity
+                                style={[
+                                    styles.goalChip,
+                                    { marginTop: 8, justifyContent: 'center' },
+                                    isTrainer && styles.goalChipSelected
+                                ]}
+                                onPress={() => setIsTrainer(!isTrainer)}
+                            >
+                                <Text style={styles.goalEmoji}>{isTrainer ? '🏋️‍♂️' : '👟'}</Text>
+                                <Text style={[styles.goalLabel, isTrainer && styles.goalLabelSelected]}>
+                                    {isTrainer ? 'I am a Certified Coach / Trainer' : 'I am a Fitness Enthusiast'}
+                                </Text>
+                            </TouchableOpacity>
                         </View>
                     </Animated.View>
                 );

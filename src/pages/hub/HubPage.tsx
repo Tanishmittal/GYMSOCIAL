@@ -3,7 +3,7 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { HubTile } from './_widgets/HubTile';
 import { useHubPage } from './useHubPage';
 
@@ -16,7 +16,6 @@ export function HubPage() {
     const primaryColor = useThemeColor({}, 'primary');
     const secondaryText = useThemeColor({}, 'secondary');
 
-
     const { hasGyms, gymCount, loading } = useHubPage();
 
     return (
@@ -27,10 +26,14 @@ export function HubPage() {
                 activeOpacity={1}
             />
 
-            <View style={[styles.popupContainer, { backgroundColor: cardColor, maxHeight: height * 0.8 }]}>
+            <View style={[
+                styles.popupContainer,
+                { backgroundColor: cardColor, maxHeight: height * 0.85 },
+                isDesktop && { maxWidth: 600, alignSelf: 'center', borderRadius: 24, marginBottom: 'auto', marginTop: 'auto' }
+            ]}>
                 <View style={styles.header}>
                     <View>
-                        <ThemedText type="title" style={styles.headerTitle}>Business Hub</ThemedText>
+                        <ThemedText type="title" style={styles.headerTitle}>Creator Hub</ThemedText>
                         <ThemedText style={{ color: secondaryText }}>Explore more from GymSocial</ThemedText>
                     </View>
                     <TouchableOpacity onPress={() => router.back()} style={styles.closeButton}>
@@ -43,31 +46,20 @@ export function HubPage() {
                     showsVerticalScrollIndicator={false}
                 >
                     <View style={[styles.grid, isDesktop && styles.gridDesktop]}>
-                        {/* Business / Partner */}
+                        <ThemedText type="defaultSemiBold" style={styles.tileTitle}>Business & Gyms</ThemedText>
                         {loading ? (
                             <View style={[styles.tile, { backgroundColor: cardColor, borderColor, opacity: 0.5 }]}>
                                 <ActivityIndicator size="small" color={primaryColor} />
                                 <ThemedText style={{ color: secondaryText }}>Checking business status...</ThemedText>
                             </View>
-                        ) : !hasGyms ? (
-                            <HubTile
-                                icon="building.2.fill"
-                                title="List your gym"
-                                subtitle="List your gym on GymSocial"
-                                onPress={() => {
-                                    router.back();
-                                    router.push('/business/landing');
-                                }}
-                                style={isDesktop ? styles.desktopTile : null}
-                            />
                         ) : (
                             <HubTile
                                 icon="building.2.fill"
-                                title="My Gyms"
-                                subtitle={`Manage active gyms/List new Gyms`}
+                                title={hasGyms ? "Manage Gym Profiles" : "List Your Gym"}
+                                subtitle={hasGyms ? `You manage ${gymCount} gym${gymCount === 1 ? '' : 's'}` : "Create a page for your facility"}
                                 onPress={() => {
                                     router.back();
-                                    router.push('/my-gyms');
+                                    router.push(hasGyms ? '/my-gyms' : '/business/landing');
                                 }}
                                 style={isDesktop ? styles.desktopTile : null}
                             />
@@ -88,7 +80,10 @@ export function HubPage() {
                             icon="book.fill"
                             title="Learn"
                             subtitle="Guides, Tips & Wiki"
-                            onPress={() => { }}
+                            onPress={() => {
+                                router.back();
+                                router.push('/(tabs)/my-fitness');
+                            }}
                             style={isDesktop ? styles.desktopTile : null}
                         />
 
@@ -96,7 +91,9 @@ export function HubPage() {
                             icon="bag.fill"
                             title="Marketplace"
                             subtitle="Gear, Supplements & More"
-                            onPress={() => { }}
+                            onPress={() => {
+                                Alert.alert('Marketplace', 'GymSocial Marketplace is launching soon!');
+                            }}
                             style={isDesktop ? styles.desktopTile : null}
                         />
 
@@ -104,7 +101,10 @@ export function HubPage() {
                             icon="calendar"
                             title="Events"
                             subtitle="Competitions & Meetups"
-                            onPress={() => { }}
+                            onPress={() => {
+                                router.back();
+                                router.push({ pathname: '/event/[id]', params: { id: '1' } });
+                            }}
                             style={isDesktop ? styles.desktopTile : null}
                         />
                     </View>
@@ -157,4 +157,18 @@ const styles = StyleSheet.create({
     desktopTile: {
         width: '48%',
     },
+    tile: {
+        padding: 16,
+        borderRadius: 16,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+    },
+    tileTitle: {
+        fontSize: 18,
+        fontWeight: 'bold',
+        marginTop: 12,
+        marginBottom: 4,
+    }
 });

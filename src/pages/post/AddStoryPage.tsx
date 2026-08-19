@@ -151,5 +151,13 @@ const styles = StyleSheet.create({
         color: '#667085',
         fontSize: 12,
         marginTop: 8,
+    },
+    removeButton: {
+        position: 'absolute',
+        top: 12,
+        right: 12,
+        backgroundColor: 'rgba(0,0,0,0.6)',
+        borderRadius: 20,
+        padding: 8,
     }
 });

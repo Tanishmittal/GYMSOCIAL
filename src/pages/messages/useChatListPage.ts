@@ -1,5 +1,5 @@
 import { useAuth } from '@/services/auth-context';
-import { ConversationItem, MessagesService } from '@/services/messages.service';
+import { ConversationItem, MessageService } from '@/services/message.service';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -20,7 +20,7 @@ export function useChatListPage() {
 
         setLoading(true);
         setError(null);
-        const res = await MessagesService.listConversations(200);
+        const res = await MessageService.listConversations(200);
 
         if (res.error) {
             // @ts-ignore

@@ -1,6 +1,7 @@
 import { DEFAULT_USER_TITLE } from '@/constants/config';
 import { useAuth } from '@/services/auth-context';
 import { AuthService } from '@/services/auth.service';
+import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
@@ -24,6 +25,23 @@ export function useOnboardingPage() {
     const [isTrainer, setIsTrainer] = useState(false);
     const [selectedGoals, setSelectedGoals] = useState<string[]>([]);
 
+    const pickImage = async () => {
+        try {
+            const result = await ImagePicker.launchImageLibraryAsync({
+                mediaTypes: ['images'],
+                allowsEditing: true,
+                aspect: [1, 1],
+                quality: 0.8,
+            });
+
+            if (!result.canceled && result.assets?.[0]?.uri) {
+                setAvatar(result.assets[0].uri);
+            }
+        } catch (e) {
+            console.error('Failed to pick image:', e);
+        }
+    };
+
     const checkUsername = async (val: string) => {
         setUsername(val);
         if (val.length > 2) {
@@ -38,14 +56,18 @@ export function useOnboardingPage() {
         if (!user) return;
         setLoading(true);
         try {
-            const { error } = await AuthService.completeOnboarding(user.id, {
-                full_name: fullName,
-                username: username,
-                avatar_url: avatar || undefined,
-                bio: bio,
-                title: title || DEFAULT_USER_TITLE,
-                is_trainer: isTrainer
-            });
+            const { error } = await AuthService.completeOnboarding(
+                user.id,
+                {
+                    full_name: fullName,
+                    username: username,
+                    avatar_url: avatar || undefined,
+                    bio: bio,
+                    title: title || DEFAULT_USER_TITLE,
+                    is_trainer: isTrainer
+                },
+                selectedGoals
+            );
 
             if (error) throw error;
 
@@ -69,6 +91,7 @@ export function useOnboardingPage() {
         loading,
         avatar,
         setAvatar,
+        pickImage,
         fullName,
         setFullName,
         username,

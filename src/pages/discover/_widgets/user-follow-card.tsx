@@ -1,5 +1,7 @@
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { useAuth } from '@/services/auth-context';
+import { SocialService } from '@/services/social.service';
 import { FollowableUser } from '@/types';
 import { useRouter } from 'expo-router';
 import React from 'react';
@@ -14,7 +16,41 @@ export function UserFollowCard({ user, fullWidth }: UserFollowCardProps) {
     const cardBg = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const secondaryColor = useThemeColor({}, 'secondary');
+    const primaryColor = useThemeColor({}, 'primary');
+    const badgeBg = useThemeColor({}, 'badgeBg');
+    const badgeText = useThemeColor({}, 'badgeText');
     const router = useRouter();
+
+    const { user: authUser } = useAuth();
+    const currentUserId = authUser?.id;
+    const isSelf = currentUserId === user.id;
+
+    const [isFollowing, setIsFollowing] = React.useState(false);
+
+    React.useEffect(() => {
+        let isMounted = true;
+        if (user.id && !isSelf) {
+            SocialService.isFollowing(user.id).then((status) => {
+                if (isMounted) setIsFollowing(status);
+            });
+        }
+        return () => { isMounted = false; };
+    }, [user.id, isSelf]);
+
+    const handleFollow = async (e: any) => {
+        e.stopPropagation();
+        if (!currentUserId || isSelf) return;
+
+        const wasFollowing = isFollowing;
+        setIsFollowing(!wasFollowing);
+
+        const { isFollowing: newState, error } = await SocialService.toggleFollow(user.id);
+        if (error) {
+            setIsFollowing(wasFollowing);
+        } else {
+            setIsFollowing(newState);
+        }
+    };
 
     const handlePress = () => {
         router.push({ pathname: '/user/[id]', params: { id: user.id } });
@@ -35,23 +71,26 @@ export function UserFollowCard({ user, fullWidth }: UserFollowCardProps) {
             />
             <View style={fullWidth ? styles.textContainer : { alignItems: 'center' }}>
                 <ThemedText style={[styles.name, fullWidth && { textAlign: 'left' }]}>{user.name}</ThemedText>
-                <ThemedText style={[styles.mutuals, { color: secondaryColor }, fullWidth && { textAlign: 'left', marginBottom: 0 }]}>
-                    {user.mutualCount} mutual friends
-                </ThemedText>
+                {user.mutualCount ? (
+                    <ThemedText style={[styles.mutuals, { color: secondaryColor }, fullWidth && { textAlign: 'left', marginBottom: 0 }]}>
+                        {user.mutualCount} mutual friends
+                    </ThemedText>
+                ) : null}
             </View>
-            <TouchableOpacity
-                style={[
-                    styles.followButton,
-                    { backgroundColor: '#101828' },
-                    fullWidth && { width: 100, marginBottom: 0 }
-                ]}
-                onPress={(e) => {
-                    e.stopPropagation();
-                    console.log('Follow', user.id);
-                }}
-            >
-                <ThemedText style={styles.followText}>Follow</ThemedText>
-            </TouchableOpacity>
+            {!isSelf && (
+                <TouchableOpacity
+                    style={[
+                        styles.followButton,
+                        { backgroundColor: isFollowing ? badgeBg : primaryColor },
+                        fullWidth && { width: 100, marginBottom: 0 }
+                    ]}
+                    onPress={handleFollow}
+                >
+                    <ThemedText style={[styles.followText, isFollowing && { color: badgeText }]}>
+                        {isFollowing ? 'Following' : 'Follow'}
+                    </ThemedText>
+                </TouchableOpacity>
+            )}
         </TouchableOpacity>
     );
 }

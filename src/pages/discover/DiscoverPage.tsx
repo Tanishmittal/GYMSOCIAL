@@ -10,6 +10,7 @@ import { GymCard } from './_widgets/gym-card';
 import { PersonCard } from './_widgets/person-card';
 import { SearchBar } from './_widgets/search-bar';
 import { SectionHeader } from './_widgets/section-header';
+import { UserFollowCard } from './_widgets/user-follow-card';
 import { WorkoutCard } from './_widgets/workout-card';
 import { FILTERS, useDiscoverPage } from './useDiscoverPage';
 
@@ -52,7 +53,7 @@ export function DiscoverPage() {
                     <ScrollView contentContainerStyle={styles.searchResultContent}>
                         {searchResults.gyms.length > 0 && (
                             <View style={styles.searchSection}>
-                                <SectionHeader title="Gyms" hideSeeAll />
+                                <SectionHeader title="Gyms" />
                                 {searchResults.gyms.map(gym => (
                                     <GymCard key={gym.id} gym={gym} fullWidth />
                                 ))}
@@ -60,7 +61,7 @@ export function DiscoverPage() {
                         )}
                         {searchResults.users.length > 0 && (
                             <View style={styles.searchSection}>
-                                <SectionHeader title="Users" hideSeeAll />
+                                <SectionHeader title="Users" />
                                 {searchResults.users.map(user => (
                                     <UserFollowCard key={user.id} user={user} fullWidth />
                                 ))}

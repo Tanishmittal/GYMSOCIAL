@@ -7,7 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 
 export default function PostFeedScreen() {
-    const { userId, gymId, initialPostId } = useLocalSearchParams<{ userId?: string; gymId?: string; initialPostId?: string }>();
+    const { userId, gymId, isSaved, initialPostId } = useLocalSearchParams<{ userId?: string; gymId?: string; isSaved?: string; initialPostId?: string }>();
     const [posts, setPosts] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -18,7 +18,9 @@ export default function PostFeedScreen() {
     const loadPosts = async () => {
         setLoading(true);
         let response;
-        if (userId) {
+        if (isSaved === 'true') {
+            response = await SocialService.getSavedPosts(userId);
+        } else if (userId) {
             response = await SocialService.getUserPosts(userId, 50);
         } else if (gymId) {
             response = await SocialService.getGymPosts(gymId, 50);
@@ -42,7 +44,7 @@ export default function PostFeedScreen() {
 
     useEffect(() => {
         loadPosts();
-    }, [userId, gymId]);
+    }, [userId, gymId, isSaved]);
 
     const handleRefresh = async () => {
         setRefreshing(true);

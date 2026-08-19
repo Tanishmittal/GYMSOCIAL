@@ -8,7 +8,7 @@ export function useLogNutritionPage() {
     const router = useRouter();
     const { user } = useAuth();
 
-    const [waterGlasses, setWaterGlasses] = useState(4);
+    const [waterGlasses, setWaterGlassesState] = useState(4);
     const [meals, setMeals] = useState<MealLog[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -19,13 +19,34 @@ export function useLogNutritionPage() {
 
         const loadNutrition = async () => {
             setLoading(true);
-            const { data } = await NutritionService.getDailyLogs(user.id, today);
-            if (data) setMeals(data);
+            const [logsRes, metricsRes] = await Promise.all([
+                NutritionService.getDailyLogs(user.id, today),
+                NutritionService.getDailyMetrics(user.id, today)
+            ]);
+
+            if (logsRes.data) setMeals(logsRes.data);
+            if (metricsRes.data && metricsRes.data.water_intake !== undefined) {
+                const glasses = Math.round(metricsRes.data.water_intake / 250);
+                setWaterGlassesState(glasses);
+            }
             setLoading(false);
         };
 
         loadNutrition();
     }, [user, today]);
+
+    const setWaterGlasses = (newGlasses: number) => {
+        const val = Math.max(0, newGlasses);
+        setWaterGlassesState(val);
+        if (user) {
+            NutritionService.setWaterIntake(user.id, today, val * 250);
+        }
+    };
+
+    const handleDeleteMeal = async (mealId: string) => {
+        setMeals(prev => prev.filter(m => m.id !== mealId));
+        await NutritionService.deleteMeal(mealId);
+    };
 
     const stats = useMemo(() => {
         return meals.reduce((acc, log) => ({
@@ -47,6 +68,7 @@ export function useLogNutritionPage() {
         stats,
         targetCals,
         remainingCals,
+        handleDeleteMeal,
         handleDone: () => router.back(),
         handleCancel: () => router.back(),
         refreshMeals: async () => {

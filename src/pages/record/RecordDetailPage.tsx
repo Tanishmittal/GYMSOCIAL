@@ -15,6 +15,16 @@ export function RecordDetailPage() {
     const borderColor = useThemeColor({}, 'border');
     const cardBg = useThemeColor({}, 'card');
 
+    const maxWeightVal = history.length > 0 ? Math.max(...history.map(h => h.weightVal || 0), 0) : 0;
+    const est1RMVal = history.length > 0 ? Math.max(...history.map(h => Math.round((h.weightVal || 0) * 1.12)), 0) : 0;
+
+    // Scale history points for graph (chronological order)
+    const graphData = history.length > 0
+        ? [...history].reverse().slice(-6).map(h => {
+            return maxWeightVal > 0 ? Math.max(20, Math.round(((h.weightVal || 0) / maxWeightVal) * 100)) : 40;
+        })
+        : [40, 55, 60, 70, 80, 95];
+
     return (
         <ThemedView style={styles.container}>
             <ScreenHeader
@@ -27,11 +37,11 @@ export function RecordDetailPage() {
                 {/* Visual Chart Placeholder */}
                 <View style={[styles.chartContainer, { backgroundColor: cardBg, borderColor }]}>
                     <View style={styles.chartHeader}>
-                        <ThemedText style={styles.chartTitle}>Progress over 3 months</ThemedText>
+                        <ThemedText style={styles.chartTitle}>Progress over time</ThemedText>
                         <ThemedText style={[styles.chartSub, { color: secondaryColor }]}>Max Weight (lbs)</ThemedText>
                     </View>
 
-                    {/* Mock Graph Implementation */}
+                    {/* Dynamic Graph Implementation */}
                     <View style={styles.mockGraph}>
                         <View style={styles.mockGraphLines}>
                             {[...Array(5)].map((_, i) => (
@@ -39,8 +49,7 @@ export function RecordDetailPage() {
                             ))}
                         </View>
                         <View style={styles.mockGraphPoints}>
-                            {/* Visual representation of an upward trend */}
-                            {[40, 60, 55, 75, 70, 90].map((h, i) => (
+                            {graphData.map((h, i) => (
                                 <View key={i} style={styles.graphColumn}>
                                     <View style={[styles.graphPoint, { height: `${h}%`, backgroundColor: accentColor }]} />
                                 </View>
@@ -53,34 +62,42 @@ export function RecordDetailPage() {
                 <View style={styles.pbRow}>
                     <View style={[styles.pbCard, { backgroundColor: cardBg, borderColor }]}>
                         <ThemedText style={[styles.pbLabel, { color: secondaryColor }]}>MAX WEIGHT</ThemedText>
-                        <ThemedText style={styles.pbValue}>245 lbs</ThemedText>
+                        <ThemedText style={styles.pbValue}>{maxWeightVal > 0 ? `${maxWeightVal} lbs` : '0 lbs'}</ThemedText>
                     </View>
                     <View style={[styles.pbCard, { backgroundColor: cardBg, borderColor }]}>
                         <ThemedText style={[styles.pbLabel, { color: secondaryColor }]}>EST. 1RM</ThemedText>
-                        <ThemedText style={styles.pbValue}>262 lbs</ThemedText>
+                        <ThemedText style={styles.pbValue}>{est1RMVal > 0 ? `${est1RMVal} lbs` : '0 lbs'}</ThemedText>
                     </View>
                 </View>
 
                 {/* History List */}
                 <View style={styles.historySection}>
                     <ThemedText style={styles.sectionTitle}>History</ThemedText>
-                    {history.map((item, index) => (
-                        <View key={index} style={[styles.historyItem, { borderBottomColor: borderColor }]}>
-                            <View>
-                                <ThemedText style={styles.historyDate}>{item.date}</ThemedText>
-                                <ThemedText style={[styles.historyVolume, { color: secondaryColor }]}>Volume: {item.volume}</ThemedText>
-                            </View>
-                            <View style={styles.historyRight}>
-                                {item.pr && (
-                                    <View style={styles.prBadge}>
-                                        <IconSymbol name="bolt.fill" size={10} color="#FDB022" />
-                                        <ThemedText style={styles.prBadgeText}>PR</ThemedText>
-                                    </View>
-                                )}
-                                <ThemedText style={styles.historyWeight}>{item.weight}</ThemedText>
-                            </View>
+                    {history.length === 0 ? (
+                        <View style={{ paddingVertical: 20, alignItems: 'center' }}>
+                            <ThemedText style={{ color: secondaryColor }}>
+                                No logged history for this exercise yet.
+                            </ThemedText>
                         </View>
-                    ))}
+                    ) : (
+                        history.map((item, index) => (
+                            <View key={index} style={[styles.historyItem, { borderBottomColor: borderColor }]}>
+                                <View>
+                                    <ThemedText style={styles.historyDate}>{item.date}</ThemedText>
+                                    <ThemedText style={[styles.historyVolume, { color: secondaryColor }]}>Volume: {item.volume}</ThemedText>
+                                </View>
+                                <View style={styles.historyRight}>
+                                    {item.pr && (
+                                        <View style={styles.prBadge}>
+                                            <IconSymbol name="bolt.fill" size={10} color="#FDB022" />
+                                            <ThemedText style={styles.prBadgeText}>PR</ThemedText>
+                                        </View>
+                                    )}
+                                    <ThemedText style={styles.historyWeight}>{item.weight}</ThemedText>
+                                </View>
+                            </View>
+                        ))
+                    )}
                 </View>
             </ScrollView>
         </ThemedView>

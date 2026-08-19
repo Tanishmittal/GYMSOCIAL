@@ -1,4 +1,5 @@
 import { IconSymbol } from '@/elements/icon-symbol';
+import { useAuth } from '@/services/auth-context';
 import { useRouter } from 'expo-router';
 import React from 'react';
 import { Platform, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
@@ -8,12 +9,12 @@ import { LANDING_THEME } from './constants';
 
 export function Header({ onLoginClick }: { onLoginClick?: (mode?: 'login' | 'signup') => void }) {
     const router = useRouter();
+    const { user } = useAuth();
     const { width } = useWindowDimensions();
     const insets = useSafeAreaInsets();
     const isDesktop = width >= 768;
 
-    // Mock Auth State - in a real app this would come from a context
-    const isAuthenticated = false;
+    const isAuthenticated = !!user;
 
     const contentContainerStyle = {
         paddingTop: insets.top + 20,
@@ -47,7 +48,7 @@ export function Header({ onLoginClick }: { onLoginClick?: (mode?: 'login' | 'sig
                     {isAuthenticated ? (
                         <TouchableOpacity
                             style={styles.profileBtn}
-                            onPress={() => router.push('/(tabs)/home')}
+                            onPress={() => router.push('/(tabs)/home' as any)}
                         >
                             <View style={styles.avatarPlaceholder} />
                             {isDesktop && <Text style={styles.profileName}>Hi, Alex</Text>}

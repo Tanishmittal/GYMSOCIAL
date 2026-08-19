@@ -156,7 +156,7 @@ export function CreateGymPage() {
                         // Assuming we have GymService imported (we need to check imports)
                         // And router to navigate back
                         const { GymService } = require('@/services/gym.service');
-                        const result = await GymService.deleteGym(formData.id); // We need ID from formData or hook
+                        const result = await GymService.deleteGym((formData as any).id);
                         // Wait, formData might not have ID directly if it's form data type. 
                         // Let's check useCreateGymPage for ID access.
                     }
@@ -323,7 +323,7 @@ export function CreateGymPage() {
                             borderColor={borderColor}
                             cardColor={cardColor}
                             secondaryText={secondaryText}
-                            renderItem={(item: string, index: number) => (
+                            renderItem={(item: any, index: number) => (
                                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
                                     <View>
                                         <ThemedText style={{ fontWeight: 'bold' }}>{item.name}</ThemedText>
@@ -417,7 +417,7 @@ export function CreateGymPage() {
                             borderColor={borderColor}
                             cardColor={cardColor}
                             secondaryText={secondaryText}
-                            renderItem={(item: string, index: number) => (
+                            renderItem={(item: any, index: number) => (
                                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', width: '100%' }}>
                                     <View style={{ flex: 1, paddingRight: 8 }}>
                                         <ThemedText style={{ fontWeight: 'bold' }}>Q: {item.question}</ThemedText>
@@ -462,7 +462,7 @@ export function CreateGymPage() {
                         <ThemedText style={styles.headerTitle}>Preview Profile</ThemedText>
                         <TouchableOpacity onPress={handleSubmit}><ThemedText style={{ color: primaryColor, fontWeight: 'bold' }}>{isLastStep ? 'Publish' : 'Save'}</ThemedText></TouchableOpacity>
                     </View>
-                    <GymProfileContent data={getPreviewData()} />
+                    <GymProfileContent data={{ ...getPreviewData(), imageUrl: getPreviewData().headerUrl || '', distance: '0 mi', tags: ['Gym'], equipment: (getPreviewData().equipment || []).map((e: any) => typeof e === 'string' ? e : e.name || '') }} />
                 </ThemedView>
             </AppShell>
         );

@@ -140,7 +140,7 @@ export function BusinessLandingPage() {
                             title="Active Members"
                             subtitle="1,240 Healthy"
                             icon="person.2.fill"
-                            color="#8B5CF6"
+                            color="#06B6D4"
                             style={{ top: '45%', right: '-25%' }}
                             anim={floatAnim2}
                         />
@@ -177,8 +177,8 @@ export function BusinessLandingPage() {
                         </View>
 
                         <View style={styles.featureItem}>
-                            <View style={[styles.iconBox, { backgroundColor: '#F3E8FF' }]}>
-                                <IconSymbol name="bolt.fill" size={24} color="#A855F7" />
+                            <View style={[styles.iconBox, { backgroundColor: '#CFFAFE' }]}>
+                                <IconSymbol name="bolt.fill" size={24} color="#0891B2" />
                             </View>
                             <ThemedText type="defaultSemiBold">Live Analytics</ThemedText>
                             <ThemedText style={[styles.featureDesc, { color: secondaryText }]}>Real-time data on gym usage and growth.</ThemedText>
@@ -208,7 +208,7 @@ export function BusinessLandingPage() {
             </ScrollView>
 
             {/* Bottom Floating CTA */}
-            <Animated.View style={[styles.bottomBar, { opacity: footerOpacity, pointerEvents: footerOpacity === 0 ? 'none' : 'auto' } as any]}>
+            <Animated.View style={[styles.bottomBar, { opacity: footerOpacity, pointerEvents: (footerOpacity as any) === 0 ? 'none' : 'auto' } as any]}>
                 <TouchableOpacity
                     style={[styles.footerCta, { backgroundColor: primaryColor }]}
                     onPress={() => router.push('/create-gym')}

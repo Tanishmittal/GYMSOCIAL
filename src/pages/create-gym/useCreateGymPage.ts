@@ -281,8 +281,8 @@ export function useCreateGymPage() {
             classesCount: Array.isArray(formData.classes) ? formData.classes.length : 0,
             owner: userProfile ? { id: userProfile.id, name: userProfile.name } : undefined,
 
-            logoUrl: formData.logoUrl || 'https://via.placeholder.com/150',
-            headerUrl: formData.headerUrl || 'https://via.placeholder.com/1000x400',
+            logoUrl: formData.logoUrl || 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=200&auto=format&fit=crop&q=80',
+            headerUrl: formData.headerUrl || 'https://images.unsplash.com/photo-1540497077202-7c8a3999166f?w=1200&auto=format&fit=crop&q=80',
             gallery: Array.isArray(formData.gallery) && formData.gallery.length > 0 ? formData.gallery : [],
 
             pricing: (formData.pricing || []).map((p, i) => ({
@@ -309,7 +309,7 @@ export function useCreateGymPage() {
             amenities: (formData.amenities || []).map((a, i) => ({ id: `a-${i}`, name: a, icon: 'star' })),
             equipment: (formData.equipment || []).map((e, i) => ({ id: `e-${i}`, name: e, count: 'x1' })),
 
-            trainers: (formData.trainers || []).map((t, i) => ({ id: i, name: t, avatar: 'https://i.pravatar.cc/150', specialty: 'Trainer' })),
+            trainers: (formData.trainers || []).map((t, i) => ({ id: i, name: t, avatar: 'https://images.unsplash.com/photo-1568602471122-7832951cc4c5?w=150&auto=format&fit=crop&q=80', specialty: 'Trainer' })),
             members: [],
             events: (formData.events || []).map((e, i) => {
                 const parts = e.split('-');
@@ -317,7 +317,7 @@ export function useCreateGymPage() {
                     id: `ev-${i}`,
                     title: parts[0]?.trim() || e,
                     date: parts[1]?.trim() || 'Upcoming',
-                    imageUrl: 'https://via.placeholder.com/600x400'
+                    imageUrl: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=600&auto=format&fit=crop&q=80'
                 };
             }),
 
@@ -350,7 +350,6 @@ export function useCreateGymPage() {
         updateField,
         toggleSelection,
         getPreviewData,
-        isEditMode,
         isEditMode,
         isLoading,
         handleDelete,

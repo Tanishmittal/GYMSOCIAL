@@ -1,28 +1,37 @@
 import { ProfileService } from '@/services/profile.service';
+import { SocialService } from '@/services/social.service';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 export function useUserProfilePage() {
     const { id } = useLocalSearchParams();
+    const targetUserId = (Array.isArray(id) ? id[0] : id) || '';
     const router = useRouter();
     const [userData, setUserData] = useState<any>(null);
     const [loading, setLoading] = useState(true);
+    const [isFollowing, setIsFollowing] = useState(false);
 
     const loadProfile = useCallback(async () => {
-        if (!id) return;
+        if (!targetUserId) return;
         setLoading(true);
         try {
-            const { data, error } = await ProfileService.getProfileDetails(id as string);
-            if (data) {
+            const [profileRes, followStatus] = await Promise.all([
+                ProfileService.getProfileDetails(targetUserId),
+                SocialService.isFollowing(targetUserId)
+            ]);
+
+            setIsFollowing(followStatus);
+
+            if (profileRes.data) {
                 setUserData({
-                    name: data.fullName,
-                    username: data.username ? `@${data.username}` : '@',
-                    avatar: data.avatarUrl,
-                    title: data.title,
-                    bio: data.bio,
-                    followers: String(data.followersCount),
-                    following: String(data.followingCount),
-                    isVerified: data.isVerified,
+                    name: profileRes.data.fullName,
+                    username: profileRes.data.username ? `@${profileRes.data.username}` : '@',
+                    avatar: profileRes.data.avatarUrl,
+                    title: profileRes.data.title,
+                    bio: profileRes.data.bio,
+                    followers: String(profileRes.data.followersCount),
+                    following: String(profileRes.data.followingCount),
+                    isVerified: profileRes.data.isVerified,
                 });
             }
         } catch (err: any) {
@@ -30,7 +39,7 @@ export function useUserProfilePage() {
         } finally {
             setLoading(false);
         }
-    }, [id]);
+    }, [targetUserId]);
 
     // Refresh on focus
     useFocusEffect(
@@ -39,11 +48,26 @@ export function useUserProfilePage() {
         }, [loadProfile])
     );
 
+    const handleFollow = async () => {
+        if (!targetUserId) return;
+        const wasFollowing = isFollowing;
+        setIsFollowing(!wasFollowing);
+
+        const { isFollowing: newState, error } = await SocialService.toggleFollow(targetUserId);
+        if (error) {
+            setIsFollowing(wasFollowing);
+        } else {
+            setIsFollowing(newState);
+            loadProfile();
+        }
+    };
+
     return {
-        id,
+        id: targetUserId,
         userData,
         loading,
-        handleFollow: () => console.log('Follow', id),
-        handleMessage: () => router.push({ pathname: '/messages/[id]', params: { id: id as string } }),
+        isFollowing,
+        handleFollow,
+        handleMessage: () => router.push({ pathname: '/messages/[id]', params: { id: targetUserId } }),
     };
 }

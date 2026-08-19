@@ -4,7 +4,6 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { AppShell } from '@/layouts/AppShell';
-import { AchievementBadges } from '@/widgets/profile/achievement-badges';
 import { PersonalRecords } from '@/widgets/profile/personal-records';
 import { ProfileInfo } from '@/widgets/profile/profile-info';
 import { PostGrid } from '@/widgets/shared/post-grid';
@@ -96,7 +95,6 @@ export function ProfilePage() {
                     isOwner={true}
                     onEditProfile={() => router.push('/edit-profile')}
                 />
-                <AchievementBadges userId={user.id} />
                 <PersonalRecords userId={user.id} />
                 <PostGrid userId={user.id} />
             </ScrollView>

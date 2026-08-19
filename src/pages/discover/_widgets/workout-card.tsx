@@ -28,7 +28,7 @@ export function WorkoutCard({ workout, fullWidth }: WorkoutCardProps) {
             ]}
             onPress={handlePress}
         >
-            <Image source={{ uri: workout.imageUrl }} style={styles.image} />
+            <Image source={{ uri: (workout as any).imageUrl || workout.image || '' }} style={styles.image} />
             <LinearGradient
                 colors={['transparent', 'rgba(0,0,0,0.8)']}
                 style={styles.overlay}

@@ -18,6 +18,7 @@ export function BookGymPage() {
         setSelectedTime,
         isSubmitting,
         isSuccess,
+        gymInfo,
         handleConfirm,
         handleCancel,
         handleDone,
@@ -31,6 +32,10 @@ export function BookGymPage() {
     const borderColor = useThemeColor({}, 'border');
     const secondaryText = '#667085';
 
+    const gymDisplayName = gymInfo?.name || 'GymSocial Partner Gym';
+    const gymDisplayAddress = gymInfo?.address || 'Verified Location';
+    const gymDisplayImage = gymInfo?.imageUrl || 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=200';
+
     if (isSuccess) {
         const selectedDayData = UPCOMING_DAYS.find(d => d.full === selectedDate);
         return (
@@ -41,10 +46,14 @@ export function BookGymPage() {
                     </View>
                     <ThemedText style={styles.successTitle}>Booking Confirmed!</ThemedText>
                     <ThemedText style={styles.successSubtext}>
-                        You&apos;re all set for your session at Iron Peak Fitness.
+                        You&apos;re all set for your session at {gymDisplayName}.
                     </ThemedText>
 
                     <View style={[styles.summaryCard, { backgroundColor: cardColor, borderColor }]}>
+                        <View style={styles.summaryRow}>
+                            <ThemedText style={styles.summaryLabel}>Gym</ThemedText>
+                            <ThemedText style={styles.summaryValue}>{gymDisplayName}</ThemedText>
+                        </View>
                         <View style={styles.summaryRow}>
                             <ThemedText style={styles.summaryLabel}>Date</ThemedText>
                             <ThemedText style={styles.summaryValue}>
@@ -67,7 +76,7 @@ export function BookGymPage() {
                         style={[styles.doneButton, { backgroundColor: '#101828' }]}
                         onPress={handleDone}
                     >
-                        <ThemedText style={styles.doneButtonText}>Back to Profile</ThemedText>
+                        <ThemedText style={styles.doneButtonText}>Done</ThemedText>
                     </TouchableOpacity>
                 </View>
             </ThemedView>
@@ -85,12 +94,12 @@ export function BookGymPage() {
                 {/* Gym Info Mini Card */}
                 <View style={[styles.gymMiniCard, { backgroundColor: cardColor, borderColor }]}>
                     <Image
-                        source={{ uri: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=200' }}
+                        source={{ uri: gymDisplayImage }}
                         style={styles.gymLogo}
                     />
                     <View style={styles.gymTextInfo}>
-                        <ThemedText style={styles.gymName}>Iron Peak Fitness</ThemedText>
-                        <ThemedText style={styles.gymLoc}>Downtown Los Angeles, CA</ThemedText>
+                        <ThemedText style={styles.gymName}>{gymDisplayName}</ThemedText>
+                        <ThemedText style={styles.gymLoc}>{gymDisplayAddress}</ThemedText>
                     </View>
                 </View>
 

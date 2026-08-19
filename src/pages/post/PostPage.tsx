@@ -54,10 +54,14 @@ export function PostPage() {
     const cardBg = useThemeColor({}, 'card');
     const border = useThemeColor({}, 'border');
     const accentColor = useThemeColor({}, 'accent');
-    const surfaceColor = useThemeColor({}, 'surface');
+    const surfaceColor = useThemeColor({}, 'card');
     const primaryColor = useThemeColor({}, 'primary');
 
     const [showLocationInput, setShowLocationInput] = useState(false);
+    const [showWorkoutInput, setShowWorkoutInput] = useState(false);
+    const [taggedWorkout, setTaggedWorkout] = useState('');
+    const [showPeopleInput, setShowPeopleInput] = useState(false);
+    const [taggedPeople, setTaggedPeople] = useState('');
     const [isIdentityModalVisible, setIsIdentityModalVisible] = useState(false);
 
     // Get selected gym data if any
@@ -108,9 +112,8 @@ export function PostPage() {
                     {
                         label: isLoading ? `${Math.round(uploadProgress * 100)}%` : 'Share',
                         onPress: handleSave,
-                        kind: 'primary',
-                        disabled: isLoading
-                    }
+                        kind: 'primary'
+                    } as any
                 ]}
             />
 
@@ -222,9 +225,22 @@ export function PostPage() {
                         <SettingRow
                             icon="dumbbell.fill"
                             title="Tag Workout"
-                            value="Select Session"
-                            onPress={() => { }}
+                            value={taggedWorkout || "Select Session"}
+                            onPress={() => setShowWorkoutInput(!showWorkoutInput)}
                         />
+
+                        {showWorkoutInput && (
+                            <View style={[styles.inlineInput, { borderBottomColor: border }]}>
+                                <TextInput
+                                    style={[styles.smallInput, { color: textColor }]}
+                                    placeholder="e.g. Heavy Leg Day / 5x5 Squats"
+                                    placeholderTextColor={secondaryColor}
+                                    value={taggedWorkout}
+                                    onChangeText={setTaggedWorkout}
+                                    autoFocus
+                                />
+                            </View>
+                        )}
 
                         <SettingRow
                             icon="star.fill"
@@ -237,8 +253,22 @@ export function PostPage() {
                         <SettingRow
                             icon="person.2.fill"
                             title="Tag People"
-                            onPress={() => { }}
+                            value={taggedPeople || "Add Friends"}
+                            onPress={() => setShowPeopleInput(!showPeopleInput)}
                         />
+
+                        {showPeopleInput && (
+                            <View style={[styles.inlineInput, { borderBottomColor: border }]}>
+                                <TextInput
+                                    style={[styles.smallInput, { color: textColor }]}
+                                    placeholder="e.g. @sarah @marcus"
+                                    placeholderTextColor={secondaryColor}
+                                    value={taggedPeople}
+                                    onChangeText={setTaggedPeople}
+                                    autoFocus
+                                />
+                            </View>
+                        )}
                     </View>
 
                     {isLoading && (

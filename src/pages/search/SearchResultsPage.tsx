@@ -43,33 +43,55 @@ export function SearchResultsPage() {
 
     useEffect(() => {
         const fetchResults = async () => {
-            if (!q) return;
+            if (!q || !q.trim()) {
+                setLoading(false);
+                return;
+            }
             setLoading(true);
 
-            const [gymsRes, trainersRes, peopleRes, workoutsRes] = await Promise.all([
-                GymService.searchGyms(q),
-                ProfileService.getFeaturedTrainers(10),
-                ProfileService.searchUsers(q),
-                FitnessService.getPopularWorkouts(10),
-            ]);
+            try {
+                const normalizedQ = q.trim().toLowerCase();
+                const [gymsRes, trainersRes, peopleRes, workoutsRes] = await Promise.all([
+                    GymService.searchGyms(q.trim()),
+                    ProfileService.getFeaturedTrainers(undefined, 20),
+                    ProfileService.searchUsers(q.trim()),
+                    FitnessService.getPopularWorkouts(20),
+                ]);
 
-            setResults({
-                gyms: gymsRes.data || [],
-                trainers: trainersRes.data || [],
-                people: peopleRes.data || [],
-                workouts: workoutsRes.data || [],
-            });
-            setLoading(false);
+                const filteredTrainers = (trainersRes.data || []).filter((t: any) =>
+                    t.name?.toLowerCase().includes(normalizedQ) ||
+                    t.specialty?.toLowerCase().includes(normalizedQ) ||
+                    t.bio?.toLowerCase().includes(normalizedQ)
+                );
+
+                const filteredWorkouts = (workoutsRes.data || []).filter((w: any) =>
+                    w.title?.toLowerCase().includes(normalizedQ) ||
+                    w.description?.toLowerCase().includes(normalizedQ) ||
+                    w.category?.toLowerCase().includes(normalizedQ)
+                );
+
+                setResults({
+                    gyms: gymsRes.data || [],
+                    trainers: filteredTrainers,
+                    people: peopleRes.data || [],
+                    workouts: filteredWorkouts,
+                });
+            } catch (err) {
+                console.error('Search failed:', err);
+            } finally {
+                setLoading(false);
+            }
         };
 
         fetchResults();
     }, [q]);
 
-    const totalResults =
-        results.gyms.length +
-        results.trainers.length +
-        results.people.length +
-        results.workouts.length;
+    const hasResults =
+        (activeTab === 'All' && (results.gyms.length > 0 || results.trainers.length > 0 || results.people.length > 0 || results.workouts.length > 0)) ||
+        (activeTab === 'Gyms' && results.gyms.length > 0) ||
+        (activeTab === 'Trainers' && results.trainers.length > 0) ||
+        (activeTab === 'People' && results.people.length > 0) ||
+        (activeTab === 'Workouts' && results.workouts.length > 0);
 
     return (
         <ThemedView style={styles.container}>
@@ -105,71 +127,70 @@ export function SearchResultsPage() {
                 <View style={styles.loading}>
                     <ActivityIndicator size="large" color={primaryColor} />
                 </View>
+            ) : !hasResults ? (
+                <View style={styles.emptyState}>
+                    <ThemedText style={styles.emptyTitle}>No Results Found</ThemedText>
+                    <ThemedText style={[styles.emptyText, { color: secondaryColor }]}>
+                        We couldn&apos;t find any {activeTab === 'All' ? 'matches' : activeTab.toLowerCase()} for &quot;{q}&quot;.
+                    </ThemedText>
+                </View>
             ) : (
                 <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-                    {totalResults === 0 ? (
-                        <View style={styles.emptyState}>
-                            <ThemedText style={styles.emptyTitle}>No results found</ThemedText>
-                            <ThemedText style={[styles.emptyText, { color: secondaryColor }]}>
-                                Try a different search term
-                            </ThemedText>
+                    {/* Gyms Section */}
+                    {(activeTab === 'All' || activeTab === 'Gyms') && results.gyms.length > 0 && (
+                        <View style={styles.section}>
+                            <ThemedText style={styles.sectionTitle}>Gyms ({results.gyms.length})</ThemedText>
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                                {results.gyms.map((gym: any) => (
+                                    <GymCard key={gym.id} gym={gym} />
+                                ))}
+                            </ScrollView>
                         </View>
-                    ) : (
-                        <>
-                            {/* Gyms Section */}
-                            {(activeTab === 'All' || activeTab === 'Gyms') && results.gyms.length > 0 && (
-                                <View style={styles.section}>
-                                    <ThemedText style={styles.sectionTitle}>Gyms</ThemedText>
-                                    {results.gyms.map((gym) => (
-                                        <GymCard key={gym.id} gym={gym} />
-                                    ))}
-                                </View>
-                            )}
+                    )}
 
-                            {/* Trainers Section */}
-                            {(activeTab === 'All' || activeTab === 'Trainers') && results.trainers.length > 0 && (
-                                <View style={styles.section}>
-                                    <ThemedText style={styles.sectionTitle}>Trainers</ThemedText>
-                                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                                        {results.trainers.map((trainer) => (
-                                            <TrainerCard key={trainer.id} trainer={trainer} />
-                                        ))}
-                                    </ScrollView>
-                                </View>
-                            )}
+                    {/* Trainers Section */}
+                    {(activeTab === 'All' || activeTab === 'Trainers') && results.trainers.length > 0 && (
+                        <View style={styles.section}>
+                            <ThemedText style={styles.sectionTitle}>Trainers ({results.trainers.length})</ThemedText>
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                                {results.trainers.map((trainer: any) => (
+                                    <TrainerCard key={trainer.id} trainer={trainer} />
+                                ))}
+                            </ScrollView>
+                        </View>
+                    )}
 
-                            {/* People Section */}
-                            {(activeTab === 'All' || activeTab === 'People') && results.people.length > 0 && (
-                                <View style={styles.section}>
-                                    <ThemedText style={styles.sectionTitle}>People</ThemedText>
-                                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                                        {results.people.map((user: any) => (
-                                            <UserFollowCard
-                                                key={user.id}
-                                                user={{
-                                                    id: user.id,
-                                                    name: user.full_name || user.username || 'User',
-                                                    avatar: user.avatar_url || '',
-                                                    mutualCount: 0
-                                                }}
-                                            />
-                                        ))}
-                                    </ScrollView>
-                                </View>
-                            )}
+                    {/* People Section */}
+                    {(activeTab === 'All' || activeTab === 'People') && results.people.length > 0 && (
+                        <View style={styles.section}>
+                            <ThemedText style={styles.sectionTitle}>People ({results.people.length})</ThemedText>
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                                {results.people.map((user: any) => (
+                                    <UserFollowCard
+                                        key={user.id}
+                                        user={{
+                                            id: user.id,
+                                            name: user.full_name || user.username || 'User',
+                                            avatar: user.avatar_url || '',
+                                            isTrainer: user.is_trainer ?? false,
+                                            mutualCount: 0
+                                        }}
+                                    />
+                                ))}
+                            </ScrollView>
+                        </View>
+                    )}
 
-                            {/* Workouts Section */}
-                            {(activeTab === 'All' || activeTab === 'Workouts') && results.workouts.length > 0 && (
-                                <View style={styles.section}>
-                                    <ThemedText style={styles.sectionTitle}>Workouts</ThemedText>
-                                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                                        {results.workouts.map((workout) => (
-                                            <WorkoutCard key={workout.id} workout={workout} />
-                                        ))}
-                                    </ScrollView>
-                                </View>
-                            )}
-                        </>
+                    {/* Workouts Section */}
+                    {(activeTab === 'All' || activeTab === 'Workouts') && results.workouts.length > 0 && (
+                        <View style={styles.section}>
+                            <ThemedText style={styles.sectionTitle}>Workouts ({results.workouts.length})</ThemedText>
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                                {results.workouts.map((workout: any) => (
+                                    <WorkoutCard key={workout.id} workout={workout} />
+                                ))}
+                            </ScrollView>
+                        </View>
                     )}
                 </ScrollView>
             )}

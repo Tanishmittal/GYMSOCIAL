@@ -151,7 +151,7 @@ export function TrainerLandingPage() {
                             title="New Message"
                             subtitle="John: Booking confirmed"
                             icon="bubble.left.fill"
-                            color="#8B5CF6"
+                            color="#06B6D4"
                             style={{ bottom: '15%', left: '-10%' }}
                             anim={floatAnim3}
                         />
@@ -172,8 +172,8 @@ export function TrainerLandingPage() {
                         </View>
 
                         <View style={styles.featureItem}>
-                            <View style={[styles.iconBox, { backgroundColor: '#F5F3FF' }]}>
-                                <IconSymbol name="person.fill.viewfinder" size={24} color="#8B5CF6" />
+                            <View style={[styles.iconBox, { backgroundColor: '#CFFAFE' }]}>
+                                <IconSymbol name="person.fill.viewfinder" size={24} color="#0891B2" />
                             </View>
                             <ThemedText type="defaultSemiBold">Client Leads</ThemedText>
                             <ThemedText style={[styles.featureDesc, { color: secondaryText }]}>Get discovered by members looking for your specific expertise.</ThemedText>
@@ -196,7 +196,7 @@ export function TrainerLandingPage() {
                         <ThemedText style={{ color: '#0EA5E9', marginBottom: 8, fontWeight: 'bold' }}>GET VERIFIED</ThemedText>
                         <ThemedText style={{ color: '#FFF', fontSize: 24, fontWeight: 'bold' }}>Verify your Credentials</ThemedText>
                         <ThemedText style={{ color: '#D1D5DB', marginTop: 12, lineHeight: 22 }}>
-                            Standard verification is free. We'll review your certifications and background to ensure the highest community standards.
+                            Standard verification is free. We&apos;ll review your certifications and background to ensure the highest community standards.
                         </ThemedText>
                         <TouchableOpacity
                             style={[styles.pricingCta, { backgroundColor: '#0EA5E9' }]}
@@ -211,7 +211,7 @@ export function TrainerLandingPage() {
             </ScrollView>
 
             {/* Bottom Floating CTA */}
-            <Animated.View style={[styles.bottomBar, { opacity: footerOpacity, pointerEvents: footerOpacity === 0 ? 'none' : 'auto' } as any]}>
+            <Animated.View style={[styles.bottomBar, { opacity: footerOpacity, pointerEvents: (footerOpacity as any) === 0 ? 'none' : 'auto' } as any]}>
                 <TouchableOpacity
                     style={[styles.footerCta, { backgroundColor: '#0EA5E9' }]}
                     onPress={() => { /* Start Verification Flow */ }}

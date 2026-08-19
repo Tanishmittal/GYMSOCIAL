@@ -3,8 +3,8 @@ import { SocialService } from '@/services/social.service';
 import { StorageService } from '@/services/storage.service';
 import { useNavigation } from '@/ui-state/navigation-context';
 import * as ImagePicker from 'expo-image-picker';
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 
 interface MyGym {
@@ -30,11 +30,12 @@ export function usePostPage() {
     const [myGyms, setMyGyms] = useState<MyGym[]>([]);
     const [selectedGymId, setSelectedGymId] = useState<string | null>(null);
 
-    // Hide global header
-    useEffect(() => {
-        setHideHeader(true);
-        return () => setHideHeader(false);
-    }, [setHideHeader]);
+    // Hide global header on focus
+    useFocusEffect(
+        useCallback(() => {
+            setHideHeader(true);
+        }, [setHideHeader])
+    );
 
     // Fetch user's owned gyms for identity selector
     useEffect(() => {
@@ -77,8 +78,8 @@ export function usePostPage() {
     };
 
     const handleSave = async () => {
-        if (!caption.trim() && !image) {
-            Alert.alert("Error", "Please add a caption or an image");
+        if (!image) {
+            Alert.alert("Error", "An image or video is required to share a post");
             return;
         }
 

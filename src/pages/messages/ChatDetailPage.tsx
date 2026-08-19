@@ -23,6 +23,7 @@ export function ChatDetailPage() {
         message,
         setMessage,
         handleSend,
+        userId,
         handleBack,
     } = useChatDetailPage();
 
@@ -46,7 +47,15 @@ export function ChatDetailPage() {
 
                 <View style={styles.headerTitleContainer}>
                     <View style={styles.avatarWrapper}>
-                        <Image source={{ uri: recipient.avatar }} style={styles.headerAvatar} />
+                        {recipient.avatar ? (
+                            <Image source={{ uri: recipient.avatar }} style={styles.headerAvatar} />
+                        ) : (
+                            <View style={[styles.headerAvatar, { backgroundColor: primaryColor, alignItems: 'center', justifyContent: 'center' }]}>
+                                <ThemedText style={{ color: '#FFF', fontWeight: 'bold' }}>
+                                    {(recipient.name || 'U')[0].toUpperCase()}
+                                </ThemedText>
+                            </View>
+                        )}
                         {recipient.isOnline && (
                             <View style={[styles.onlineDot, { borderColor: backgroundColor }]} />
                         )}
@@ -75,34 +84,36 @@ export function ChatDetailPage() {
                     showsVerticalScrollIndicator={false}
                     onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
                 >
-                    {messages.map((msg) => (
-                        <View
-                            key={msg.id}
-                            style={[
-                                styles.messageWrapper,
-                                msg.senderId === 'me' ? styles.myMsgWrapper : styles.otherMsgWrapper
-                            ]}
-                        >
+                    {messages.map((msg) => {
+                        const isMine = msg.sender_id === userId;
+                        return (
                             <View
+                                key={msg.id}
                                 style={[
-                                    styles.bubble,
-                                    msg.senderId === 'me' ?
-                                        { backgroundColor: primaryColor } :
-                                        { backgroundColor: cardColor, borderColor }
+                                    styles.messageWrapper,
+                                    isMine ? styles.myMsgWrapper : styles.otherMsgWrapper
                                 ]}
                             >
-                                <ThemedText
+                                <View
                                     style={[
-                                        styles.messageText,
-                                        msg.senderId === 'me' ? { color: '#FFF' } : { color: textColor }
+                                        styles.bubble,
+                                        isMine ?
+                                            { backgroundColor: primaryColor } :
+                                            { backgroundColor: cardColor, borderColor }
                                     ]}
                                 >
-                                    {msg.text}
-                                </ThemedText>
+                                    <ThemedText
+                                        style={[
+                                            styles.messageText,
+                                            isMine ? { color: '#FFF' } : { color: textColor }
+                                        ]}
+                                    >
+                                        {msg.content}
+                                    </ThemedText>
+                                </View>
                             </View>
-                            <ThemedText style={[styles.timeText, { color: secondaryText }]}>{msg.time}</ThemedText>
-                        </View>
-                    ))}
+                        );
+                    })}
                 </ScrollView>
 
                 {/* Input Bar */}

@@ -92,7 +92,6 @@ export function LogNutritionPage() {
                         glasses={waterGlasses * 0.25}
                         onSetGlasses={(liters) => setWaterGlasses(Math.round(liters / 0.25))}
                         goalMl={NUTRITION_DEFAULTS.waterGoalMl}
-                        variant="full"
                     />
                 </View>
 

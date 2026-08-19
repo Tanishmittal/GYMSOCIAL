@@ -4,11 +4,13 @@ import { ThemedText } from '@/elements/themed-text';
 import { AppShell } from '@/layouts/AppShell';
 import { PostCard } from '@/widgets/feed/post-card';
 import { StoriesRow } from '@/widgets/feed/stories-row';
+import { useRouter } from 'expo-router';
 import React, { useMemo } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { useHomePage } from './useHomePage';
 
 export function HomePage() {
+    const router = useRouter();
     const {
         posts,
         stories,
@@ -70,7 +72,7 @@ export function HomePage() {
                             title={LABELS.HOME.NO_UPDATES}
                             description={LABELS.HOME.NO_UPDATES_DESC}
                             actionLabel={LABELS.HOME.FIND_PEOPLE}
-                            onActionPress={() => { }}
+                            onActionPress={() => router.push('/(tabs)/discover')}
                         />
                     )
                 }
@@ -94,9 +96,7 @@ const styles = StyleSheet.create({
         paddingBottom: 100, // Space for tab bar
     },
     header: {
-        paddingHorizontal: 10,
-        paddingBottom: 6,
-        gap: 12,
+        gap: 8,
     },
     headerTextBlock: {
         gap: 4,

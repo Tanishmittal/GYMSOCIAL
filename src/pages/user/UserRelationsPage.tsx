@@ -7,15 +7,8 @@ import React from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useUserRelationsPage } from './useUserRelationsPage';
 
-const MOCK_RELATIONS = [
-    { id: 'u1', name: 'Coach Sarah', avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200', mutualCount: 12 },
-    { id: 'u2', name: 'Mike P.', avatar: 'https://images.unsplash.com/photo-1599566150163-29194dcaad36?w=400', mutualCount: 8 },
-    { id: 'u3', name: 'Flex Gym', avatar: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=200', mutualCount: 15 },
-    { id: 'u4', name: 'Jessica R.', avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=200', mutualCount: 5 },
-];
-
 export function UserRelationsPage() {
-    const { username, activeTab, setActiveTab } = useUserRelationsPage();
+    const { username, activeTab, setActiveTab, relations, loading } = useUserRelationsPage();
 
     const accentColor = useThemeColor({}, 'accent');
     const borderColor = useThemeColor({}, 'border');
@@ -40,14 +33,14 @@ export function UserRelationsPage() {
                             styles.tabLabel,
                             { color: activeTab === tab ? accentColor : secondaryColor }
                         ]}>
-                            {tab === 'followers' ? '1.2k Followers' : '412 Following'}
+                            {tab}
                         </ThemedText>
                     </Pressable>
                 ))}
             </View>
 
             <FlatList
-                data={MOCK_RELATIONS}
+                data={relations}
                 keyExtractor={(item) => item.id}
                 renderItem={({ item }) => (
                     <View style={styles.cardWrapper}>
@@ -56,6 +49,15 @@ export function UserRelationsPage() {
                 )}
                 contentContainerStyle={styles.listContent}
                 showsVerticalScrollIndicator={false}
+                ListEmptyComponent={
+                    !loading ? (
+                        <View style={{ padding: 30, alignItems: 'center' }}>
+                            <ThemedText style={{ color: secondaryColor }}>
+                                No {activeTab} found.
+                            </ThemedText>
+                        </View>
+                    ) : null
+                }
             />
         </ThemedView>
     );

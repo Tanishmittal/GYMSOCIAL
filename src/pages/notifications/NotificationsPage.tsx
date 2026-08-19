@@ -4,7 +4,9 @@ import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { AppShell } from '@/layouts/AppShell';
+import { NotificationsService } from '@/services/notifications.service';
 import { ScreenHeader } from '@/widgets/headers';
+import { useRouter } from 'expo-router';
 import React from 'react';
 import {
     ActivityIndicator,
@@ -19,6 +21,7 @@ import { useNotificationsPage } from './useNotificationsPage';
 type NotificationType = 'like' | 'comment' | 'follow' | 'booking' | 'system';
 
 export function NotificationsPage() {
+    const router = useRouter();
     const {
         user,
         authLoading,
@@ -32,6 +35,38 @@ export function NotificationsPage() {
     const cardColor = useThemeColor({}, 'border');
     const borderColor = useThemeColor({}, 'border');
     const secondaryText = useThemeColor({}, 'secondary');
+
+    const handleNotificationPress = async (item: any) => {
+        if (item.isUnread) {
+            await NotificationsService.markAsRead(item.id);
+            retryLoad();
+        }
+
+        switch (item.type) {
+            case 'like':
+            case 'comment':
+                router.push('/(tabs)');
+                break;
+            case 'follow':
+                if (item.actor?.id) {
+                    router.push({ pathname: '/user/[id]', params: { id: item.actor.id } });
+                } else {
+                    router.push('/(tabs)/profile');
+                }
+                break;
+            case 'booking':
+                router.push('/my-gyms');
+                break;
+            default:
+                router.push('/(tabs)');
+                break;
+        }
+    };
+
+    const handleMarkAllRead = async () => {
+        await NotificationsService.markAllAsRead();
+        retryLoad();
+    };
 
     const getIcon = (type: NotificationType) => {
         switch (type) {
@@ -88,6 +123,7 @@ export function NotificationsPage() {
                                     { borderBottomColor: borderColor },
                                     item.isUnread && { backgroundColor: primaryColor + '05' }
                                 ]}
+                                onPress={() => handleNotificationPress(item)}
                             >
                                 <View style={styles.itemLeft}>
                                     <View style={styles.iconWrapper}>
@@ -137,7 +173,7 @@ export function NotificationsPage() {
                 <ScreenHeader
                     title="Notifications"
                     leftAction="back"
-                    rightActions={[{ icon: 'line.3.horizontal.decrease.circle', onPress: () => console.log('Filter') }]}
+                    rightActions={[{ icon: 'checkmark.circle', onPress: handleMarkAllRead }]}
                 />
                 {renderContent()}
             </ThemedView>

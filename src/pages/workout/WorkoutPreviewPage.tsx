@@ -2,39 +2,17 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { supabase } from '@/services/client';
 import { ScreenHeader } from '@/widgets/headers';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
-
-// Mock workout data (would come from service in production)
-const MOCK_WORKOUT = {
-    id: '1',
-    title: 'Full Body Blast',
-    description: 'A comprehensive full-body workout designed to build strength and endurance. Perfect for intermediate lifters looking to challenge themselves.',
-    imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800',
-    duration: '45 min',
-    difficulty: 'Intermediate' as const,
-    calories: 450,
-    author: {
-        name: 'Coach Mike',
-        avatar: 'https://i.pravatar.cc/100?img=11',
-    },
-    exercises: [
-        { name: 'Barbell Squat', sets: 4, reps: '8-10', restSeconds: 90 },
-        { name: 'Bench Press', sets: 4, reps: '8-10', restSeconds: 90 },
-        { name: 'Bent-Over Row', sets: 3, reps: '10-12', restSeconds: 60 },
-        { name: 'Overhead Press', sets: 3, reps: '10-12', restSeconds: 60 },
-        { name: 'Romanian Deadlift', sets: 3, reps: '10-12', restSeconds: 60 },
-        { name: 'Plank', sets: 3, reps: '45 sec', restSeconds: 30 },
-    ],
-};
 
 const difficultyColors: Record<string, string> = {
     Beginner: '#22C55E',
     Intermediate: '#F59E0B',
     Advanced: '#EF4444',
-    Pro: '#8B5CF6',
+    Pro: '#06B6D4',
 };
 
 export function WorkoutPreviewPage() {
@@ -47,11 +25,77 @@ export function WorkoutPreviewPage() {
     const borderColor = useThemeColor({}, 'border');
     const primaryColor = useThemeColor({}, 'primary');
 
-    const workout = MOCK_WORKOUT;
+    const [workout, setWorkout] = useState<any>({
+        id: id || '1',
+        title: 'Full Body Workout',
+        description: 'A comprehensive workout session targeting full body strength and endurance.',
+        imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800',
+        duration: '45 min',
+        difficulty: 'Intermediate',
+        calories: 400,
+        author: {
+            name: 'Coach',
+            avatar: '',
+        },
+        exercises: [
+            { name: 'Barbell Squat', sets: 4, reps: '8-10', restSeconds: 90 },
+            { name: 'Bench Press', sets: 4, reps: '8-10', restSeconds: 90 },
+            { name: 'Bent-Over Row', sets: 3, reps: '10-12', restSeconds: 60 },
+        ],
+    });
+
+    useEffect(() => {
+        if (!id) return;
+        const fetchRoutine = async () => {
+            try {
+                const { data } = await supabase
+                    .from('routines')
+                    .select(`
+                        *,
+                        creator:profiles!creator_id(full_name, username, avatar_url),
+                        routine_exercises(
+                            *,
+                            exercise:exercises(*)
+                        )
+                    `)
+                    .eq('id', id)
+                    .maybeSingle();
+
+                if (data) {
+                    const mappedExercises = data.routine_exercises && data.routine_exercises.length > 0
+                        ? data.routine_exercises.map((re: any) => ({
+                            name: re.exercise?.name || 'Exercise',
+                            sets: re.target_sets || 3,
+                            reps: re.target_reps ? String(re.target_reps) : '10-12',
+                            restSeconds: re.rest_seconds || 60
+                        }))
+                        : null;
+
+                    setWorkout((prev: any) => ({
+                        ...prev,
+                        id: data.id,
+                        title: data.name || prev.title,
+                        description: data.description || prev.description,
+                        imageUrl: data.image_url || prev.imageUrl,
+                        author: {
+                            name: data.creator?.full_name || data.creator?.username || 'Coach',
+                            avatar: data.creator?.avatar_url || '',
+                        },
+                        exercises: mappedExercises || prev.exercises
+                    }));
+                }
+            } catch (err) {
+                console.error('Failed to fetch routine:', err);
+            }
+        };
+
+        fetchRoutine();
+    }, [id]);
+
     const difficultyColor = difficultyColors[workout.difficulty] || secondaryColor;
 
     const handleStartWorkout = () => {
-        router.push({ pathname: '/workout/player', params: { id: workout.id, title: workout.title } });
+        router.push({ pathname: '/log-workout', params: { title: workout.title } });
     };
 
     return (
@@ -107,7 +151,7 @@ export function WorkoutPreviewPage() {
                     {/* Exercises List */}
                     <View style={styles.section}>
                         <ThemedText style={styles.sectionTitle}>Exercises ({workout.exercises.length})</ThemedText>
-                        {workout.exercises.map((exercise, index) => (
+                        {workout.exercises.map((exercise: any, index: number) => (
                             <View key={index} style={[styles.exerciseRow, { borderBottomColor: borderColor }]}>
                                 <View style={[styles.exerciseNumber, { backgroundColor: primaryColor + '20' }]}>
                                     <ThemedText style={[styles.exerciseNumberText, { color: primaryColor }]}>

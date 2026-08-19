@@ -1,14 +1,16 @@
+import { useAuth } from '@/services/auth-context';
 import { FitnessService } from '@/services/fitness.service';
 import { GymService } from '@/services/gym.service';
 import { ProfileService } from '@/services/profile.service';
 import { SocialService } from '@/services/social.service';
-import { FollowableUser, Gym, Post, Trainer, Workout } from '@/types';
+import { FollowableUser, Gym, Post, Profile, Trainer, Workout } from '@/types';
 import { useEffect, useState } from 'react';
 
 export const FILTERS = ['All', 'Gyms', 'People', 'Workouts', 'Posts'];
 export const QUICK_INTENTS = ['Today', 'Nearby', 'Online', '$ Friendly'];
 
 export function useDiscoverPage() {
+    const { user } = useAuth();
     const [activeFilter, setActiveFilter] = useState('All');
     const [activeIntent, setActiveIntent] = useState('Today');
 
@@ -29,8 +31,8 @@ export function useDiscoverPage() {
                 // trendingPosts: fetch 24 for a good explore grid
                 const [gymsRes, trainersRes, usersRes, workoutsRes, postsRes] = await Promise.all([
                     GymService.getNearbyGyms(8),
-                    ProfileService.getFeaturedTrainers(8),
-                    ProfileService.getSuggestedUsers(10),
+                    ProfileService.getFeaturedTrainers(user?.id, 8),
+                    ProfileService.getSuggestedUsers(user?.id, 10),
                     FitnessService.getPopularWorkouts(8),
                     SocialService.getFeed(24)
                 ]);
@@ -44,7 +46,7 @@ export function useDiscoverPage() {
                     }));
                     setGyms(formattedGyms);
                 }
-                if (trainersRes.data) setTrainers(trainersRes.data);
+                if (trainersRes.data) setTrainers(trainersRes.data.map(t => ({ ...t, rating: (t as any).rating || 5.0 })));
                 if (usersRes.data) setSuggestedUsers(usersRes.data);
                 if (workoutsRes.data) setWorkouts(workoutsRes.data);
                 if (postsRes.data) setTrendingPosts(postsRes.data);
@@ -56,7 +58,7 @@ export function useDiscoverPage() {
         };
 
         loadDiscoverData();
-    }, [activeIntent]); // Reload on intent change
+    }, [activeIntent, user?.id]);
 
     // Search effect with debounce
     useEffect(() => {
@@ -71,16 +73,26 @@ export function useDiscoverPage() {
             try {
                 const [gymsRes, profilesRes] = await Promise.all([
                     GymService.searchGyms(searchQuery),
-                    ProfileService.searchUsers(searchQuery)
+                    ProfileService.searchUsers(searchQuery, user?.id)
                 ]);
 
                 setSearchResults({
-                    gyms: gymsRes.data || [],
+                    gyms: (gymsRes.data || []).map((g: any) => ({
+                        id: g.id,
+                        name: g.name,
+                        location: g.address || g.location || '',
+                        rating: g.rating || 5.0,
+                        imageUrl: g.image_url || g.imageUrl || '',
+                        distance: g.distance || '1.0 mi',
+                        tags: g.tags || ['Gym']
+                    })),
                     users: (profilesRes.data || []).map((p: any) => ({
                         id: p.id,
                         name: p.full_name || p.username || 'User',
-                        avatar: p.avatar_url,
-                        username: p.username
+                        avatar: p.avatar_url || '',
+                        username: p.username,
+                        isTrainer: p.is_trainer ?? false,
+                        mutualCount: 0
                     }))
                 });
             } catch (err) {
@@ -91,7 +103,7 @@ export function useDiscoverPage() {
         }, 400);
 
         return () => clearTimeout(handler);
-    }, [searchQuery]);
+    }, [searchQuery, user?.id]);
 
     const suggestedPeople: Profile[] = [
         ...trainers.map(t => ({
@@ -106,7 +118,7 @@ export function useDiscoverPage() {
             isGymOwner: false,
             role: 'member' as any
         }))
-    ];
+    ].filter(p => p.id !== user?.id);
 
     return {
         activeFilter,

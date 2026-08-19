@@ -20,11 +20,12 @@ export function useProfilePage() {
         isVerified?: boolean;
     } | null>(null);
 
-    // Hide the global header
-    useEffect(() => {
-        setHideHeader(true);
-        return () => setHideHeader(false);
-    }, [setHideHeader]);
+    // Hide the global header on focus
+    useFocusEffect(
+        useCallback(() => {
+            setHideHeader(true);
+        }, [setHideHeader])
+    );
 
     const loadProfile = useCallback(async () => {
         const userId = user?.id;

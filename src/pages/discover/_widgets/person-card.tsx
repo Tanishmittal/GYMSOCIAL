@@ -1,6 +1,8 @@
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { useAuth } from '@/services/auth-context';
+import { SocialService } from '@/services/social.service';
 import { Profile } from '@/types';
 import { useRouter } from 'expo-router';
 import React from 'react';
@@ -16,7 +18,50 @@ export function PersonCard({ person, fullWidth }: PersonCardProps) {
     const borderColor = useThemeColor({}, 'border');
     const secondaryColor = useThemeColor({}, 'secondary');
     const primaryColor = useThemeColor({}, 'primary');
+    const badgeBg = useThemeColor({}, 'badgeBg');
+    const badgeText = useThemeColor({}, 'badgeText');
     const router = useRouter();
+
+    const { user: authUser } = useAuth();
+    const currentUserId = authUser?.id;
+    const isSelf = currentUserId === person.id;
+
+    const [isFollowing, setIsFollowing] = React.useState(false);
+    const [followersCount, setFollowersCount] = React.useState(person.followersCount || 0);
+
+    React.useEffect(() => {
+        setFollowersCount(person.followersCount || 0);
+    }, [person.followersCount]);
+
+    React.useEffect(() => {
+        let isMounted = true;
+        if (person.id && !isSelf) {
+            SocialService.isFollowing(person.id).then((status) => {
+                if (isMounted) setIsFollowing(status);
+            });
+        }
+        return () => { isMounted = false; };
+    }, [person.id, isSelf]);
+
+    const handleFollow = async (e: any) => {
+        e.stopPropagation();
+        if (!currentUserId || isSelf) return;
+
+        const wasFollowing = isFollowing;
+        const prevCount = followersCount;
+        const newCount = wasFollowing ? Math.max(0, followersCount - 1) : followersCount + 1;
+
+        setIsFollowing(!wasFollowing);
+        setFollowersCount(newCount);
+
+        const { isFollowing: newState, error } = await SocialService.toggleFollow(person.id);
+        if (error) {
+            setIsFollowing(wasFollowing);
+            setFollowersCount(prevCount);
+        } else {
+            setIsFollowing(newState);
+        }
+    };
 
     const handlePress = () => {
         const path = person.isTrainer ? '/trainer/[id]' : '/user/[id]';
@@ -63,23 +108,24 @@ export function PersonCard({ person, fullWidth }: PersonCardProps) {
                 ) : null}
 
                 <ThemedText numberOfLines={1} style={[styles.subText, { color: secondaryColor, marginTop: 4 }]}>
-                    {person.followersCount || 0} followers
+                    {followersCount} followers
                 </ThemedText>
             </View>
 
-            <TouchableOpacity
-                style={[
-                    styles.followButton,
-                    { backgroundColor: '#101828' },
-                    fullWidth && styles.followButtonFullWidth
-                ]}
-                onPress={(e) => {
-                    e.stopPropagation();
-                    console.log('Follow', person.id);
-                }}
-            >
-                <ThemedText style={styles.followText}>Follow</ThemedText>
-            </TouchableOpacity>
+            {!isSelf && (
+                <TouchableOpacity
+                    style={[
+                        styles.followButton,
+                        { backgroundColor: isFollowing ? badgeBg : primaryColor },
+                        fullWidth && styles.followButtonFullWidth
+                    ]}
+                    onPress={handleFollow}
+                >
+                    <ThemedText style={[styles.followText, isFollowing && { color: badgeText }]}>
+                        {isFollowing ? 'Following' : 'Follow'}
+                    </ThemedText>
+                </TouchableOpacity>
+            )}
         </TouchableOpacity>
     );
 }

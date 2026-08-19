@@ -24,7 +24,7 @@ const generateUpcomingDays = () => {
 export const UPCOMING_DAYS = generateUpcomingDays();
 
 export function useBookGymPage() {
-    const { trainer: trainerIdParam } = useLocalSearchParams();
+    const { trainer: trainerIdParam, gymId: gymIdParam, gymName: gymNameParam } = useLocalSearchParams();
     const router = useRouter();
 
     const [selectedDate, setSelectedDate] = useState(UPCOMING_DAYS[0].full);
@@ -32,25 +32,43 @@ export function useBookGymPage() {
     const [selectedTime, setSelectedTime] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isSuccess, setIsSuccess] = useState(false);
-    const [gymId, setGymId] = useState<string | null>(null);
+    const [gymInfo, setGymInfo] = useState<{ id: string; name: string; address: string; imageUrl?: string } | null>(null);
     const [classes, setClasses] = useState<any[]>([]);
 
     useEffect(() => {
-        // Fetch a default gym context
-        GymService.getNearbyGyms(1).then(res => {
-            if (res.data && res.data[0]) {
-                setGymId(res.data[0].id);
-            }
-        });
-    }, []);
+        const targetGymId = Array.isArray(gymIdParam) ? gymIdParam[0] : gymIdParam;
+        if (targetGymId) {
+            GymService.getGym(targetGymId).then(res => {
+                if (res.data) {
+                    setGymInfo({
+                        id: res.data.id,
+                        name: res.data.name,
+                        address: res.data.address || 'Gym Location',
+                        imageUrl: res.data.image_url || res.data.config?.logoUrl
+                    });
+                }
+            });
+        } else {
+            GymService.getNearbyGyms(1).then(res => {
+                if (res.data && res.data[0]) {
+                    setGymInfo({
+                        id: res.data[0].id,
+                        name: res.data[0].name,
+                        address: res.data[0].address || 'Downtown Fitness',
+                        imageUrl: res.data[0].image_url
+                    });
+                }
+            });
+        }
+    }, [gymIdParam]);
 
     useEffect(() => {
-        if (gymId && selectedDate) {
-            GymService.getClassSchedule(gymId, selectedDate).then(res => {
+        if (gymInfo?.id && selectedDate) {
+            GymService.getClassSchedule(gymInfo.id, selectedDate).then(res => {
                 if (res.data) setClasses(res.data);
             });
         }
-    }, [gymId, selectedDate]);
+    }, [gymInfo?.id, selectedDate]);
 
     const handleConfirm = async () => {
         setIsSubmitting(true);
@@ -64,8 +82,7 @@ export function useBookGymPage() {
 
             if (!selectedTime) return;
 
-            // Find class matching the time if type is class
-            let bookingId = 'session-placeholder';
+            let matchedClassId: string | null = null;
 
             if (selectedType === 'class' && classes.length > 0) {
                 const matchedClass = classes.find(c => {
@@ -77,11 +94,17 @@ export function useBookGymPage() {
                     return formatted === selectedTime;
                 });
                 if (matchedClass) {
-                    bookingId = matchedClass.id;
+                    matchedClassId = matchedClass.id;
                 }
             }
 
-            const { error } = await GymService.bookClass(bookingId);
+            const { error } = await GymService.bookClass(matchedClassId, {
+                gymId: gymInfo?.id,
+                bookingDate: selectedDate,
+                bookingType: selectedType,
+                timeSlot: selectedTime || undefined
+            });
+
             if (error) throw error;
             setIsSuccess(true);
         } catch (err) {
@@ -108,6 +131,7 @@ export function useBookGymPage() {
         setSelectedTime,
         isSubmitting,
         isSuccess,
+        gymInfo,
         handleConfirm,
         handleCancel: safelyBack,
         handleDone: safelyBack,
