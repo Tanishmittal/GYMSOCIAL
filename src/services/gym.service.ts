@@ -42,9 +42,9 @@ export const GymService = {
             .eq('gym_id', gymId);
 
         if (date) {
-            // Filter by start_time range for specific date
-            const startOfDay = new Date(date).toISOString();
-            const endOfDay = new Date(new Date(date).setHours(23, 59, 59)).toISOString();
+            // Filter by start_time range for specific date using strict UTC bounds
+            const startOfDay = `${date}T00:00:00.000Z`;
+            const endOfDay = `${date}T23:59:59.999Z`;
             query = query.gte('start_time', startOfDay).lte('start_time', endOfDay);
         }
 
@@ -52,17 +52,34 @@ export const GymService = {
         return { data, error };
     },
 
-    async bookClass(classId: string) {
+    async bookClass(classId?: string | null, bookingData?: { gymId?: string; bookingDate?: string; bookingType?: string; timeSlot?: string }) {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return { error: new Error('User not authenticated') };
         const userId = user.id;
+
+        const insertPayload: any = {
+            user_id: userId,
+            status: 'confirmed'
+        };
+
+        const isUUID = classId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(classId);
+        if (isUUID) {
+            insertPayload.class_id = classId;
+        }
+
+        if (bookingData?.gymId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(bookingData.gymId)) {
+            insertPayload.gym_id = bookingData.gymId;
+        }
+        if (bookingData?.bookingDate) {
+            insertPayload.booking_date = bookingData.bookingDate;
+        }
+        if (bookingData?.bookingType) {
+            insertPayload.booking_type = bookingData.bookingType;
+        }
+
         const { data, error } = await supabase
             .from('bookings')
-            .insert({
-                class_id: classId,
-                user_id: userId,
-                status: 'confirmed'
-            })
+            .insert(insertPayload)
             .select()
             .single();
 
@@ -174,6 +191,15 @@ export const GymService = {
     },
 
     async updateGym(gymId: string, formData: GymFormData) {
+        // Fetch existing gym data to preserve config metadata (e.g. followers count)
+        const { data: existingGym } = await supabase
+            .from('gyms')
+            .select('config')
+            .eq('id', gymId)
+            .maybeSingle();
+
+        const existingConfig = existingGym?.config || {};
+
         // 1. Update gyms core table
         const { data: gym, error: gymError } = await supabase
             .from('gyms')
@@ -183,15 +209,16 @@ export const GymService = {
                 address: formData.location,
                 image_url: formData.headerUrl,
                 config: {
-                    logoUrl: formData.logoUrl,
-                    followers: formData.followers || '0',
-                    access: formData.hours || '24/7',
-                    gallery: formData.gallery || [],
-                    trainers: formData.trainers || [],
-                    equipment: formData.equipment || [],
-                    classes: formData.classes || [],
-                    faqs: formData.faqs || [],
-                    events: formData.events || [],
+                    ...existingConfig,
+                    logoUrl: formData.logoUrl || existingConfig.logoUrl || '',
+                    followers: formData.followers || existingConfig.followers || '0',
+                    access: formData.hours || existingConfig.access || '24/7',
+                    gallery: formData.gallery || existingConfig.gallery || [],
+                    trainers: formData.trainers || existingConfig.trainers || [],
+                    equipment: formData.equipment || existingConfig.equipment || [],
+                    classes: formData.classes || existingConfig.classes || [],
+                    faqs: formData.faqs || existingConfig.faqs || [],
+                    events: formData.events || existingConfig.events || [],
                     contact: {
                         phone: formData.contactPhone,
                         email: formData.contactEmail,

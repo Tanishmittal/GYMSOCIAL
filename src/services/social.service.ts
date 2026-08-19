@@ -19,7 +19,8 @@ export const SocialService = {
                 gym:gyms!gym_id(id, name, image_url, config),
                 likes:post_likes(count),
                 comments:post_comments(count),
-                user_has_liked:post_likes(user_id)
+                user_has_liked:post_likes(user_id),
+                user_has_saved:saved_posts(user_id)
             `)
             .order('created_at', { ascending: false })
             .range(from, to);
@@ -86,7 +87,8 @@ export const SocialService = {
                 gym:gyms!gym_id(id, name, image_url, config),
                 likes:post_likes(count),
                 comments:post_comments(count),
-                user_has_liked:post_likes(user_id)
+                user_has_liked:post_likes(user_id),
+                user_has_saved:saved_posts(user_id)
             `)
             .eq('author_id', userId)
             .is('gym_id', null)
@@ -117,7 +119,8 @@ export const SocialService = {
                 gym:gyms!gym_id(id, name, image_url, config),
                 likes:post_likes(count),
                 comments:post_comments(count),
-                user_has_liked:post_likes(user_id)
+                user_has_liked:post_likes(user_id),
+                user_has_saved:saved_posts(user_id)
             `)
             .eq('gym_id', gymId)
             .order('created_at', { ascending: false })
@@ -210,8 +213,11 @@ export const SocialService = {
     },
 
     async addComment(postId: string, content: string, parentId?: string) {
+        const trimmedContent = content?.trim();
+        if (!trimmedContent) return { data: null, error: new Error('Comment content cannot be empty') };
+
         const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return { error: new Error('User not authenticated') };
+        if (!user) return { data: null, error: new Error('User not authenticated') };
         const userId = user.id;
 
         return await supabase
@@ -219,13 +225,16 @@ export const SocialService = {
             .insert({
                 post_id: postId,
                 author_id: userId,
-                content,
+                content: trimmedContent,
                 parent_id: parentId || null
             })
             .select('*, author:profiles!author_id(*)');
     },
 
     async followUser(followerId: string, followingId: string) {
+        if (!followerId || !followingId || followerId === followingId) {
+            return { error: new Error('Invalid follow request') };
+        }
         const { error } = await supabase.from('followers').insert({
             follower_id: followerId,
             following_id: followingId
@@ -233,14 +242,27 @@ export const SocialService = {
         return { error };
     },
 
+    async unfollowUser(followerId: string, followingId: string) {
+        if (!followerId || !followingId) {
+            return { error: new Error('Invalid unfollow request') };
+        }
+        const { error } = await supabase.from('followers')
+            .delete()
+            .eq('follower_id', followerId)
+            .eq('following_id', followingId);
+        return { error };
+    },
+
     async isFollowing(followingId: string): Promise<boolean> {
+        if (!followingId) return false;
         const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return false;
+        if (!user || user.id === followingId) return false;
 
         const { data } = await supabase
             .from('followers')
             .select('id')
-            .match({ follower_id: user.id, following_id: followingId })
+            .eq('follower_id', user.id)
+            .eq('following_id', followingId)
             .maybeSingle();
 
         return !!data;
@@ -249,19 +271,27 @@ export const SocialService = {
     async toggleFollow(followingId: string): Promise<{ isFollowing: boolean; error: Error | null }> {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return { isFollowing: false, error: new Error('Not authenticated') };
+        if (user.id === followingId) return { isFollowing: false, error: new Error('Cannot follow yourself') };
 
         const currentlyFollowing = await SocialService.isFollowing(followingId);
 
         if (currentlyFollowing) {
             const { error } = await SocialService.unfollowUser(user.id, followingId);
-            return { isFollowing: false, error };
+            return { isFollowing: !error ? false : true, error };
         } else {
             const { error } = await SocialService.followUser(user.id, followingId);
-            return { isFollowing: true, error };
+            return { isFollowing: !error ? true : false, error };
         }
     },
 
     async createPost(content: string, imageUrl?: string, stats?: any[], location?: string, gymId?: string) {
+        const trimmedContent = content?.trim() || '';
+        const trimmedImageUrl = imageUrl?.trim() || '';
+
+        if (!trimmedImageUrl) {
+            return { data: null, error: new Error('An image or video is required to create a post') };
+        }
+
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return { data: null, error: new Error('User not authenticated') };
 
@@ -282,9 +312,9 @@ export const SocialService = {
             .from('posts')
             .insert({
                 author_id: user.id,
-                content: content || '',
-                image_url: imageUrl || '',
-                location: location || '',
+                content: trimmedContent,
+                image_url: trimmedImageUrl,
+                location: location?.trim() || '',
                 stats: stats || null,
                 gym_id: gymId || null
             })
@@ -350,5 +380,61 @@ export const SocialService = {
             .eq('author_id', user.id); // Only allow deleting own posts
 
         return { error };
+    },
+
+    async toggleSavePost(postId: string) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return { isSaved: false, error: new Error('User not authenticated') };
+
+        const { data: existing } = await supabase
+            .from('saved_posts')
+            .select('post_id')
+            .eq('post_id', postId)
+            .eq('user_id', user.id)
+            .maybeSingle();
+
+        if (existing) {
+            const { error } = await supabase
+                .from('saved_posts')
+                .delete()
+                .eq('post_id', postId)
+                .eq('user_id', user.id);
+            return { isSaved: false, error };
+        } else {
+            const { error } = await supabase
+                .from('saved_posts')
+                .insert({ post_id: postId, user_id: user.id });
+            return { isSaved: true, error };
+        }
+    },
+
+    async getSavedPosts(userId?: string) {
+        const { data: authData } = await supabase.auth.getUser();
+        const activeUserId = userId || authData.user?.id;
+        if (!activeUserId) return { data: [], error: null };
+
+        const { data, error } = await supabase
+            .from('saved_posts')
+            .select(`
+                post:posts(
+                    *,
+                    author:profiles!author_id(*),
+                    gym:gyms!gym_id(id, name, image_url, config),
+                    likes:post_likes(count),
+                    comments:post_comments(count),
+                    user_has_liked:post_likes(user_id),
+                    user_has_saved:saved_posts(user_id)
+                )
+            `)
+            .eq('user_id', activeUserId)
+            .order('created_at', { ascending: false });
+
+        if (error) return { data: [], error };
+
+        const posts = (data || [])
+            .map((item: any) => formatPost(item.post, activeUserId))
+            .filter((post): post is NonNullable<typeof post> => post !== null);
+
+        return { data: posts, error: null };
     }
 };

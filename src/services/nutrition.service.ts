@@ -14,17 +14,15 @@ export interface MealLog {
 
 export const NutritionService = {
     async getDailyLogs(userId: string, date: string) {
-        const startOfDay = new Date(date);
-        startOfDay.setHours(0, 0, 0, 0);
-        const endOfDay = new Date(date);
-        endOfDay.setHours(23, 59, 59, 999);
+        const startOfDay = `${date}T00:00:00.000Z`;
+        const endOfDay = `${date}T23:59:59.999Z`;
 
         const { data, error } = await supabase
             .from('nutrition_logs')
             .select('*')
             .eq('user_id', userId)
-            .gte('logged_at', startOfDay.toISOString())
-            .lte('logged_at', endOfDay.toISOString())
+            .gte('logged_at', startOfDay)
+            .lte('logged_at', endOfDay)
             .order('logged_at', { ascending: true });
 
         return { data: data as MealLog[] | null, error };
@@ -48,10 +46,10 @@ export const NutritionService = {
         if (error || !data) return { data: null, error };
 
         const stats = data.reduce((acc, log) => ({
-            calories: acc.calories + log.calories,
-            protein: acc.protein + log.protein,
-            carbs: acc.carbs + log.carbs,
-            fats: acc.fats + log.fats
+            calories: acc.calories + (log.calories || 0),
+            protein: acc.protein + (log.protein || 0),
+            carbs: acc.carbs + (log.carbs || 0),
+            fats: acc.fats + (log.fats || 0)
         }), { calories: 0, protein: 0, carbs: 0, fats: 0 });
 
         return { data: stats, error: null };
@@ -77,10 +75,38 @@ export const NutritionService = {
             .upsert({
                 user_id: userId,
                 log_date: date,
-                water_intake: newTotal
+                water_intake: newTotal,
+                steps: existing?.steps || 0,
+                calories_burned: existing?.calories_burned || 0
             }, { onConflict: 'user_id,log_date' })
             .select()
             .maybeSingle();
+
+        return { data, error };
+    },
+
+    async setWaterIntake(userId: string, date: string, totalMl: number) {
+        const { data: existing } = await this.getDailyMetrics(userId, date);
+        const { data, error } = await supabase
+            .from('daily_metrics')
+            .upsert({
+                user_id: userId,
+                log_date: date,
+                water_intake: Math.max(0, totalMl),
+                steps: existing?.steps || 0,
+                calories_burned: existing?.calories_burned || 0
+            }, { onConflict: 'user_id,log_date' })
+            .select()
+            .maybeSingle();
+
+        return { data, error };
+    },
+
+    async deleteMeal(logId: string) {
+        const { data, error } = await supabase
+            .from('nutrition_logs')
+            .delete()
+            .eq('id', logId);
 
         return { data, error };
     }

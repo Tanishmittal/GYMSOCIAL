@@ -23,8 +23,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let mounted = true;
 
-    // We use onAuthStateChange which fires INITIAL_SESSION for the first call
-    // This avoids the race condition between getSession() and the listener
+    // Safety fallback timer to prevent infinite loading state if session restoration delays
+    const timer = setTimeout(() => {
+      if (mounted) setLoading(false);
+    }, 4000);
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return;
 
@@ -34,11 +37,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
         setLoading(false);
+        clearTimeout(timer);
       }
     });
 
     return () => {
       mounted = false;
+      clearTimeout(timer);
       subscription.unsubscribe();
     };
   }, []);

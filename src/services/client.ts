@@ -18,23 +18,28 @@ interface SupportedStorage {
 
 let storage: SupportedStorage;
 if (Platform.OS === 'web') {
-    // Web: use localStorage
+    // Web: use localStorage with in-memory fallback for SSR
+    const memoryStore = new Map<string, string>();
     storage = {
         getItem: (key: string) => {
-            if (typeof window !== 'undefined') {
+            if (typeof window !== 'undefined' && window.localStorage) {
                 return Promise.resolve(window.localStorage.getItem(key));
             }
-            return Promise.resolve(null);
+            return Promise.resolve(memoryStore.get(key) || null);
         },
         setItem: (key: string, value: string) => {
-            if (typeof window !== 'undefined') {
+            if (typeof window !== 'undefined' && window.localStorage) {
                 window.localStorage.setItem(key, value);
+            } else {
+                memoryStore.set(key, value);
             }
             return Promise.resolve();
         },
         removeItem: (key: string) => {
-            if (typeof window !== 'undefined') {
+            if (typeof window !== 'undefined' && window.localStorage) {
                 window.localStorage.removeItem(key);
+            } else {
+                memoryStore.delete(key);
             }
             return Promise.resolve();
         },

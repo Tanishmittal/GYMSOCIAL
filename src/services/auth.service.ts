@@ -75,14 +75,38 @@ export const AuthService = {
         return !data;
     },
 
-    async completeOnboarding(userId: string, profile: {
-        full_name: string;
-        username: string;
-        avatar_url?: string;
-        bio?: string;
-        title?: string;
-        is_trainer?: boolean;
-    }) {
-        return supabase.from('profiles').update(profile).eq('id', userId);
+    async completeOnboarding(
+        userId: string,
+        profile: {
+            full_name: string;
+            username: string;
+            avatar_url?: string;
+            bio?: string;
+            title?: string;
+            is_trainer?: boolean;
+        },
+        goals?: string[]
+    ) {
+        const { error: profileError } = await supabase
+            .from('profiles')
+            .upsert({
+                id: userId,
+                ...profile,
+            });
+
+        if (profileError) return { error: profileError };
+
+        if (goals && goals.length > 0) {
+            const goalRecords = goals.map(goalId => ({
+                user_id: userId,
+                goal_type: goalId,
+                target_value: 100,
+                current_value: 0,
+            }));
+            const { error: goalsError } = await supabase.from('user_goals').insert(goalRecords);
+            if (goalsError) return { error: goalsError };
+        }
+
+        return { error: null };
     }
 };

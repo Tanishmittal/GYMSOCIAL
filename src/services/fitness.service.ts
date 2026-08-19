@@ -59,7 +59,8 @@ export const FitnessService = {
                 .single();
 
             if (logData && logData.session) {
-                const userId = (logData.session as { user_id: string }).user_id;
+                const sessionObj: any = Array.isArray(logData.session) ? logData.session[0] : logData.session;
+                const userId = sessionObj?.user_id;
                 const exerciseName = logData.exercise_name;
                 if (userId && exerciseName) {
                     this.syncGoalsWithLogs(userId, exerciseName, setData.weight);
@@ -190,10 +191,7 @@ export const FitnessService = {
         const decayRate = 100 / (48 * 60 * 60 * 1000); // Decays to 0 in 48 hours? Wait, no, recovery increases.
         // Let's say training reduces recovery to 20%, and it takes 48 hours to reach 100%.
 
-        data?.forEach((log: {
-            exercise?: { target_muscle: string },
-            session: { started_at: string }
-        }) => {
+        (data as any[] || [])?.forEach((log: any) => {
             const muscle = log.exercise?.target_muscle;
             if (!muscle || !recovery[muscle]) return;
 
@@ -334,36 +332,45 @@ export const FitnessService = {
 
         if (error) return { error };
 
-        const workouts: Workout[] = (data || []).map((workout: { id: string; name: string; image_url?: string; estimated_duration?: string; difficulty_level?: string }) => ({
+        const workouts: any[] = (data || []).map((workout: any) => ({
             id: workout.id,
             title: workout.name || 'Workout',
             imageUrl: workout.image_url || 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=500',
+            image: workout.image_url || 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=500',
             duration: workout.estimated_duration || '45 min',
-            difficulty: (workout.difficulty_level as 'Beginner' | 'Intermediate' | 'Advanced' | 'Pro') || 'Intermediate'
+            difficulty: (workout.difficulty_level as 'Beginner' | 'Intermediate' | 'Advanced' | 'Pro') || 'Intermediate',
+            category: 'Strength'
         }));
 
         return { data: workouts, error: null };
     },
 
     async getUserChallenges(userId: string) {
-        const { data, error } = await supabase
-            .from('user_challenges')
-            .select('*')
-            .eq('user_id', userId)
-            .eq('status', 'active');
+        try {
+            const { data, error } = await supabase
+                .from('user_challenges')
+                .select('*')
+                .eq('user_id', userId)
+                .eq('completed', false);
 
-        if (error) return { data: null, error };
+            if (error) {
+                console.warn('getUserChallenges query notice:', error.message);
+                return { data: null, error };
+            }
 
-        const challenges = (data || []).map((c: { id: string; title: string; progress: number; total: number; icon: string; color: string }) => ({
-            id: c.id,
-            title: c.title,
-            progress: c.progress,
-            total: c.total,
-            icon: c.icon || 'dumbbell.fill',
-            color: c.color || '#7F56D9'
-        }));
+            const challenges = (data || []).map((c: any) => ({
+                id: c.id,
+                title: c.title,
+                progress: c.progress || 0,
+                total: c.total || 30,
+                icon: c.icon || 'dumbbell.fill',
+                color: c.color || '#7F56D9'
+            }));
 
-        return { data: challenges, error: null };
+            return { data: challenges, error: null };
+        } catch (err: any) {
+            return { data: null, error: err };
+        }
     },
 
     async getActivityHeatmap(userId: string, days = 28) {
@@ -374,7 +381,7 @@ export const FitnessService = {
 
         try {
             const [workouts, nutrition, metrics] = await Promise.all([
-                supabase.from('workout_sessions').select('start_time').eq('user_id', userId).gte('start_time', startIso),
+                supabase.from('workout_sessions').select('started_at').eq('user_id', userId).gte('started_at', startIso),
                 supabase.from('nutrition_logs').select('logged_at').eq('user_id', userId).gte('logged_at', startIso),
                 supabase.from('daily_metrics').select('log_date, water_intake').eq('user_id', userId).gte('log_date', startIso.split('T')[0])
             ]);
@@ -389,17 +396,21 @@ export const FitnessService = {
                 heatmap[dateKey] = { workouts: false, nutrition: false, water: false };
             }
 
-            workouts.data?.forEach(w => {
-                const day = w.start_time.split('T')[0];
-                if (heatmap[day]) heatmap[day].workouts = true;
+            workouts.data?.forEach((w: any) => {
+                if (w.started_at) {
+                    const day = w.started_at.split('T')[0];
+                    if (heatmap[day]) heatmap[day].workouts = true;
+                }
             });
 
-            nutrition.data?.forEach(n => {
-                const day = n.logged_at.split('T')[0];
-                if (heatmap[day]) heatmap[day].nutrition = true;
+            nutrition.data?.forEach((n: any) => {
+                if (n.logged_at) {
+                    const day = n.logged_at.split('T')[0];
+                    if (heatmap[day]) heatmap[day].nutrition = true;
+                }
             });
 
-            metrics.data?.forEach(m => {
+            metrics.data?.forEach((m: any) => {
                 const day = m.log_date;
                 if (heatmap[day] && m.water_intake > 0) heatmap[day].water = true;
             });

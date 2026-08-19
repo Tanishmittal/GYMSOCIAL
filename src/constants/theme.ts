@@ -1,59 +1,50 @@
-/**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
- */
-
 import { Platform } from 'react-native';
 
-const tintColorLight = '#0a7ea4';
-const tintColorDark = '#fff';
+const tintColorLight = '#000000';
+const tintColorDark = '#FFFFFF';
 
 export const Colors = {
   light: {
-    text: '#11181C',
+    text: '#000000',
     background: '#FFFFFF',
     tint: tintColorLight,
-    icon: '#687076',
-    tabIconDefault: '#687076',
+    icon: '#737373',
+    tabIconDefault: '#737373',
     tabIconSelected: tintColorLight,
-    primary: '#101828',
-    secondary: '#667085',
-    accent: '#7F56D9',
+    primary: '#000000',
+    secondary: '#737373',
+    accent: '#000000',
     card: '#FFFFFF',
-    border: '#EAECF0',
-    notification: '#F04438',
-    highFive: '#101828',
-    badgeText: '#344054',
-    badgeBg: '#F2F4F7',
+    border: '#E5E5E5',
+    notification: '#000000',
+    highFive: '#000000',
+    badgeText: '#000000',
+    badgeBg: '#F5F5F5',
   },
   dark: {
-    text: '#ECEDEE',
-    background: '#151718',
+    text: '#FFFFFF',
+    background: '#000000',
     tint: tintColorDark,
-    icon: '#9BA1A6',
-    tabIconDefault: '#9BA1A6',
+    icon: '#A3A3A3',
+    tabIconDefault: '#A3A3A3',
     tabIconSelected: tintColorDark,
-    primary: '#F9FAFB',
-    secondary: '#98A2B3',
-    accent: '#9E77ED',
-    card: '#1F2429',
-    border: '#333741',
-    notification: '#F97066',
-    highFive: '#F9FAFB',
-    badgeText: '#F2F4F7',
-    badgeBg: '#344054',
+    primary: '#FFFFFF',
+    secondary: '#A3A3A3',
+    accent: '#FFFFFF',
+    card: '#121212',
+    border: '#262626',
+    notification: '#FFFFFF',
+    highFive: '#FFFFFF',
+    badgeText: '#FFFFFF',
+    badgeBg: '#262626',
   },
 };
 
 export const Fonts = Platform.select({
   ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
     sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
     serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
     rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
     mono: 'ui-monospace',
   },
   default: {

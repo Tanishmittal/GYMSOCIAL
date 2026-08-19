@@ -43,20 +43,7 @@ export const ProfileService = {
         if (error) return { error };
 
         // Type the response data with proper aggregate types
-        const profileData = data as {
-            id: string;
-            full_name: string | null;
-            username: string | null;
-            avatar_url: string | null;
-            bio: string | null;
-            title: string | null;
-            is_verified: boolean | null;
-            is_trainer: boolean | null;
-            specialties: string[] | null;
-            certifications: string[] | null;
-            followers: CountAggregate[];
-            following: CountAggregate[];
-        };
+        const profileData = data as any;
 
         const user: any = {
             id: profileData.id,
@@ -69,7 +56,7 @@ export const ProfileService = {
             isTrainer: profileData.is_trainer ?? false,
             specialties: profileData.specialties || [],
             certifications: profileData.certifications || [],
-            location: profileData.bio ?? undefined,
+            location: profileData.location || undefined,
             // Biometrics (Phase 40)
             age: profileData.age,
             height: profileData.height,
@@ -137,7 +124,7 @@ export const ProfileService = {
         return { data: profile, error: null };
     },
 
-    async updateProfile(userId: string, updates: Partial<User>) {
+    async updateProfile(userId: string, updates: any) {
         const { data, error } = await supabase
             .from('profiles')
             .update({
@@ -163,27 +150,49 @@ export const ProfileService = {
         return { data, error };
     },
 
-    async searchUsers(query: string) {
-        // Input validation
-        if (query.length > 100) {
-            return { data: [], error: new Error('Query too long') };
+    async searchUsers(query: string, currentUserId?: string) {
+        if (!query.trim()) return { data: [], error: null };
+
+        if (!currentUserId) {
+            const { data: { user } } = await supabase.auth.getUser();
+            currentUserId = user?.id;
         }
 
-        const { data, error } = await supabase
+        let dbQuery = supabase
             .from('profiles')
             .select('id, full_name, username, avatar_url, is_trainer')
-            .ilike('full_name', `%${query}%`)
-            .limit(20);
+            .ilike('full_name', `%${query}%`);
+
+        if (currentUserId) {
+            dbQuery = dbQuery.neq('id', currentUserId);
+        }
+
+        const { data, error } = await dbQuery.limit(20);
 
         return { data, error };
     },
 
-    async getFeaturedTrainers(limit = 10) {
-        const { data, error } = await supabase
+    async getFeaturedTrainers(currentUserId?: string, limit = 10) {
+        if (typeof currentUserId === 'number') {
+            limit = currentUserId;
+            currentUserId = undefined;
+        }
+
+        if (!currentUserId) {
+            const { data: { user } } = await supabase.auth.getUser();
+            currentUserId = user?.id;
+        }
+
+        let query = supabase
             .from('v_discovery_people')
             .select('*')
-            .eq('is_trainer', true)
-            .limit(limit);
+            .eq('is_trainer', true);
+
+        if (currentUserId) {
+            query = query.neq('id', currentUserId);
+        }
+
+        const { data, error } = await query.limit(limit);
 
         if (error) return { error };
 
@@ -192,28 +201,51 @@ export const ProfileService = {
             name: p.full_name || p.username || 'Trainer',
             avatar: p.avatar_url || '',
             specialty: p.specialty || 'Personal Trainer',
-            followersCount: 0, // Will be hydrated by separate counts or join
+            followersCount: 0,
             isTrainer: true
         }));
 
         return { data: trainers, error: null };
     },
 
-    async getSuggestedUsers(limit = 5) {
-        const { data, error } = await supabase
-            .from('v_discovery_people')
-            .select('*')
-            .eq('is_trainer', false)
-            .limit(limit);
+    async getSuggestedUsers(currentUserId?: string, limit = 5) {
+        if (typeof currentUserId === 'number') {
+            limit = currentUserId;
+            currentUserId = undefined;
+        }
+
+        if (!currentUserId) {
+            const { data: { user } } = await supabase.auth.getUser();
+            currentUserId = user?.id;
+        }
+
+        let query = supabase
+            .from('profiles')
+            .select(`
+                id,
+                username,
+                full_name,
+                avatar_url,
+                title,
+                is_verified,
+                followers:followers!following_id(count)
+            `);
+
+        if (currentUserId) {
+            query = query.neq('id', currentUserId);
+        }
+
+        const { data, error } = await query.limit(limit);
 
         if (error) return { error };
 
-        const users = (data || []).map(p => ({
+        const users = (data || []).map((p: any) => ({
             id: p.id,
             name: p.full_name || p.username || 'User',
             avatar: p.avatar_url || '',
-            followersCount: 0,
-            isTrainer: false
+            followersCount: extractCount(p.followers),
+            isTrainer: false,
+            mutualCount: 0
         }));
 
         return { data: users, error: null };
@@ -246,12 +278,7 @@ export const ProfileService = {
 
         if (error) return { error };
 
-        const prs: UserPR[] = (data || []).map((item: {
-            weight: number;
-            reps: number;
-            created_at: string;
-            exercise_log: { exercise_name: string };
-        }) => ({
+        const prs: UserPR[] = (data || []).map((item: any) => ({
             id: Math.random().toString(), // Adding temporary ID for keys
             exercise: item.exercise_log?.exercise_name || 'Exercise',
             value: String(item.weight || item.reps),

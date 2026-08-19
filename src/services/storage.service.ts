@@ -1,29 +1,43 @@
-import { Platform } from 'react-native';
 import { supabase } from './client';
+
+function dataURItoArrayBuffer(dataURI: string): ArrayBuffer {
+    try {
+        const base64 = dataURI.split(',')[1];
+        const binaryString = typeof atob === 'function' ? atob(base64) : Buffer.from(base64, 'base64').toString('binary');
+        const len = binaryString.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+            bytes[i] = binaryString.charCodeAt(i);
+        }
+        return bytes.buffer;
+    } catch {
+        return new ArrayBuffer(0);
+    }
+}
 
 export const StorageService = {
     async uploadImage(bucket: string, path: string, fileUri: string) {
         try {
+            if (!fileUri) return { error: new Error('No image URI provided') };
+
+            // Already a remote HTTPS public URL
+            if (fileUri.startsWith('http://') || fileUri.startsWith('https://')) {
+                return { data: fileUri, error: null };
+            }
+
             const fileName = fileUri.split('/').pop() || 'image.jpg';
-            const fileExt = fileName.split('.').pop()?.toLowerCase() || 'jpg';
+            const rawExt = fileName.split('.').pop()?.toLowerCase().split('?')[0] || 'jpg';
+            const fileExt = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'mp4', 'mov'].includes(rawExt) ? rawExt : 'jpg';
             const fullPath = `${path}/${Date.now()}.${fileExt}`;
-            const contentType = `image/${fileExt === 'jpg' || fileExt === 'jpeg' ? 'jpeg' : fileExt}`;
+            const contentType = fileExt === 'png' ? 'image/png' : fileExt === 'mp4' ? 'video/mp4' : fileExt === 'mov' ? 'video/quicktime' : 'image/jpeg';
 
-            // FormData is the most reliable way to upload files in React Native / Expo
-            // But on Web, we need to convert the URI to a Blob
-            let fileBody: any;
+            let fileBody: ArrayBuffer;
 
-            if (Platform.OS === 'web') {
-                const response = await fetch(fileUri);
-                fileBody = await response.blob();
+            if (fileUri.startsWith('data:')) {
+                fileBody = dataURItoArrayBuffer(fileUri);
             } else {
-                const formData = new FormData();
-                formData.append('file', {
-                    uri: fileUri,
-                    name: fileName,
-                    type: contentType,
-                } as any);
-                fileBody = formData;
+                const response = await fetch(fileUri);
+                fileBody = await response.arrayBuffer();
             }
 
             const { data, error } = await supabase.storage

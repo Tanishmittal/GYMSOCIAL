@@ -42,5 +42,27 @@ export const NotificationsService = {
 
     return { data: notifications, error: null };
   },
+
+  async markAsRead(notificationId: string) {
+    const { error } = await supabase
+      .from('notifications')
+      .update({ is_read: true })
+      .eq('id', notificationId);
+    return { error };
+  },
+
+  async markAllAsRead() {
+    const { data: auth } = await supabase.auth.getUser();
+    const userId = auth.user?.id;
+    if (!userId) return { error: null };
+
+    const { error } = await supabase
+      .from('notifications')
+      .update({ is_read: true })
+      .eq('user_id', userId)
+      .eq('is_read', false);
+
+    return { error };
+  }
 };
 

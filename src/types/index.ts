@@ -57,8 +57,12 @@ export interface Trainer extends Profile {
     rating: number;
 }
 
-export interface FollowableUser extends Profile {
+export interface FollowableUser {
+    id: string;
+    name: string;
+    avatar: string;
     mutualCount: number;
+    isTrainer?: boolean;
 }
 
 export interface Workout {
@@ -92,17 +96,11 @@ export interface Post {
     likesCount: number;
     commentsCount: number;
     hasLiked?: boolean;
+    hasSaved?: boolean;
     timeAgo: string;
     location?: string;
     stats?: { label: string; value: string; type: string }[];
     achievement?: string;
-}
-
-export interface FollowableUser {
-    id: string;
-    name: string;
-    avatar: string;
-    mutualCount: number;
 }
 
 export interface GymProfile extends Gym {
