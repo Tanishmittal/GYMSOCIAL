@@ -40,8 +40,6 @@ export function OnboardingPage() {
         setBio,
         title,
         setTitle,
-        isTrainer,
-        setIsTrainer,
         selectedGoals,
         setSelectedGoals,
         handleNext,
@@ -123,19 +121,6 @@ export function OnboardingPage() {
                                     multiline
                                 />
                             </View>
-                            <TouchableOpacity
-                                style={[
-                                    styles.goalChip,
-                                    { marginTop: 8, justifyContent: 'center' },
-                                    isTrainer && styles.goalChipSelected
-                                ]}
-                                onPress={() => setIsTrainer(!isTrainer)}
-                            >
-                                <Text style={styles.goalEmoji}>{isTrainer ? '🏋️‍♂️' : '👟'}</Text>
-                                <Text style={[styles.goalLabel, isTrainer && styles.goalLabelSelected]}>
-                                    {isTrainer ? 'I am a Certified Coach / Trainer' : 'I am a Fitness Enthusiast'}
-                                </Text>
-                            </TouchableOpacity>
                         </View>
                     </Animated.View>
                 );
@@ -204,13 +189,24 @@ export function OnboardingPage() {
                 {renderStep()}
             </ScrollView>
 
-            <View style={[styles.footer, !isWeb && { paddingBottom: insets.bottom + 20 }]}>
+            <View style={[styles.footer, !isWeb && {}]}>
                 <TouchableOpacity
-                    style={styles.nextBtn}
+                    style={[
+                        styles.nextBtn,
+                        { backgroundColor: textColor },
+                        (loading || (step === 2 && !username)) && styles.nextBtnDisabled
+                    ]}
                     onPress={handleNext}
                     disabled={loading || (step === 2 && !username)}
+                    activeOpacity={0.85}
                 >
-                    {loading ? <ActivityIndicator color="#FFF" /> : <Text style={styles.nextBtnText}>{step === 3 ? LABELS.ONBOARDING.COMPLETE_PROFILE : LABELS.COMMON.CONTINUE}</Text>}
+                    {loading ? (
+                        <ActivityIndicator color={bgColor} />
+                    ) : (
+                        <Text style={[styles.nextBtnText, { color: bgColor }]}>
+                            {step === 3 ? LABELS.ONBOARDING.COMPLETE_PROFILE : LABELS.COMMON.CONTINUE}
+                        </Text>
+                    )}
                 </TouchableOpacity>
             </View>
 
@@ -382,6 +378,8 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20,
         fontSize: 16,
         fontWeight: '500',
+        borderColor: "#BDBDBB",
+        borderWidth: 1,
     },
     sectionHeader: {
         fontSize: 11,
@@ -419,21 +417,25 @@ const styles = StyleSheet.create({
         marginTop: 20,
     },
     nextBtn: {
-        height: 60,
-        borderRadius: 30,
+        height: 54,
+        borderRadius: 16,
         alignItems: 'center',
         justifyContent: 'center',
         width: '100%',
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.1,
-        shadowRadius: 20,
-        elevation: 5,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.12,
+        shadowRadius: 12,
+        elevation: 4,
+    },
+    nextBtnDisabled: {
+        opacity: 0.4,
+        shadowOpacity: 0,
+        elevation: 0,
     },
     nextBtnText: {
-        color: '#FFF',
-        fontWeight: 'bold',
+        fontWeight: '700',
         fontSize: 16,
-        letterSpacing: 0.5,
+        letterSpacing: 0.4,
     }
 });

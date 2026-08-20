@@ -50,8 +50,8 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     if (loading || isProfileChecking) return;
 
     const inAuthGroup = segments[0] === '(auth)';
-    // Root '/' has 0 segments. 'gym' and 'landing-variant' are public.
-    const isPublicRoute = (segments as any).length === 0 || segments[0] === 'gym' || segments[0] === 'landing-variant';
+    // Root '/' has 0 segments. 'gym' and 'auth' callback are public.
+    const isPublicRoute = (segments as any).length === 0 || segments[0] === 'gym' || (segments[0] as string) === 'auth';
 
     if (!user) {
       // Not logged in
