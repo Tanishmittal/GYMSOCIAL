@@ -119,6 +119,32 @@ export function MyFitnessSetup({ userId, onComplete }: MyFitnessSetupProps) {
                     />
                 </View>
             </View>
+
+            <View style={styles.inputGroup}>
+                <ThemedText style={styles.label}>GENDER</ThemedText>
+                <View style={styles.row}>
+                    <TouchableOpacity
+                        style={[
+                            styles.optionCard,
+                            { flex: 1, marginRight: 10, backgroundColor: cardBg, borderColor, paddingVertical: 12 },
+                            gender === 'male' && { borderColor: primaryColor, borderWidth: 2 }
+                        ]}
+                        onPress={() => setGender('male')}
+                    >
+                        <ThemedText style={[styles.optionTitle, { textAlign: 'center' }]}>Male</ThemedText>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[
+                            styles.optionCard,
+                            { flex: 1, backgroundColor: cardBg, borderColor, paddingVertical: 12 },
+                            gender === 'female' && { borderColor: primaryColor, borderWidth: 2 }
+                        ]}
+                        onPress={() => setGender('female')}
+                    >
+                        <ThemedText style={[styles.optionTitle, { textAlign: 'center' }]}>Female</ThemedText>
+                    </TouchableOpacity>
+                </View>
+            </View>
         </Animated.View>
     );
 

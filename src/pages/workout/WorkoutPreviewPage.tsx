@@ -19,7 +19,6 @@ export function WorkoutPreviewPage() {
     const router = useRouter();
     const { id } = useLocalSearchParams();
 
-    const textColor = useThemeColor({}, 'text');
     const secondaryColor = useThemeColor({}, 'secondary');
     const cardBg = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
@@ -71,12 +70,17 @@ export function WorkoutPreviewPage() {
                         }))
                         : null;
 
+                    const durationMins = data.estimated_duration || 45;
+
                     setWorkout((prev: any) => ({
                         ...prev,
                         id: data.id,
                         title: data.name || prev.title,
                         description: data.description || prev.description,
                         imageUrl: data.image_url || prev.imageUrl,
+                        duration: `${durationMins} min`,
+                        difficulty: data.difficulty_level || prev.difficulty,
+                        calories: Math.round((durationMins / 45) * 400),
                         author: {
                             name: data.creator?.full_name || data.creator?.username || 'Coach',
                             avatar: data.creator?.avatar_url || '',
@@ -95,7 +99,7 @@ export function WorkoutPreviewPage() {
     const difficultyColor = difficultyColors[workout.difficulty] || secondaryColor;
 
     const handleStartWorkout = () => {
-        router.push({ pathname: '/log-workout', params: { title: workout.title } });
+        router.push({ pathname: '/workout/player', params: { id: workout.id, title: workout.title } });
     };
 
     return (

@@ -46,19 +46,25 @@ export function RoutineBuilder({ visible, onClose, userId }: RoutineBuilderProps
         }
 
         if (routine) {
+            let failedCount = 0;
             for (const item of selectedExercises) {
                 if (item.exercise_id) {
-                    await FitnessTrackingService.addExerciseToRoutine(routine.id, item.exercise_id, {
+                    const { error: addError } = await FitnessTrackingService.addExerciseToRoutine(routine.id, item.exercise_id, {
                         order_index: item.order_index,
                         target_sets: item.target_sets,
                         target_reps: item.target_reps,
                         weight_kg: item.weight_kg,
                         rest_seconds: item.rest_seconds
                     });
+                    if (addError) failedCount += 1;
                 }
             }
-            Alert.alert('Success', 'Routine created!');
-            onClose();
+            if (failedCount > 0) {
+                Alert.alert('Partial success', `${selectedExercises.length - failedCount} of ${selectedExercises.length} exercises saved. Please try again.`);
+            } else {
+                Alert.alert('Success', 'Routine created!');
+                onClose();
+            }
         }
     };
 

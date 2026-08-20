@@ -2,7 +2,6 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { useRouter } from 'expo-router';
 import React from 'react';
 import { ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,11 +27,9 @@ export function WorkoutPlayerPage() {
     } = useWorkoutPlayerPage();
 
     const insets = useSafeAreaInsets();
-    const router = useRouter();
 
     const accentColor = useThemeColor({}, 'accent');
     const secondaryColor = useThemeColor({}, 'secondary');
-    const cardBg = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const successColor = '#12B76A';
 

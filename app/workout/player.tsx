@@ -1,2 +1,2 @@
-import { LogWorkoutPage } from '@/pages/log-workout';
-export default LogWorkoutPage;
+import { WorkoutPlayerPage } from '@/pages/workout';
+export default WorkoutPlayerPage;

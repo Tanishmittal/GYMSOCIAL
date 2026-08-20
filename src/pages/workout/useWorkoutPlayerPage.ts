@@ -1,5 +1,6 @@
 import { useAuth } from '@/services/auth-context';
 import { supabase } from '@/services/client';
+import { FitnessService } from '@/services/fitness.service';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
@@ -26,7 +27,6 @@ export function useWorkoutPlayerPage() {
     const [exercises, setExercises] = useState<Exercise[]>([]);
     const [isResting, setIsResting] = useState(false);
     const [restSeconds, setRestSeconds] = useState(60);
-    const [startedAt] = useState(new Date().toISOString());
 
     // Load exercises from routine or database
     useEffect(() => {
@@ -162,17 +162,10 @@ export function useWorkoutPlayerPage() {
                     onPress: async () => {
                         if (user?.id) {
                             try {
-                                const { data: session, error: sErr } = await supabase
-                                    .from('workout_sessions')
-                                    .insert({
-                                        user_id: user.id,
-                                        title: typeof title === 'string' ? title : 'Workout Session',
-                                        started_at: startedAt,
-                                        ended_at: new Date().toISOString()
-                                    })
-                                    .select()
-                                    .single();
-
+                                const { session, error: sErr } = await FitnessService.startSession(
+                                    user.id,
+                                    typeof title === 'string' ? title : 'Workout Session'
+                                );
                                 if (sErr) throw sErr;
 
                                 if (session?.id) {
@@ -180,33 +173,31 @@ export function useWorkoutPlayerPage() {
                                         const completedSets = ex.sets.filter(s => s.isCompleted);
                                         if (completedSets.length > 0) {
                                             const isExerciseUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ex.id);
-                                            const { data: log, error: logErr } = await supabase
-                                                .from('exercise_logs')
-                                                .insert({
-                                                    session_id: session.id,
-                                                    exercise_id: isExerciseUUID ? ex.id : null,
-                                                    exercise_name: ex.name
-                                                })
-                                                .select()
-                                                .single();
-
+                                            const { log, error: logErr } = await FitnessService.logExercise(
+                                                session.id,
+                                                ex.name,
+                                                isExerciseUUID ? ex.id : undefined
+                                            );
                                             if (logErr) {
                                                 console.error('Error creating exercise log:', logErr);
                                                 continue;
                                             }
 
                                             if (log?.id) {
-                                                const setRecords = completedSets.map((s, idx) => ({
-                                                    exercise_log_id: log.id,
-                                                    set_number: idx + 1,
-                                                    weight_kg: parseFloat(s.weight) || 0,
-                                                    reps: parseInt(s.reps) || 0,
-                                                    is_pr: false
-                                                }));
-                                                await supabase.from('sets').insert(setRecords);
+                                                await FitnessService.saveSets(
+                                                    log.id,
+                                                    completedSets.map(s => ({
+                                                        weight: parseFloat(s.weight) || 0,
+                                                        reps: parseInt(s.reps) || 0,
+                                                        isPR: false
+                                                    }))
+                                                );
                                             }
                                         }
                                     }
+
+                                    const durationMinutes = Math.max(1, Math.floor(seconds / 60));
+                                    await FitnessService.finishSession(session.id, `${durationMinutes} mins`);
                                 }
                             } catch (e) {
                                 console.error('Error saving workout session:', e);

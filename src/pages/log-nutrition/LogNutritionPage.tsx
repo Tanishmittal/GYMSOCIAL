@@ -36,7 +36,6 @@ export function LogNutritionPage() {
         setWaterGlasses,
         meals,
         stats,
-        targetCals,
         remainingCals,
         handleDone,
         refreshMeals,
@@ -46,7 +45,6 @@ export function LogNutritionPage() {
     const [selectedMealType, setSelectedMealType] = useState('Breakfast');
 
     const primaryColor = useThemeColor({}, 'primary');
-    const backgroundColor = useThemeColor({}, 'background');
     const cardColor = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const secondaryText = useThemeColor({}, 'secondary');
