@@ -9,12 +9,11 @@ import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } fro
 import { useTrainerProfilePage } from './useTrainerProfilePage';
 
 export function TrainerProfilePage() {
-    const { trainer, loading, handleFollow, handleBook } = useTrainerProfilePage();
+    const { trainer, loading, isFollowing, handleFollow, handleBook } = useTrainerProfilePage();
     const accentColor = useThemeColor({}, 'accent');
     const secondaryColor = useThemeColor({}, 'secondary');
     const badgeBg = useThemeColor({}, 'badgeBg');
     const badgeText = useThemeColor({}, 'badgeText');
-    const backgroundColor = useThemeColor({}, 'background');
 
     if (loading) {
         return (
@@ -40,6 +39,7 @@ export function TrainerProfilePage() {
                 <ProfileInfo
                     user={trainer}
                     isOwner={false}
+                    isFollowing={isFollowing}
                     onFollow={handleFollow}
                 />
 

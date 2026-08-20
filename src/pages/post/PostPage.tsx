@@ -31,8 +31,6 @@ export function PostPage() {
         setImage,
         location,
         setLocation,
-        stats,
-        setStats,
         isPR,
         setIsPR,
         pickImage,

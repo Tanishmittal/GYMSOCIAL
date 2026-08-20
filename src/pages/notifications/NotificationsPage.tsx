@@ -32,7 +32,6 @@ export function NotificationsPage() {
     } = useNotificationsPage();
 
     const primaryColor = useThemeColor({}, 'primary');
-    const cardColor = useThemeColor({}, 'border');
     const borderColor = useThemeColor({}, 'border');
     const secondaryText = useThemeColor({}, 'secondary');
 

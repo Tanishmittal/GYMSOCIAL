@@ -2,36 +2,44 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { useAuth } from '@/services/auth-context';
+import { EventService } from '@/services/event.service';
 import { ScreenHeader } from '@/widgets/headers';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useState } from 'react';
-import { Image, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 
-// Mock event data (would come from service in production)
-const MOCK_EVENT = {
-    id: '1',
-    title: 'Morning HIIT Session',
-    description: 'Join us for an intense 45-minute high-intensity interval training session. All fitness levels welcome! Bring water and a towel.',
-    date: 'Saturday, Feb 1, 2025',
-    time: '7:00 AM - 7:45 AM',
-    location: 'Main Gym Floor',
-    gymName: 'FitZone Downtown',
-    attendeeCount: 24,
-    maxCapacity: 30,
-    attendees: [
-        { id: '1', avatar: 'https://i.pravatar.cc/100?img=1' },
-        { id: '2', avatar: 'https://i.pravatar.cc/100?img=2' },
-        { id: '3', avatar: 'https://i.pravatar.cc/100?img=3' },
-        { id: '4', avatar: 'https://i.pravatar.cc/100?img=4' },
-        { id: '5', avatar: 'https://i.pravatar.cc/100?img=5' },
-    ],
-    imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800',
+interface EventDetail {
+    id: string;
+    title: string;
+    description: string;
+    imageUrl: string | null;
+    startsAt: string;
+    endsAt: string | null;
+    location: string | null;
+    maxCapacity: number;
+    gymName: string;
+    attendeeCount: number;
+    attendees: { id: string; avatar: string; name: string }[];
+    isAttending: boolean;
+}
+
+const formatEventDate = (iso: string) => {
+    return new Date(iso).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+};
+
+const formatEventTime = (iso: string) => {
+    return new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 };
 
 export function EventDetailPage() {
     const router = useRouter();
     const { id } = useLocalSearchParams();
-    const [isAttending, setIsAttending] = useState(false);
+    const { user } = useAuth();
+
+    const [event, setEvent] = useState<EventDetail | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [isToggling, setIsToggling] = useState(false);
 
     const textColor = useThemeColor({}, 'text');
     const secondaryColor = useThemeColor({}, 'secondary');
@@ -40,17 +48,57 @@ export function EventDetailPage() {
     const primaryColor = useThemeColor({}, 'primary');
     const accentColor = useThemeColor({}, 'accent');
 
-    const event = MOCK_EVENT; // In production: fetch by id
+    useEffect(() => {
+        if (!id) return;
 
-    const handleRSVP = () => {
-        setIsAttending(!isAttending);
-        // TODO: Call EventService.toggleRSVP(eventId, userId)
+        const load = async () => {
+            setLoading(true);
+            const { data, error } = await EventService.getEvent(id as string, user?.id);
+            if (!error && data) {
+                setEvent(data);
+            } else {
+                setEvent(null);
+            }
+            setLoading(false);
+        };
+
+        load();
+    }, [id, user?.id]);
+
+    const handleRSVP = async () => {
+        if (!event || !user) return;
+        setIsToggling(true);
+        const { error } = await EventService.toggleRSVP(event.id, user.id);
+        setIsToggling(false);
+        if (error) {
+            Alert.alert('Error', 'Failed to update RSVP');
+            return;
+        }
+        const { data } = await EventService.getEvent(event.id, user.id);
+        if (data) setEvent(data);
     };
 
     const handleAddToCalendar = () => {
-        // TODO: Use expo-calendar or Linking to add event
-        console.log('Add to calendar');
+        Alert.alert('Coming soon', 'Calendar integration is not available yet.');
     };
+
+    if (loading) {
+        return (
+            <ThemedView style={[styles.container, styles.center]}>
+                <ActivityIndicator size="large" color={accentColor} />
+            </ThemedView>
+        );
+    }
+
+    if (!event) {
+        return (
+            <ThemedView style={[styles.container, styles.center]}>
+                <ThemedText>Event not found</ThemedText>
+            </ThemedView>
+        );
+    }
+
+    const isFull = event.attendeeCount >= event.maxCapacity;
 
     return (
         <ThemedView style={styles.container}>
@@ -61,38 +109,53 @@ export function EventDetailPage() {
 
             <ScrollView showsVerticalScrollIndicator={false}>
                 {/* Hero Image */}
-                <Image source={{ uri: event.imageUrl }} style={styles.heroImage} />
+                {event.imageUrl ? (
+                    <Image source={{ uri: event.imageUrl }} style={styles.heroImage} />
+                ) : (
+                    <View style={[styles.heroImage, styles.heroFallback, { backgroundColor: borderColor }]}>
+                        <IconSymbol name="calendar" size={48} color={secondaryColor} />
+                    </View>
+                )}
 
                 <View style={styles.content}>
                     {/* Title & Gym */}
                     <ThemedText style={styles.title}>{event.title}</ThemedText>
-                    <ThemedText style={[styles.gymName, { color: secondaryColor }]}>
-                        at {event.gymName}
-                    </ThemedText>
+                    {event.gymName ? (
+                        <ThemedText style={[styles.gymName, { color: secondaryColor }]}>
+                            at {event.gymName}
+                        </ThemedText>
+                    ) : null}
 
                     {/* Date & Time Card */}
                     <View style={[styles.infoCard, { backgroundColor: cardBg, borderColor }]}>
                         <View style={styles.infoRow}>
                             <IconSymbol name="calendar" size={20} color={accentColor} />
-                            <ThemedText style={styles.infoText}>{event.date}</ThemedText>
+                            <ThemedText style={styles.infoText}>{formatEventDate(event.startsAt)}</ThemedText>
                         </View>
                         <View style={styles.infoRow}>
                             <IconSymbol name="timer" size={20} color={accentColor} />
-                            <ThemedText style={styles.infoText}>{event.time}</ThemedText>
+                            <ThemedText style={styles.infoText}>
+                                {formatEventTime(event.startsAt)}
+                                {event.endsAt ? ` - ${formatEventTime(event.endsAt)}` : ''}
+                            </ThemedText>
                         </View>
-                        <View style={styles.infoRow}>
-                            <IconSymbol name="location.fill" size={20} color={accentColor} />
-                            <ThemedText style={styles.infoText}>{event.location}</ThemedText>
-                        </View>
+                        {event.location ? (
+                            <View style={styles.infoRow}>
+                                <IconSymbol name="location.fill" size={20} color={accentColor} />
+                                <ThemedText style={styles.infoText}>{event.location}</ThemedText>
+                            </View>
+                        ) : null}
                     </View>
 
                     {/* Description */}
-                    <View style={styles.section}>
-                        <ThemedText style={styles.sectionTitle}>About</ThemedText>
-                        <ThemedText style={[styles.description, { color: secondaryColor }]}>
-                            {event.description}
-                        </ThemedText>
-                    </View>
+                    {event.description ? (
+                        <View style={styles.section}>
+                            <ThemedText style={styles.sectionTitle}>About</ThemedText>
+                            <ThemedText style={[styles.description, { color: secondaryColor }]}>
+                                {event.description}
+                            </ThemedText>
+                        </View>
+                    ) : null}
 
                     {/* Attendees */}
                     <View style={styles.section}>
@@ -100,15 +163,17 @@ export function EventDetailPage() {
                             Attending ({event.attendeeCount}/{event.maxCapacity})
                         </ThemedText>
                         <View style={styles.attendeesRow}>
-                            {event.attendees.map((attendee, index) => (
-                                <Image
-                                    key={attendee.id}
-                                    source={{ uri: attendee.avatar }}
-                                    style={[
-                                        styles.attendeeAvatar,
-                                        { marginLeft: index > 0 ? -12 : 0 }
-                                    ]}
-                                />
+                            {event.attendees.slice(0, 5).map((attendee, index) => (
+                                attendee.avatar ? (
+                                    <Image
+                                        key={attendee.id}
+                                        source={{ uri: attendee.avatar }}
+                                        style={[
+                                            styles.attendeeAvatar,
+                                            { marginLeft: index > 0 ? -12 : 0 }
+                                        ]}
+                                    />
+                                ) : null
                             ))}
                             {event.attendeeCount > 5 && (
                                 <View style={[styles.moreAttendees, { backgroundColor: borderColor }]}>
@@ -125,20 +190,21 @@ export function EventDetailPage() {
                         <TouchableOpacity
                             style={[
                                 styles.rsvpButton,
-                                { backgroundColor: isAttending ? borderColor : primaryColor }
+                                { backgroundColor: event.isAttending ? borderColor : primaryColor }
                             ]}
                             onPress={handleRSVP}
+                            disabled={isToggling}
                         >
                             <IconSymbol
-                                name={isAttending ? 'checkmark.circle.fill' : 'plus.circle.fill'}
+                                name={event.isAttending ? 'checkmark.circle.fill' : 'plus.circle.fill'}
                                 size={20}
-                                color={isAttending ? textColor : '#fff'}
+                                color={event.isAttending ? textColor : '#fff'}
                             />
                             <ThemedText style={[
                                 styles.rsvpText,
-                                { color: isAttending ? textColor : '#fff' }
+                                { color: event.isAttending ? textColor : '#fff' }
                             ]}>
-                                {isAttending ? 'Attending' : 'RSVP'}
+                                {event.isAttending ? 'Attending' : isFull ? 'Full' : 'RSVP'}
                             </ThemedText>
                         </TouchableOpacity>
 
@@ -159,9 +225,17 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
     },
+    center: {
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
     heroImage: {
         width: '100%',
         height: 220,
+    },
+    heroFallback: {
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     content: {
         padding: 20,

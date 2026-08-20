@@ -1,7 +1,7 @@
 import { useAuth } from '@/services/auth-context';
 import { ConversationItem, MessageService } from '@/services/message.service';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 export function useChatListPage() {
     const router = useRouter();
@@ -11,7 +11,7 @@ export function useChatListPage() {
     const [error, setError] = useState<string | null>(null);
     const [conversations, setConversations] = useState<ConversationItem[]>([]);
 
-    const loadConversations = async () => {
+    const loadConversations = useCallback(async () => {
         if (!user) {
             setLoading(false);
             setConversations([]);
@@ -30,12 +30,12 @@ export function useChatListPage() {
             setConversations(res.data ?? []);
         }
         setLoading(false);
-    };
+    }, [user]);
 
     useEffect(() => {
         if (authLoading) return;
         loadConversations();
-    }, [authLoading, user?.id]);
+    }, [authLoading, loadConversations]);
 
     const filtered = useMemo(() => {
         const q = search.trim().toLowerCase();

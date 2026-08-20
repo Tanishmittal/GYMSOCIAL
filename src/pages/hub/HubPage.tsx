@@ -16,7 +16,7 @@ export function HubPage() {
     const primaryColor = useThemeColor({}, 'primary');
     const secondaryText = useThemeColor({}, 'secondary');
 
-    const { hasGyms, gymCount, loading } = useHubPage();
+    const { hasGyms, gymCount, nextEventId, loading } = useHubPage();
 
     return (
         <View style={styles.overlay}>
@@ -103,7 +103,7 @@ export function HubPage() {
                             subtitle="Competitions & Meetups"
                             onPress={() => {
                                 router.back();
-                                router.push({ pathname: '/event/[id]', params: { id: '1' } });
+                                router.push({ pathname: '/event/[id]', params: { id: nextEventId || '1' } });
                             }}
                             style={isDesktop ? styles.desktopTile : null}
                         />

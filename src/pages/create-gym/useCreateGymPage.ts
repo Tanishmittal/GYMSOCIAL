@@ -6,16 +6,12 @@ import { Alert, Platform } from 'react-native';
 
 export type Step =
     | 'info'
-    | 'media'
-    | 'facilities'
-    | 'faq';
+    | 'media';
 
-export const STEPS: Step[] = ['info', 'media', 'facilities', 'faq'];
+export const STEPS: Step[] = ['info', 'media'];
 export const STEP_TITLES = {
-    info: 'Essentials & Team',
+    info: 'Essentials',
     media: 'Visuals',
-    facilities: 'Facilities',
-    faq: 'Access & FAQ',
 };
 
 export function useCreateGymPage() {
@@ -311,15 +307,12 @@ export function useCreateGymPage() {
 
             trainers: (formData.trainers || []).map((t, i) => ({ id: i, name: t, avatar: 'https://images.unsplash.com/photo-1568602471122-7832951cc4c5?w=150&auto=format&fit=crop&q=80', specialty: 'Trainer' })),
             members: [],
-            events: (formData.events || []).map((e, i) => {
-                const parts = e.split('-');
-                return {
-                    id: `ev-${i}`,
-                    title: parts[0]?.trim() || e,
-                    date: parts[1]?.trim() || 'Upcoming',
-                    imageUrl: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=600&auto=format&fit=crop&q=80'
-                };
-            }),
+            events: (formData.events || []).map((e, i) => ({
+                id: `ev-${i}`,
+                title: e.title || 'Upcoming Event',
+                date: e.date || 'Upcoming',
+                imageUrl: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=600&auto=format&fit=crop&q=80'
+            })),
 
             reviews: [],
             faqs: (formData.faqs || []).map((f, i) => ({

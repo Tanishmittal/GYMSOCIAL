@@ -1,6 +1,6 @@
 import { useAuth } from '@/services/auth-context';
 import { AppNotification, NotificationsService } from '@/services/notifications.service';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 export function useNotificationsPage() {
     const { user, loading: authLoading } = useAuth();
@@ -8,7 +8,7 @@ export function useNotificationsPage() {
     const [error, setError] = useState<string | null>(null);
     const [items, setItems] = useState<AppNotification[]>([]);
 
-    const loadNotifications = async () => {
+    const loadNotifications = useCallback(async () => {
         if (!user) {
             setLoading(false);
             setItems([]);
@@ -27,12 +27,24 @@ export function useNotificationsPage() {
             setItems(res.data ?? []);
         }
         setLoading(false);
-    };
+    }, [user]);
 
     useEffect(() => {
         if (authLoading) return;
         loadNotifications();
-    }, [authLoading, user?.id]);
+    }, [authLoading, loadNotifications]);
+
+    useEffect(() => {
+        if (!user?.id) return;
+
+        const unsubscribe = NotificationsService.subscribeToNotifications(user.id, () => {
+            loadNotifications();
+        });
+
+        return () => {
+            unsubscribe.then((cleanup) => cleanup && cleanup());
+        };
+    }, [user?.id, loadNotifications]);
 
     return {
         user,

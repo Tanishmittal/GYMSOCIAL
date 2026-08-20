@@ -44,7 +44,6 @@ export function MyGymsPage() {
     };
 
     const handleDelete = (gymId: string) => {
-        console.log('Delete button pressed for:', gymId);
         if (Platform.OS === 'web') {
             const confirmed = window.confirm("Are you sure you want to delete this gym?\n\nThis action cannot be undone.");
             if (confirmed) {

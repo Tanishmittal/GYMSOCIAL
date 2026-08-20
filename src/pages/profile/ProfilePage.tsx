@@ -4,8 +4,10 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { AppShell } from '@/layouts/AppShell';
+import { ActiveChallenges } from '@/widgets/profile/active-challenges';
 import { PersonalRecords } from '@/widgets/profile/personal-records';
 import { ProfileInfo } from '@/widgets/profile/profile-info';
+import { ProgressPhotos } from '@/widgets/profile/progress-photos';
 import { PostGrid } from '@/widgets/shared/post-grid';
 import { useRouter } from 'expo-router';
 import React from 'react';
@@ -95,6 +97,8 @@ export function ProfilePage() {
                     isOwner={true}
                     onEditProfile={() => router.push('/edit-profile')}
                 />
+                <ActiveChallenges userId={user.id} />
+                <ProgressPhotos userId={user.id} />
                 <PersonalRecords userId={user.id} />
                 <PostGrid userId={user.id} />
             </ScrollView>

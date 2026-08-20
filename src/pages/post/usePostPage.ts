@@ -3,7 +3,7 @@ import { SocialService } from '@/services/social.service';
 import { StorageService } from '@/services/storage.service';
 import { useNavigation } from '@/ui-state/navigation-context';
 import * as ImagePicker from 'expo-image-picker';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 
@@ -16,7 +16,6 @@ interface MyGym {
 
 export function usePostPage() {
     const { setHideHeader } = useNavigation();
-    const router = useRouter();
     const [caption, setCaption] = useState('');
     const [image, setImage] = useState<string | null>(null);
     const [location, setLocation] = useState('');
@@ -103,7 +102,7 @@ export function usePostPage() {
             }
 
             // 3. Create post (with optional gym identity)
-            const { data, error } = await SocialService.createPost(
+            const { error } = await SocialService.createPost(
                 caption,
                 imageUrl,
                 finalStats,

@@ -16,7 +16,6 @@ export function AddStoryPage() {
         isLoading
     } = useAddStoryPage();
 
-    const textColor = useThemeColor({}, 'text');
     const secondaryColor = useThemeColor({}, 'secondary');
     const cardBg = useThemeColor({}, 'card');
     const border = useThemeColor({}, 'border');
