@@ -213,12 +213,12 @@ export const GymService = {
                     logoUrl: formData.logoUrl || existingConfig.logoUrl || '',
                     followers: formData.followers || existingConfig.followers || '0',
                     access: formData.hours || existingConfig.access || '24/7',
-                    gallery: formData.gallery || existingConfig.gallery || [],
-                    trainers: formData.trainers || existingConfig.trainers || [],
-                    equipment: formData.equipment || existingConfig.equipment || [],
-                    classes: formData.classes || existingConfig.classes || [],
-                    faqs: formData.faqs || existingConfig.faqs || [],
-                    events: formData.events || existingConfig.events || [],
+                    gallery: formData.gallery?.length ? formData.gallery : existingConfig.gallery || [],
+                    trainers: formData.trainers?.length ? formData.trainers : existingConfig.trainers || [],
+                    equipment: formData.equipment?.length ? formData.equipment : existingConfig.equipment || [],
+                    classes: formData.classes?.length ? formData.classes : existingConfig.classes || [],
+                    faqs: formData.faqs?.length ? formData.faqs : existingConfig.faqs || [],
+                    events: formData.events?.length ? formData.events : existingConfig.events || [],
                     contact: {
                         phone: formData.contactPhone,
                         email: formData.contactEmail,
@@ -234,9 +234,9 @@ export const GymService = {
 
         if (gymError) return { error: gymError };
 
-        // 2. Refresh amenities (simple approach: delete and re-insert)
-        await supabase.from('gym_amenities').delete().eq('gym_id', gymId);
-        if (formData.amenities?.length > 0) {
+        // 2. Refresh amenities (only when the wizard provided them)
+        if (formData.amenities?.length) {
+            await supabase.from('gym_amenities').delete().eq('gym_id', gymId);
             await supabase.from('gym_amenities').insert(
                 formData.amenities.map((a: string) => ({
                     gym_id: gymId,
@@ -245,9 +245,9 @@ export const GymService = {
             );
         }
 
-        // 3. Refresh plans
-        await supabase.from('gym_plans').delete().eq('gym_id', gymId);
-        if (formData.pricing?.length > 0) {
+        // 3. Refresh plans (only when the wizard provided them)
+        if (formData.pricing?.length) {
+            await supabase.from('gym_plans').delete().eq('gym_id', gymId);
             const plans = formData.pricing.map(p => ({
                 gym_id: gymId,
                 name: p.name,
@@ -289,10 +289,12 @@ export const GymService = {
             const avg = reviews.reduce((acc, r) => acc + (r.rating || 0), 0) / reviews.length;
 
             // 3. Update the gyms table with the new average
-            await supabase
+            const { error: updateError } = await supabase
                 .from('gyms')
                 .update({ rating: Number(avg.toFixed(1)) })
                 .eq('id', gymId);
+
+            if (updateError) return { error: updateError };
         }
 
         return { data: review, error: null };
@@ -301,6 +303,102 @@ export const GymService = {
     async deleteGym(gymId: string) {
         const { error } = await supabase.rpc('delete_gym_cascade', { target_gym_id: gymId });
         return { error };
+    },
+
+    // ========== OWNER MANAGEMENT METHODS ==========
+    async addGymClass(gymId: string, data: { name: string; startTime: string; durationMinutes?: number; capacity?: number }) {
+        const { data: created, error } = await supabase
+            .from('gym_classes')
+            .insert({
+                gym_id: gymId,
+                name: data.name,
+                start_time: data.startTime,
+                duration_minutes: data.durationMinutes ?? 60,
+                capacity: data.capacity ?? 20
+            })
+            .select()
+            .single();
+        return { data: created, error };
+    },
+
+    async updateGymClass(classId: string, data: { name?: string; startTime?: string; durationMinutes?: number; capacity?: number }) {
+        const payload: any = {};
+        if (data.name !== undefined) payload.name = data.name;
+        if (data.startTime !== undefined) payload.start_time = data.startTime;
+        if (data.durationMinutes !== undefined) payload.duration_minutes = data.durationMinutes;
+        if (data.capacity !== undefined) payload.capacity = data.capacity;
+
+        const { data: updated, error } = await supabase
+            .from('gym_classes')
+            .update(payload)
+            .eq('id', classId)
+            .select()
+            .single();
+        return { data: updated, error };
+    },
+
+    async deleteGymClass(classId: string) {
+        const { error } = await supabase.from('gym_classes').delete().eq('id', classId);
+        return { error };
+    },
+
+    async addGymPlan(gymId: string, data: { name: string; price: number; features?: string }) {
+        const { data: created, error } = await supabase
+            .from('gym_plans')
+            .insert({ gym_id: gymId, name: data.name, price: data.price, features: data.features || '' })
+            .select()
+            .single();
+        return { data: created, error };
+    },
+
+    async updateGymPlan(planId: string, data: { name?: string; price?: number; features?: string }) {
+        const payload: any = {};
+        if (data.name !== undefined) payload.name = data.name;
+        if (data.price !== undefined) payload.price = data.price;
+        if (data.features !== undefined) payload.features = data.features;
+
+        const { data: updated, error } = await supabase
+            .from('gym_plans')
+            .update(payload)
+            .eq('id', planId)
+            .select()
+            .single();
+        return { data: updated, error };
+    },
+
+    async deleteGymPlan(planId: string) {
+        const { error } = await supabase.from('gym_plans').delete().eq('id', planId);
+        return { error };
+    },
+
+    async addAmenity(gymId: string, name: string) {
+        const { data, error } = await supabase
+            .from('gym_amenities')
+            .insert({ gym_id: gymId, name })
+            .select()
+            .single();
+        return { data, error };
+    },
+
+    async removeAmenity(amenityId: string) {
+        const { error } = await supabase.from('gym_amenities').delete().eq('id', amenityId);
+        return { error };
+    },
+
+    async updateConfig(gymId: string, partial: Record<string, any>) {
+        const { data: existing } = await supabase
+            .from('gyms')
+            .select('config')
+            .eq('id', gymId)
+            .maybeSingle();
+
+        const { data, error } = await supabase
+            .from('gyms')
+            .update({ config: { ...(existing?.config || {}), ...partial } })
+            .eq('id', gymId)
+            .select()
+            .single();
+        return { data, error };
     },
 
     // ========== FOLLOW METHODS ==========

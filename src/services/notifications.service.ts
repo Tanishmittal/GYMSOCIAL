@@ -63,6 +63,21 @@ export const NotificationsService = {
       .eq('is_read', false);
 
     return { error };
+  },
+
+  async subscribeToNotifications(userId: string, onNew: () => void) {
+    const channel = supabase
+      .channel('notifications-realtime')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
+        () => onNew()
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }
 };
 

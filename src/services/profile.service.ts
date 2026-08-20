@@ -1,5 +1,5 @@
 import { DEFAULT_USER_TITLE } from '@/constants/config';
-import { User, UserPR } from '@/types';
+import { UserPR } from '@/types';
 import { supabase } from './client';
 
 /**
@@ -292,15 +292,15 @@ export const ProfileService = {
     async getProgressPhotos(userId: string) {
         const { data, error } = await supabase
             .from('progress_photos')
-            .select('id, image_url, label, created_at')
+            .select('id, photo_url, label, created_at')
             .eq('user_id', userId)
             .order('created_at', { ascending: true });
 
         if (error) return { data: null, error };
 
-        const photos = (data || []).map((p: { id: string; image_url: string; label: string; created_at: string }) => ({
+        const photos = (data || []).map((p: { id: string; photo_url: string; label: string; created_at: string }) => ({
             id: p.id,
-            image: p.image_url,
+            image: p.photo_url,
             label: p.label || 'Progress',
             date: new Date(p.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
         }));
@@ -313,7 +313,7 @@ export const ProfileService = {
             .from('progress_photos')
             .insert({
                 user_id: userId,
-                image_url: imageUrl,
+                photo_url: imageUrl,
                 label: label
             })
             .select()

@@ -1,4 +1,4 @@
-import { Workout, WorkoutSession } from '@/types';
+import { WorkoutSession } from '@/types';
 import { supabase } from './client';
 
 export interface SetData {
@@ -71,6 +71,42 @@ export const FitnessService = {
         return { set: data, error };
     },
 
+    async saveSets(logId: string, setsData: SetData[]) {
+        if (!setsData.length) return { sets: [], error: null };
+        const rows = setsData.map(s => ({
+            log_id: logId,
+            weight: s.weight,
+            reps: s.reps,
+            rpe: s.rpe,
+            is_pr: s.isPR ?? false
+        }));
+
+        const { data, error } = await supabase
+            .from('sets')
+            .insert(rows)
+            .select();
+
+        const prSet = setsData.find(s => s.isPR);
+        if (!error && prSet) {
+            const { data: logData } = await supabase
+                .from('exercise_logs')
+                .select('exercise_name, session:workout_sessions(user_id)')
+                .eq('id', logId)
+                .single();
+
+            if (logData && logData.session) {
+                const sessionObj: any = Array.isArray(logData.session) ? logData.session[0] : logData.session;
+                const userId = sessionObj?.user_id;
+                const exerciseName = logData.exercise_name;
+                if (userId && exerciseName) {
+                    this.syncGoalsWithLogs(userId, exerciseName, prSet.weight);
+                }
+            }
+        }
+
+        return { sets: data, error };
+    },
+
     async finishSession(sessionId: string, durationInterval?: string) {
         const { data, error } = await supabase
             .from('workout_sessions')
@@ -129,11 +165,17 @@ export const FitnessService = {
                 });
             });
 
-            // Duration calculation (assuming duration stored in minutes or interval)
-            // For now let's assume it's a number of minutes or needs parsing
+            // Duration calculation (Postgres interval text like '1 hour 30 mins')
             if (session.duration) {
-                // Simplified: just count count of sessions if duration is complex
-                totalMinutes += 60; // Mock 1hr per session if not specified
+                const match = String(session.duration).match(/(\d+)\s*(hour|minute|min)/g);
+                if (match) {
+                    match.forEach(part => {
+                        const [value, unit] = part.split(/\s+/);
+                        const num = parseInt(value, 10);
+                        if (unit.startsWith('hour')) totalMinutes += num * 60;
+                        else totalMinutes += num;
+                    });
+                }
             }
         });
 
@@ -141,7 +183,7 @@ export const FitnessService = {
             data: {
                 workouts: totalWorkouts,
                 volume: totalVolume,
-                hours: Math.round(totalWorkouts * 1.5) // Rough estimate for now
+                hours: Math.round(totalMinutes / 60)
             },
             error: null
         };
@@ -188,8 +230,7 @@ export const FitnessService = {
         };
 
         const now = Date.now();
-        const decayRate = 100 / (48 * 60 * 60 * 1000); // Decays to 0 in 48 hours? Wait, no, recovery increases.
-        // Let's say training reduces recovery to 20%, and it takes 48 hours to reach 100%.
+        // Training reduces recovery to 20%, and it takes 48 hours to reach 100%.
 
         (data as any[] || [])?.forEach((log: any) => {
             const muscle = log.exercise?.target_muscle;
@@ -339,7 +380,7 @@ export const FitnessService = {
             image: workout.image_url || 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=500',
             duration: workout.estimated_duration || '45 min',
             difficulty: (workout.difficulty_level as 'Beginner' | 'Intermediate' | 'Advanced' | 'Pro') || 'Intermediate',
-            category: 'Strength'
+            category: workout.category || 'Strength'
         }));
 
         return { data: workouts, error: null };
@@ -360,6 +401,7 @@ export const FitnessService = {
 
             const challenges = (data || []).map((c: any) => ({
                 id: c.id,
+                challenge_id: c.challenge_id,
                 title: c.title,
                 progress: c.progress || 0,
                 total: c.total || 30,
@@ -371,6 +413,107 @@ export const FitnessService = {
         } catch (err: any) {
             return { data: null, error: err };
         }
+    },
+
+    async getChallenges(limit = 20) {
+        const { data, error } = await supabase
+            .from('challenges')
+            .select(`
+                *,
+                participants:user_challenges(count)
+            `)
+            .order('created_at', { ascending: false })
+            .limit(limit);
+
+        if (error) return { data: null, error };
+
+        const challenges = (data || []).map((c: any) => {
+            const participantCount = Array.isArray(c.participants) ? c.participants.length : (c.participants?.count ?? 0);
+            return {
+                id: c.id,
+                title: c.title,
+                description: c.description,
+                icon: c.icon || 'dumbbell.fill',
+                color: c.color || '#7F56D9',
+                total: c.total_days || 30,
+                participants: participantCount,
+                start_date: c.start_date,
+                end_date: c.end_date,
+                rules: c.rules || [],
+            };
+        });
+
+        return { data: challenges, error: null };
+    },
+
+    async getChallenge(id: string, userId?: string) {
+        const { data, error } = await supabase
+            .from('challenges')
+            .select(`
+                *,
+                participants:user_challenges(count)
+            `)
+            .eq('id', id)
+            .maybeSingle();
+
+        if (error) return { data: null, error };
+        if (!data) return { data: null, error: new Error('Challenge not found') };
+
+        const participantCount = Array.isArray(data.participants) ? data.participants.length : (data.participants?.count ?? 0);
+
+        let userChallenge: any = null;
+        if (userId) {
+            const { data: uc } = await supabase
+                .from('user_challenges')
+                .select('*')
+                .eq('user_id', userId)
+                .eq('challenge_id', id)
+                .maybeSingle();
+            userChallenge = uc;
+        }
+
+        return {
+            data: {
+                id: data.id,
+                title: data.title,
+                description: data.description,
+                icon: data.icon || 'dumbbell.fill',
+                color: data.color || '#7F56D9',
+                total: data.total_days || 30,
+                participants: participantCount,
+                start_date: data.start_date,
+                end_date: data.end_date,
+                rules: data.rules || [],
+                progress: userChallenge?.progress ?? 0,
+                isJoined: !!userChallenge,
+            },
+            error: null,
+        };
+    },
+
+    async joinChallenge(userId: string, challenge: { id: string; title: string; icon?: string; color?: string; total?: number }) {
+        return await supabase
+            .from('user_challenges')
+            .insert({
+                user_id: userId,
+                challenge_id: challenge.id,
+                title: challenge.title,
+                icon: challenge.icon || 'dumbbell.fill',
+                color: challenge.color || '#7F56D9',
+                total: challenge.total || 30,
+                progress: 0,
+                completed: false,
+            })
+            .select()
+            .single();
+    },
+
+    async leaveChallenge(userId: string, challengeId: string) {
+        return await supabase
+            .from('user_challenges')
+            .delete()
+            .eq('user_id', userId)
+            .eq('challenge_id', challengeId);
     },
 
     async getActivityHeatmap(userId: string, days = 28) {

@@ -146,7 +146,7 @@ export interface GymFormData {
     pricing: { name: string; price: string; period: string }[];
     classes: string[];
     trainers: string[];
-    events: string[];
+    events: { title: string; date: string }[];
     faqs: { question: string; answer: string }[];
     followers?: string;
     hours?: string;

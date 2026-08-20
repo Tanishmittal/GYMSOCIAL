@@ -40,7 +40,7 @@ export const StorageService = {
                 fileBody = await response.arrayBuffer();
             }
 
-            const { data, error } = await supabase.storage
+            const { error } = await supabase.storage
                 .from(bucket)
                 .upload(fullPath, fileBody, {
                     contentType,
