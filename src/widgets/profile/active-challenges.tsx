@@ -15,13 +15,6 @@ interface Challenge {
     color: string;
 }
 
-// Fallback mock data when no challenges exist or user is not logged in
-const FALLBACK_CHALLENGES: Challenge[] = [
-    { id: '1', title: '30-Day Squat Challenge', progress: 18, total: 30, icon: 'dumbbell.fill', color: '#FF6B6B' },
-    { id: '2', title: '10K Steps Daily', progress: 7, total: 14, icon: 'bolt.fill', color: '#4ECDC4' },
-    { id: '3', title: 'No Sugar Week', progress: 5, total: 7, icon: 'heart.fill', color: '#FF9F43' },
-];
-
 interface ActiveChallengesProps {
     userId?: string;
     onJoinPress?: () => void;
@@ -41,7 +34,7 @@ export function ActiveChallenges({ userId, onJoinPress }: ActiveChallengesProps)
     useEffect(() => {
         const loadChallenges = async () => {
             if (!userId) {
-                setChallenges(FALLBACK_CHALLENGES);
+                setChallenges([]);
                 setLoading(false);
                 return;
             }
@@ -50,7 +43,15 @@ export function ActiveChallenges({ userId, onJoinPress }: ActiveChallengesProps)
             if (data && data.length > 0) {
                 setChallenges(data as Challenge[]);
             } else {
-                setChallenges(FALLBACK_CHALLENGES);
+                const { data: catalog } = await FitnessService.getChallenges(5);
+                setChallenges((catalog || []).map((c) => ({
+                    id: c.id,
+                    title: c.title,
+                    progress: 0,
+                    total: c.total,
+                    icon: (c.icon || 'dumbbell.fill') as IconSymbolName,
+                    color: c.color || '#FF6B6B',
+                })));
             }
             setLoading(false);
         };
@@ -61,7 +62,7 @@ export function ActiveChallenges({ userId, onJoinPress }: ActiveChallengesProps)
         <View style={[styles.container, { backgroundColor: cardBg, borderColor: border }]}>
             <View style={styles.header}>
                 <ThemedText style={[styles.title, { color: textColor }]}>ACTIVE CHALLENGES</ThemedText>
-                <Pressable onPress={onJoinPress || (() => router.push({ pathname: '/challenge/[id]', params: { id: '1' } }))}>
+                <Pressable onPress={onJoinPress || (() => router.push({ pathname: '/challenge/[id]', params: { id: challenges[0]?.id || '1' } }))}>
                     <ThemedText style={[styles.joinButton, { color: accentColor }]}>Join New</ThemedText>
                 </Pressable>
             </View>
