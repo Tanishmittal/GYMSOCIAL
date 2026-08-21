@@ -4,14 +4,12 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { AppShell } from '@/layouts/AppShell';
-import { ActiveChallenges } from '@/widgets/profile/active-challenges';
-import { PersonalRecords } from '@/widgets/profile/personal-records';
 import { ProfileInfo } from '@/widgets/profile/profile-info';
 import { ProgressPhotos } from '@/widgets/profile/progress-photos';
 import { PostGrid } from '@/widgets/shared/post-grid';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, Share, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useProfilePage } from './useProfilePage';
 
 export function ProfilePage() {
@@ -32,6 +30,18 @@ export function ProfilePage() {
 
     const primaryColor = useThemeColor({}, 'primary');
     const borderColor = useThemeColor({}, 'border');
+
+    const handleShareProfile = async () => {
+        try {
+            const username = profile?.username?.replace('@', '') || 'user';
+            await Share.share({
+                message: `Check out ${profile?.name || username}'s profile on GymSocial! https://gymsocial.app/user/${username}`,
+                title: `${profile?.name || 'Profile'} on GymSocial`,
+            });
+        } catch (error: any) {
+            Alert.alert('Error', error.message || 'Failed to share profile');
+        }
+    };
 
     if (authLoading || profileLoading) {
         return (
@@ -79,16 +89,17 @@ export function ProfilePage() {
                     isLargeScreen && { paddingHorizontal: '5%' }
                 ]}
             >
-                {/* Manual Header */}
+                {/* Header with Share Button */}
                 <View style={styles.header}>
                     <View>
                         <ThemedText type="title" style={styles.headerTitle}>{headerUsername}</ThemedText>
                     </View>
                     <TouchableOpacity
                         style={[styles.headerIcon, { borderColor }]}
-                        onPress={() => router.push('/settings')}
+                        onPress={handleShareProfile}
+                        accessibilityLabel="Share Profile"
                     >
-                        <IconSymbol name="gearshape" size={24} color={primaryColor} />
+                        <IconSymbol name="square.and.arrow.up" size={22} color={primaryColor} />
                     </TouchableOpacity>
                 </View>
 
@@ -97,9 +108,7 @@ export function ProfilePage() {
                     isOwner={true}
                     onEditProfile={() => router.push('/edit-profile')}
                 />
-                <ActiveChallenges userId={user.id} />
                 <ProgressPhotos userId={user.id} />
-                <PersonalRecords userId={user.id} />
                 <PostGrid userId={user.id} />
             </ScrollView>
         </AppShell>
@@ -136,18 +145,6 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         alignItems: 'center',
         justifyContent: 'center',
-    },
-    listGymButton: {
-        backgroundColor: '#101828',
-        paddingVertical: 12,
-        borderRadius: 12,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    listGymText: {
-        color: '#FFF',
-        fontWeight: 'bold',
-        fontSize: 14,
     },
     scrollContent: {
         paddingBottom: 100,

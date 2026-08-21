@@ -14,14 +14,6 @@ interface ProgressPhoto {
     date: string;
 }
 
-// Fallback mock data when no photos exist
-const FALLBACK_PHOTOS: ProgressPhoto[] = [
-    { id: '1', date: 'Jan 2024', label: 'Start', image: 'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?w=400' },
-    { id: '2', date: 'Apr 2024', label: '3 Months', image: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=400' },
-    { id: '3', date: 'Jul 2024', label: '6 Months', image: 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=400' },
-    { id: '4', date: 'Oct 2024', label: '9 Months', image: 'https://images.unsplash.com/photo-1526506118085-60ce8714f8c5?w=400' },
-];
-
 interface ProgressPhotosProps {
     userId?: string;
     onAddPress?: () => void;
@@ -44,7 +36,7 @@ export function ProgressPhotos({ userId, onAddPress }: ProgressPhotosProps) {
 
     const loadPhotos = async () => {
         if (!userId) {
-            setPhotos(FALLBACK_PHOTOS);
+            setPhotos([]);
             setLoading(false);
             return;
         }
@@ -53,7 +45,7 @@ export function ProgressPhotos({ userId, onAddPress }: ProgressPhotosProps) {
         if (data && data.length > 0) {
             setPhotos(data as ProgressPhoto[]);
         } else {
-            setPhotos(FALLBACK_PHOTOS);
+            setPhotos([]);
         }
         setLoading(false);
     };
@@ -150,6 +142,17 @@ export function ProgressPhotos({ userId, onAddPress }: ProgressPhotosProps) {
                 <View style={styles.loadingContainer}>
                     <ActivityIndicator color={accentColor} />
                 </View>
+            ) : photos.length === 0 ? (
+                <Pressable
+                    style={[styles.emptyCard, { borderColor: border }]}
+                    onPress={handleAddPhoto}
+                >
+                    <View style={[styles.emptyIconCircle, { backgroundColor: border }]}>
+                        <IconSymbol name="camera.fill" size={22} color={secondaryColor} />
+                    </View>
+                    <ThemedText style={[styles.emptyTitle, { color: textColor }]}>Track Your Transformation</ThemedText>
+                    <ThemedText style={[styles.emptySubtitle, { color: secondaryColor }]}>Tap + or click here to upload your first progress photo</ThemedText>
+                </Pressable>
             ) : (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
                     {photos.map((item) => (
@@ -357,5 +360,32 @@ const styles = StyleSheet.create({
         color: '#fff',
         fontSize: 16,
         fontWeight: 'bold',
+    },
+    emptyCard: {
+        borderWidth: 1.5,
+        borderStyle: 'dashed',
+        borderRadius: 14,
+        paddingVertical: 24,
+        paddingHorizontal: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+    },
+    emptyIconCircle: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 4,
+    },
+    emptyTitle: {
+        fontSize: 14,
+        fontWeight: '700',
+    },
+    emptySubtitle: {
+        fontSize: 12,
+        textAlign: 'center',
+        opacity: 0.8,
     },
 });

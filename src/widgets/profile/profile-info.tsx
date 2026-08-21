@@ -67,16 +67,17 @@ export function ProfileInfo({ user, isOwner, isFollowing, onEditProfile, onFollo
                 {isOwner ? (
                     <>
                         <Pressable
-                            style={[styles.primaryButton, { backgroundColor: primaryColor }]}
+                            style={[styles.primaryButton, { backgroundColor: primaryColor, flex: 1 }]}
                             onPress={onEditProfile}
                         >
                             <ThemedText style={styles.primaryButtonText}>Edit Profile</ThemedText>
                         </Pressable>
-                        <Pressable style={[styles.secondaryButton, { backgroundColor: badgeBg }]}>
-                            <ThemedText style={[styles.secondaryButtonText, { color: badgeText }]}>Share Profile</ThemedText>
-                        </Pressable>
-                        <Pressable style={[styles.iconButton, { backgroundColor: badgeBg }]}>
-                            <IconSymbol name="plus" size={20} color={badgeText} />
+                        <Pressable
+                            style={[styles.iconButton, { backgroundColor: badgeBg }]}
+                            onPress={() => router.push('/settings')}
+                            accessibilityLabel="Settings"
+                        >
+                            <IconSymbol name="gearshape" size={20} color={badgeText} />
                         </Pressable>
                     </>
                 ) : (
