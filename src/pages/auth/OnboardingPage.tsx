@@ -1,5 +1,3 @@
-import { FITNESS_GOALS } from '@/constants/config';
-import { LABELS } from '@/constants/labels';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useRouter } from 'expo-router';
@@ -7,6 +5,7 @@ import React from 'react';
 import {
     ActivityIndicator,
     Image,
+    Keyboard,
     KeyboardAvoidingView,
     Platform,
     ScrollView,
@@ -17,7 +16,7 @@ import {
     TouchableWithoutFeedback,
     View
 } from 'react-native';
-import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOnboardingPage } from './useOnboardingPage';
 
@@ -27,210 +26,260 @@ export function OnboardingPage() {
     const isWeb = Platform.OS === 'web';
 
     const {
-        step,
-        setStep,
         loading,
         avatar,
         pickImage,
-        fullName,
-        setFullName,
+        removeAvatar,
+        displayName,
+        handleDisplayNameChange,
         username,
-        checkUsername,
-        bio,
-        setBio,
-        title,
-        setTitle,
-        selectedGoals,
-        setSelectedGoals,
-        handleNext,
+        handleUsernameChange,
+        usernameStatus,
+        usernameError,
+        dob,
+        handleDobChange,
+        dobError,
+        calculatedAge,
+        isFormValid,
+        handleComplete,
     } = useOnboardingPage();
 
     const bgColor = useThemeColor({}, 'background');
     const textColor = useThemeColor({}, 'text');
     const secondaryColor = useThemeColor({}, 'secondary');
-    const accentColor = useThemeColor({}, 'accent');
     const borderColor = useThemeColor({}, 'border');
     const badgeBg = useThemeColor({}, 'badgeBg');
     const cardBg = useThemeColor({}, 'card');
-
-    const renderStep = () => {
-        switch (step) {
-            case 1:
-                return (
-                    <Animated.View entering={FadeIn} style={styles.stepContent}>
-                        <Text style={styles.stepTitle}>{LABELS.ONBOARDING.STEP_AVATAR}</Text>
-                        <View style={styles.avatarSection}>
-                            <TouchableOpacity style={styles.avatarUpload} onPress={pickImage}>
-                                {avatar ? (
-                                    <Image source={{ uri: avatar }} style={styles.avatarImage} />
-                                ) : (
-                                    <View style={styles.avatarPlaceholder}>
-                                        <IconSymbol name="camera.fill" size={28} color="#000" />
-                                    </View>
-                                )}
-                            </TouchableOpacity>
-                            <TouchableOpacity onPress={() => setStep(2)} style={styles.skipLink}>
-                                <Text style={styles.skipText}>Skip</Text>
-                            </TouchableOpacity>
-                        </View>
-                    </Animated.View>
-                );
-            case 2:
-                return (
-                    <Animated.View entering={FadeIn} style={styles.stepContent}>
-                        <View style={styles.form}>
-                            <View style={styles.inputContainer}>
-                                <Text style={styles.label}>FULL NAME</Text>
-                                <TextInput
-                                    style={styles.input}
-                                    value={fullName}
-                                    onChangeText={setFullName}
-                                    placeholder="Alex Johnson"
-                                    placeholderTextColor="#CCC"
-                                />
-                            </View>
-                            <View style={styles.inputContainer}>
-                                <Text style={styles.label}>USERNAME</Text>
-                                <TextInput
-                                    style={styles.input}
-                                    value={username}
-                                    onChangeText={checkUsername}
-                                    placeholder="alexj"
-                                    placeholderTextColor="#CCC"
-                                    autoCapitalize="none"
-                                />
-                            </View>
-                            <View style={styles.inputContainer}>
-                                <Text style={styles.label}>TITLE / TAGLINE</Text>
-                                <TextInput
-                                    style={styles.input}
-                                    value={title}
-                                    onChangeText={setTitle}
-                                    placeholder="e.g. Marathon Runner & HIIT Lover"
-                                    placeholderTextColor="#CCC"
-                                />
-                            </View>
-                            <View style={styles.inputContainer}>
-                                <Text style={styles.label}>BIO</Text>
-                                <TextInput
-                                    style={[styles.input, { height: 80, paddingTop: 12 }]}
-                                    value={bio}
-                                    onChangeText={setBio}
-                                    placeholder="Tell the community about yourself..."
-                                    placeholderTextColor="#CCC"
-                                    multiline
-                                />
-                            </View>
-                        </View>
-                    </Animated.View>
-                );
-            case 3:
-                return (
-                    <Animated.View entering={FadeIn} style={styles.stepContent}>
-                        <Text style={styles.sectionHeader}>GOALS</Text>
-                        <View style={styles.goalsGrid}>
-                            {FITNESS_GOALS.slice(0, 12).map((goal) => {
-                                const isSelected = selectedGoals.includes(goal.id);
-                                return (
-                                    <TouchableOpacity
-                                        key={goal.id}
-                                        style={[styles.goalChip, isSelected && styles.goalChipSelected]}
-                                        onPress={() => {
-                                            if (isSelected) setSelectedGoals(prev => prev.filter(id => id !== goal.id));
-                                            else setSelectedGoals(prev => [...prev, goal.id]);
-                                        }}
-                                    >
-                                        <Text style={styles.goalEmoji}>{goal.emoji}</Text>
-                                        <Text style={[styles.goalLabel, isSelected && styles.goalLabelSelected]}>{goal.label}</Text>
-                                    </TouchableOpacity>
-                                );
-                            })}
-                        </View>
-                    </Animated.View>
-                );
-            default:
-                return null;
-        }
-    };
 
     const safelyBack = () => {
         if (router.canGoBack()) {
             router.back();
         } else {
-            router.replace('/');
+            router.replace('/(auth)/login');
         }
     };
 
     const mainContent = (
-        <Animated.View entering={isWeb ? ZoomIn.duration(300) : FadeIn.duration(400)} style={isWeb ? styles.webModalCard : styles.mobileContent}>
+        <Animated.View
+            entering={isWeb ? ZoomIn.duration(280) : FadeInDown.duration(350)}
+            style={[
+                isWeb ? styles.webModalCard : styles.mobileContent,
+                { backgroundColor: isWeb ? cardBg : bgColor }
+            ]}
+        >
+            {/* Header Navigation Bar */}
+            <View style={[styles.headerRow, !isWeb && { paddingTop: Math.max(insets.top, 16) }]}>
+                <TouchableOpacity
+                    style={[styles.navBtn, { backgroundColor: badgeBg }]}
+                    onPress={safelyBack}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    activeOpacity={0.7}
+                >
+                    <IconSymbol name="chevron.left" size={20} color={textColor} />
+                </TouchableOpacity>
 
-            {/* Header Row */}
-            <View style={[styles.headerRow, !isWeb && { paddingTop: insets.top + 10 }]}>
-                {step > 1 ? (
-                    <TouchableOpacity style={styles.navBtn} onPress={() => setStep(step - 1)}>
-                        <IconSymbol name="chevron.left" size={24} color="#000" />
-                    </TouchableOpacity>
-                ) : (
-                    <TouchableOpacity style={styles.navBtn} onPress={safelyBack}>
-                        <IconSymbol name="chevron.left" size={24} color="#000" />
-                    </TouchableOpacity>
-                )}
+                <View style={[styles.stepPill, { backgroundColor: badgeBg }]}>
+                    <Text style={[styles.stepPillText, { color: secondaryColor }]}>PROFILE SETUP</Text>
+                </View>
 
-                <Text style={styles.headerTitle}>{LABELS.ONBOARDING.STEP_PROFILE} {step}/3</Text>
-
-                <View style={{ width: 44 }} />
+                <View style={styles.navPlaceholder} />
             </View>
 
             <ScrollView
-                contentContainerStyle={styles.scrollContent}
+                style={styles.scrollView}
+                contentContainerStyle={[
+                    styles.scrollContent,
+                    { paddingBottom: Math.max(insets.bottom + 40, 50) }
+                ]}
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                automaticallyAdjustKeyboardInsets={true}
             >
-                {renderStep()}
+                <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+                    <View>
+                        {/* Heading */}
+                        <View style={styles.titleSection}>
+                            <Text style={[styles.mainTitle, { color: textColor }]}>Create your profile</Text>
+                            <Text style={[styles.subtitle, { color: secondaryColor }]}>
+                                Enter your personal details to get started with the community.
+                            </Text>
+                        </View>
+
+                        {/* Avatar Picker Section */}
+                        <View style={styles.avatarSection}>
+                            <TouchableOpacity
+                                style={[
+                                    styles.avatarContainer,
+                                    { borderColor: avatar ? textColor : borderColor, backgroundColor: badgeBg }
+                                ]}
+                                onPress={pickImage}
+                                activeOpacity={0.85}
+                            >
+                                {avatar ? (
+                                    <Image source={{ uri: avatar }} style={styles.avatarImage} />
+                                ) : (
+                                    <View style={styles.avatarPlaceholder}>
+                                        <IconSymbol name="camera.fill" size={32} color={secondaryColor} />
+                                        <Text style={[styles.avatarPromptText, { color: secondaryColor }]}>Add Photo</Text>
+                                    </View>
+                                )}
+
+                                <View style={[styles.avatarBadge, { backgroundColor: textColor }]}>
+                                    <IconSymbol name="camera.fill" size={14} color={bgColor} />
+                                </View>
+                            </TouchableOpacity>
+
+                            {avatar ? (
+                                <View style={styles.avatarActionsRow}>
+                                    <TouchableOpacity onPress={pickImage} style={styles.avatarActionBtn}>
+                                        <Text style={[styles.avatarActionText, { color: textColor }]}>Change</Text>
+                                    </TouchableOpacity>
+                                    <Text style={[styles.avatarActionDivider, { color: secondaryColor }]}>•</Text>
+                                    <TouchableOpacity onPress={removeAvatar} style={styles.avatarActionBtn}>
+                                        <Text style={[styles.avatarActionText, { color: '#EF4444' }]}>Remove</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            ) : null}
+                        </View>
+
+                        {/* Form Fields */}
+                        <View style={styles.formSection}>
+                            {/* Display Name Input */}
+                            <View style={styles.inputGroup}>
+                                <Text style={[styles.inputLabel, { color: secondaryColor }]}>DISPLAY NAME</Text>
+                                <View style={[styles.inputWrapper, { backgroundColor: badgeBg, borderColor }]}>
+                                    <View style={styles.inputIcon}>
+                                        <IconSymbol name="person.fill" size={18} color={secondaryColor} />
+                                    </View>
+                                    <TextInput
+                                        style={[styles.textInput, { color: textColor }]}
+                                        value={displayName}
+                                        onChangeText={handleDisplayNameChange}
+                                        placeholder="e.g. Alex Johnson"
+                                        placeholderTextColor="#8E8E93"
+                                        autoCapitalize="words"
+                                        autoCorrect={false}
+                                        maxLength={50}
+                                        returnKeyType="next"
+                                    />
+                                </View>
+                            </View>
+
+                            {/* Username Input */}
+                            <View style={styles.inputGroup}>
+                                <View style={styles.labelRow}>
+                                    <Text style={[styles.inputLabel, { color: secondaryColor }]}>USERNAME</Text>
+                                    {usernameStatus === 'available' && (
+                                        <View style={styles.statusBadgeSuccess}>
+                                            <IconSymbol name="checkmark.circle.fill" size={13} color="#10B981" />
+                                            <Text style={styles.statusTextSuccess}>Available</Text>
+                                        </View>
+                                    )}
+                                </View>
+                                <View
+                                    style={[
+                                        styles.inputWrapper,
+                                        { backgroundColor: badgeBg, borderColor },
+                                        usernameError ? { borderColor: '#EF4444' } : null,
+                                        usernameStatus === 'available' ? { borderColor: '#10B981' } : null,
+                                    ]}
+                                >
+                                    <Text style={[styles.usernamePrefix, { color: secondaryColor }]}>@</Text>
+                                    <TextInput
+                                        style={[styles.textInput, { color: textColor }]}
+                                        value={username}
+                                        onChangeText={handleUsernameChange}
+                                        placeholder="alex_johnson"
+                                        placeholderTextColor="#8E8E93"
+                                        autoCapitalize="none"
+                                        autoCorrect={false}
+                                        maxLength={24}
+                                        returnKeyType="next"
+                                    />
+                                    {usernameStatus === 'checking' && (
+                                        <ActivityIndicator size="small" color={secondaryColor} style={styles.fieldRightStatus} />
+                                    )}
+                                </View>
+                                {usernameError ? (
+                                    <Text style={styles.errorText}>{usernameError}</Text>
+                                ) : (
+                                    <Text style={[styles.helperText, { color: secondaryColor }]}>
+                                        Letters, numbers, and underscores (3-24 characters)
+                                    </Text>
+                                )}
+                            </View>
+
+                            {/* Date of Birth Input */}
+                            <View style={styles.inputGroup}>
+                                <View style={styles.labelRow}>
+                                    <Text style={[styles.inputLabel, { color: secondaryColor }]}>DATE OF BIRTH (DOB)</Text>
+                                    {calculatedAge !== null && !dobError && (
+                                        <View style={[styles.ageBadge, { backgroundColor: textColor }]}>
+                                            <Text style={[styles.ageBadgeText, { color: bgColor }]}>{calculatedAge} yrs old</Text>
+                                        </View>
+                                    )}
+                                </View>
+                                <View
+                                    style={[
+                                        styles.inputWrapper,
+                                        { backgroundColor: badgeBg, borderColor },
+                                        dobError ? { borderColor: '#EF4444' } : null,
+                                        calculatedAge !== null && !dobError ? { borderColor: '#10B981' } : null,
+                                    ]}
+                                >
+                                    <View style={styles.inputIcon}>
+                                        <IconSymbol name="calendar" size={18} color={secondaryColor} />
+                                    </View>
+                                    <TextInput
+                                        style={[styles.textInput, { color: textColor }]}
+                                        value={dob}
+                                        onChangeText={handleDobChange}
+                                        placeholder="YYYY-MM-DD"
+                                        placeholderTextColor="#8E8E93"
+                                        keyboardType="numeric"
+                                        maxLength={10}
+                                        returnKeyType="done"
+                                        onSubmitEditing={isFormValid ? handleComplete : undefined}
+                                    />
+                                </View>
+                                {dobError ? (
+                                    <Text style={styles.errorText}>{dobError}</Text>
+                                ) : (
+                                    <Text style={[styles.helperText, { color: secondaryColor }]}>
+                                        Format: YYYY-MM-DD (Must be at least 13 years old)
+                                    </Text>
+                                )}
+                            </View>
+                        </View>
+
+                        {/* Actions Section inside ScrollView */}
+                        <View style={styles.actionContainer}>
+                            <TouchableOpacity
+                                style={[
+                                    styles.primaryBtn,
+                                    { backgroundColor: textColor },
+                                    (!isFormValid || loading) && styles.primaryBtnDisabled
+                                ]}
+                                onPress={handleComplete}
+                                disabled={!isFormValid || loading}
+                                activeOpacity={0.85}
+                            >
+                                {loading ? (
+                                    <ActivityIndicator color={bgColor} />
+                                ) : (
+                                    <Text style={[styles.primaryBtnText, { color: bgColor }]}>Complete Profile</Text>
+                                )}
+                            </TouchableOpacity>
+                            <Text style={[styles.disclaimerText, { color: secondaryColor }]}>
+                                You can edit your photo and information anytime in profile settings.
+                            </Text>
+                        </View>
+                    </View>
+                </TouchableWithoutFeedback>
             </ScrollView>
-
-            <View style={[styles.footer, !isWeb && {}]}>
-                <TouchableOpacity
-                    style={[
-                        styles.nextBtn,
-                        { backgroundColor: textColor },
-                        (loading || (step === 2 && !username)) && styles.nextBtnDisabled
-                    ]}
-                    onPress={handleNext}
-                    disabled={loading || (step === 2 && !username)}
-                    activeOpacity={0.85}
-                >
-                    {loading ? (
-                        <ActivityIndicator color={bgColor} />
-                    ) : (
-                        <Text style={[styles.nextBtnText, { color: bgColor }]}>
-                            {step === 3 ? LABELS.ONBOARDING.COMPLETE_PROFILE : LABELS.COMMON.CONTINUE}
-                        </Text>
-                    )}
-                </TouchableOpacity>
-            </View>
-
         </Animated.View>
     );
-
-    const overrideStyles = {
-        webModalCard: { backgroundColor: cardBg },
-        mobileContent: { backgroundColor: bgColor },
-        headerTitle: { color: secondaryColor },
-        stepTitle: { color: textColor },
-        avatarUpload: { backgroundColor: badgeBg, borderColor: borderColor },
-        skipText: { color: secondaryColor },
-        label: { color: secondaryColor },
-        input: { backgroundColor: badgeBg, color: textColor },
-        sectionHeader: { color: secondaryColor },
-        goalChip: { backgroundColor: badgeBg, borderColor: borderColor },
-        goalLabel: { color: textColor },
-        nextBtn: { backgroundColor: textColor },
-    };
-
-    const appliedContent = React.cloneElement(mainContent, {
-        style: [isWeb ? styles.webModalCard : styles.mobileContent, isWeb ? overrideStyles.webModalCard : {}]
-    });
 
     if (isWeb) {
         return (
@@ -239,7 +288,7 @@ export function OnboardingPage() {
                     <View style={styles.backdrop} />
                 </TouchableWithoutFeedback>
                 <KeyboardAvoidingView behavior="padding" style={styles.keyboardView}>
-                    {appliedContent}
+                    {mainContent}
                 </KeyboardAvoidingView>
             </View>
         );
@@ -250,8 +299,9 @@ export function OnboardingPage() {
             <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                 style={styles.container}
+                keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
             >
-                {appliedContent}
+                {mainContent}
             </KeyboardAvoidingView>
         </View>
     );
@@ -265,7 +315,8 @@ const styles = StyleSheet.create({
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
-        backgroundColor: 'rgba(0,0,0,0.4)',
+        backgroundColor: 'rgba(0,0,0,0.6)',
+        padding: 16,
     },
     backdrop: {
         ...StyleSheet.absoluteFillObject,
@@ -280,162 +331,230 @@ const styles = StyleSheet.create({
         width: '100%',
     },
     webModalCard: {
-        width: '90%',
-        maxWidth: 500,
-        borderRadius: 32,
-        padding: 32,
+        width: '100%',
+        maxWidth: 480,
+        maxHeight: '92%',
+        borderRadius: 28,
+        paddingHorizontal: 28,
+        paddingTop: 24,
+        paddingBottom: 24,
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 20 },
-        shadowOpacity: 0.2,
-        shadowRadius: 40,
-        elevation: 10,
+        shadowOffset: { width: 0, height: 16 },
+        shadowOpacity: 0.25,
+        shadowRadius: 36,
+        elevation: 12,
     },
     headerRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: 20,
-        marginBottom: 20,
+        marginBottom: 12,
     },
     navBtn: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
+        width: 38,
+        height: 38,
+        borderRadius: 19,
         alignItems: 'center',
         justifyContent: 'center',
-        marginLeft: -10,
     },
-    headerTitle: {
-        fontSize: 13,
-        fontWeight: 'bold',
-        letterSpacing: 1,
+    stepPill: {
+        paddingHorizontal: 12,
+        paddingVertical: 5,
+        borderRadius: 12,
+    },
+    stepPillText: {
+        fontSize: 11,
+        fontWeight: '700',
+        letterSpacing: 0.8,
+    },
+    navPlaceholder: {
+        width: 38,
+    },
+    scrollView: {
+        flex: 1,
     },
     scrollContent: {
         flexGrow: 1,
-        justifyContent: 'center',
-        paddingHorizontal: 32,
-        paddingBottom: 40,
-        gap: 20,
+        paddingHorizontal: 24,
+        paddingTop: 8,
     },
-    stepContent: {
-        width: '100%',
+    titleSection: {
+        marginBottom: 24,
         alignItems: 'center',
     },
-    stepTitle: {
-        fontSize: 32,
-        fontWeight: '900',
+    mainTitle: {
+        fontSize: 26,
+        fontWeight: '800',
+        letterSpacing: -0.5,
         textAlign: 'center',
-        width: '100%',
-        letterSpacing: -1,
-        marginBottom: 32,
+        marginBottom: 6,
+    },
+    subtitle: {
+        fontSize: 14,
+        lineHeight: 20,
+        textAlign: 'center',
+        paddingHorizontal: 16,
     },
     avatarSection: {
         alignItems: 'center',
-        gap: 20,
-        width: '100%',
+        marginBottom: 28,
     },
-    avatarUpload: {
-        width: 140,
-        height: 140,
-        borderRadius: 70,
+    avatarContainer: {
+        width: 110,
+        height: 110,
+        borderRadius: 55,
         alignItems: 'center',
         justifyContent: 'center',
-        borderWidth: 1,
+        borderWidth: 2,
+        position: 'relative',
     },
     avatarImage: {
         width: '100%',
         height: '100%',
-        borderRadius: 70,
+        borderRadius: 55,
     },
     avatarPlaceholder: {
         alignItems: 'center',
         justifyContent: 'center',
+        gap: 6,
     },
-    skipLink: {
-        padding: 12,
-    },
-    skipText: {
-        fontSize: 15,
+    avatarPromptText: {
+        fontSize: 12,
         fontWeight: '600',
     },
-    form: {
-        width: '100%',
-        gap: 24,
+    avatarBadge: {
+        position: 'absolute',
+        bottom: 2,
+        right: 2,
+        width: 30,
+        height: 30,
+        borderRadius: 15,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 2,
+        borderColor: '#FFFFFF',
     },
-    inputContainer: {
-        width: '100%',
-        gap: 8,
-    },
-    label: {
-        fontSize: 11,
-        fontWeight: 'bold',
-        letterSpacing: 1,
-        alignSelf: 'flex-start',
-    },
-    input: {
-        height: 56,
-        borderRadius: 16,
-        paddingHorizontal: 20,
-        fontSize: 16,
-        fontWeight: '500',
-        borderColor: "#BDBDBB",
-        borderWidth: 1,
-    },
-    sectionHeader: {
-        fontSize: 11,
-        fontWeight: '900',
-        letterSpacing: 1.5,
-        marginBottom: 16,
-        alignSelf: 'center',
-        textAlign: 'center',
-        width: '100%',
-    },
-    goalsGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 10,
-        width: '100%',
-    },
-    goalChip: {
-        paddingVertical: 12,
-        paddingHorizontal: 18,
-        borderRadius: 100,
-        borderWidth: 1.5,
+    avatarActionsRow: {
         flexDirection: 'row',
         alignItems: 'center',
+        marginTop: 10,
         gap: 8,
     },
-    goalChipSelected: {
-        backgroundColor: '#000',
-        borderColor: '#000',
+    avatarActionBtn: {
+        paddingVertical: 4,
+        paddingHorizontal: 6,
     },
-    goalEmoji: { fontSize: 16 },
-    goalLabel: { fontSize: 14, fontWeight: '600' },
-    goalLabelSelected: { color: '#FFF' },
-    footer: {
-        paddingHorizontal: 32,
-        marginTop: 20,
+    avatarActionText: {
+        fontSize: 13,
+        fontWeight: '600',
     },
-    nextBtn: {
-        height: 54,
-        borderRadius: 16,
+    avatarActionDivider: {
+        fontSize: 12,
+    },
+    formSection: {
+        gap: 20,
+        marginBottom: 28,
+    },
+    inputGroup: {
+        gap: 6,
+    },
+    labelRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    inputLabel: {
+        fontSize: 11,
+        fontWeight: '700',
+        letterSpacing: 0.8,
+    },
+    statusBadgeSuccess: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+    },
+    statusTextSuccess: {
+        fontSize: 11,
+        fontWeight: '600',
+        color: '#10B981',
+    },
+    ageBadge: {
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 8,
+    },
+    ageBadgeText: {
+        fontSize: 11,
+        fontWeight: '700',
+    },
+    inputWrapper: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        height: 52,
+        borderRadius: 14,
+        borderWidth: 1,
+        paddingHorizontal: 14,
+    },
+    inputIcon: {
+        marginRight: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    usernamePrefix: {
+        fontSize: 16,
+        fontWeight: '700',
+        marginRight: 4,
+    },
+    textInput: {
+        flex: 1,
+        fontSize: 15,
+        fontWeight: '500',
+        paddingVertical: 0,
+    },
+    fieldRightStatus: {
+        marginLeft: 8,
+    },
+    helperText: {
+        fontSize: 12,
+        marginTop: 2,
+    },
+    errorText: {
+        fontSize: 12,
+        color: '#EF4444',
+        fontWeight: '500',
+        marginTop: 2,
+    },
+    actionContainer: {
+        gap: 10,
+        alignItems: 'center',
+        marginTop: 4,
+    },
+    primaryBtn: {
+        height: 52,
+        borderRadius: 14,
         alignItems: 'center',
         justifyContent: 'center',
         width: '100%',
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.12,
-        shadowRadius: 12,
-        elevation: 4,
+        shadowRadius: 10,
+        elevation: 3,
     },
-    nextBtnDisabled: {
-        opacity: 0.4,
+    primaryBtnDisabled: {
+        opacity: 0.45,
         shadowOpacity: 0,
         elevation: 0,
     },
-    nextBtnText: {
+    primaryBtnText: {
         fontWeight: '700',
         fontSize: 16,
-        letterSpacing: 0.4,
-    }
+        letterSpacing: 0.3,
+    },
+    disclaimerText: {
+        fontSize: 11,
+        textAlign: 'center',
+        lineHeight: 16,
+    },
 });

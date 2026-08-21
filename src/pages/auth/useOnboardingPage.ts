@@ -1,29 +1,38 @@
-import { DEFAULT_USER_TITLE } from '@/constants/config';
 import { useAuth } from '@/services/auth-context';
 import { AuthService } from '@/services/auth.service';
+import { StorageService } from '@/services/storage.service';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Alert } from 'react-native';
+
+export type UsernameStatus = 'idle' | 'checking' | 'available' | 'taken' | 'invalid';
 
 export function useOnboardingPage() {
     const { user, refreshProfile } = useAuth();
-    const [step, setStep] = useState(1);
-    const [loading, setLoading] = useState(false);
     const router = useRouter();
 
-    // Step 1: Avatar
+    const [loading, setLoading] = useState(false);
     const [avatar, setAvatar] = useState<string | null>(null);
-
-    // Step 2: Profile Info
-    const [fullName, setFullName] = useState('');
+    const [displayName, setDisplayName] = useState('');
     const [username, setUsername] = useState('');
-    const [bio, setBio] = useState('');
-    const [title, setTitle] = useState('');
-    const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(null);
+    const [dob, setDob] = useState('');
+    const [calculatedAge, setCalculatedAge] = useState<number | null>(null);
 
-    // Step 3: Goals
-    const [isTrainer, setIsTrainer] = useState(false);
-    const [selectedGoals, setSelectedGoals] = useState<string[]>([]);
+    const [usernameStatus, setUsernameStatus] = useState<UsernameStatus>('idle');
+    const [usernameError, setUsernameError] = useState<string | null>(null);
+    const [dobError, setDobError] = useState<string | null>(null);
+
+    const debounceTimerRef = useRef<any>(null);
+
+    // Clean up timer on unmount
+    useEffect(() => {
+        return () => {
+            if (debounceTimerRef.current) {
+                clearTimeout(debounceTimerRef.current);
+            }
+        };
+    }, []);
 
     const pickImage = async () => {
         try {
@@ -39,72 +48,230 @@ export function useOnboardingPage() {
             }
         } catch (e) {
             console.error('Failed to pick image:', e);
+            Alert.alert('Error', 'Could not access photo library');
         }
     };
 
-    const checkUsername = async (val: string) => {
-        setUsername(val);
-        if (val.length > 2) {
-            const available = await AuthService.checkUsernameAvailable(val);
-            setUsernameAvailable(available);
-        } else {
-            setUsernameAvailable(null);
-        }
+    const removeAvatar = () => {
+        setAvatar(null);
     };
+
+    const handleDisplayNameChange = (val: string) => {
+        setDisplayName(val);
+    };
+
+    const handleUsernameChange = (val: string) => {
+        const cleaned = val.toLowerCase().replace(/[^a-z0-9_.]/g, '');
+        setUsername(cleaned);
+
+        if (debounceTimerRef.current) {
+            clearTimeout(debounceTimerRef.current);
+        }
+
+        if (!cleaned) {
+            setUsernameStatus('idle');
+            setUsernameError(null);
+            return;
+        }
+
+        if (cleaned.length < 3) {
+            setUsernameStatus('invalid');
+            setUsernameError('Username must be at least 3 characters');
+            return;
+        }
+
+        if (cleaned.length > 24) {
+            setUsernameStatus('invalid');
+            setUsernameError('Username cannot exceed 24 characters');
+            return;
+        }
+
+        setUsernameStatus('checking');
+        setUsernameError(null);
+
+        debounceTimerRef.current = setTimeout(async () => {
+            try {
+                const available = await AuthService.checkUsernameAvailable(cleaned);
+                if (available) {
+                    setUsernameStatus('available');
+                    setUsernameError(null);
+                } else {
+                    setUsernameStatus('taken');
+                    setUsernameError('Username is already taken');
+                }
+            } catch {
+                setUsernameStatus('idle');
+            }
+        }, 400);
+    };
+
+    const handleDobChange = (input: string) => {
+        // Only allow digits and hyphens
+        const digitsOnly = input.replace(/\D/g, '');
+        let formatted = '';
+
+        if (digitsOnly.length <= 4) {
+            formatted = digitsOnly;
+        } else if (digitsOnly.length <= 6) {
+            formatted = `${digitsOnly.slice(0, 4)}-${digitsOnly.slice(4)}`;
+        } else {
+            formatted = `${digitsOnly.slice(0, 4)}-${digitsOnly.slice(4, 6)}-${digitsOnly.slice(6, 8)}`;
+        }
+
+        setDob(formatted);
+
+        if (formatted.length < 10) {
+            setCalculatedAge(null);
+            setDobError(null);
+            return;
+        }
+
+        // Validate complete YYYY-MM-DD
+        const year = parseInt(formatted.slice(0, 4), 10);
+        const month = parseInt(formatted.slice(5, 7), 10);
+        const day = parseInt(formatted.slice(8, 10), 10);
+
+        if (month < 1 || month > 12 || day < 1 || day > 31) {
+            setCalculatedAge(null);
+            setDobError('Please enter a valid date');
+            return;
+        }
+
+        const birthDate = new Date(year, month - 1, day);
+        if (
+            birthDate.getFullYear() !== year ||
+            birthDate.getMonth() !== month - 1 ||
+            birthDate.getDate() !== day
+        ) {
+            setCalculatedAge(null);
+            setDobError('Please enter a valid calendar date');
+            return;
+        }
+
+        const today = new Date();
+        if (birthDate > today) {
+            setCalculatedAge(null);
+            setDobError('Date cannot be in the future');
+            return;
+        }
+
+        let age = today.getFullYear() - birthDate.getFullYear();
+        const m = today.getMonth() - birthDate.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+            age--;
+        }
+
+        if (age < 13) {
+            setCalculatedAge(age);
+            setDobError('You must be at least 13 years old');
+            return;
+        }
+
+        if (age > 120) {
+            setCalculatedAge(null);
+            setDobError('Please enter a realistic birth year');
+            return;
+        }
+
+        setCalculatedAge(age);
+        setDobError(null);
+    };
+
+    const isFormValid = Boolean(
+        displayName.trim().length >= 2 &&
+        username.trim().length >= 3 &&
+        usernameStatus === 'available' &&
+        dob.length === 10 &&
+        !dobError &&
+        calculatedAge !== null &&
+        calculatedAge >= 13
+    );
 
     const handleComplete = async () => {
-        if (!user) return;
+        if (!user) {
+            Alert.alert('Session Expired', 'Please log in again.');
+            router.replace('/(auth)/login');
+            return;
+        }
+
+        if (!displayName.trim()) {
+            Alert.alert('Required', 'Please enter your display name.');
+            return;
+        }
+
+        if (usernameStatus !== 'available') {
+            Alert.alert('Invalid Username', usernameError || 'Please choose an available username.');
+            return;
+        }
+
+        if (!dob || dobError || calculatedAge === null) {
+            Alert.alert('Invalid Date of Birth', dobError || 'Please enter a valid date of birth (YYYY-MM-DD).');
+            return;
+        }
+
         setLoading(true);
+
         try {
+            let avatarUrl: string | undefined = undefined;
+
+            if (avatar) {
+                if (avatar.startsWith('http://') || avatar.startsWith('https://')) {
+                    avatarUrl = avatar;
+                } else {
+                    const { data: uploadedUrl, error: uploadError } = await StorageService.uploadImage(
+                        'avatars',
+                        'profiles',
+                        avatar
+                    );
+                    if (!uploadError && uploadedUrl) {
+                        avatarUrl = uploadedUrl;
+                    }
+                }
+            }
+
             const { error } = await AuthService.completeOnboarding(
                 user.id,
                 {
-                    full_name: fullName,
-                    username: username,
-                    avatar_url: avatar || undefined,
-                    bio: bio,
-                    title: title || DEFAULT_USER_TITLE,
-                    is_trainer: isTrainer
-                },
-                selectedGoals
+                    full_name: displayName.trim(),
+                    username: username.trim().toLowerCase(),
+                    avatar_url: avatarUrl,
+                    age: calculatedAge ?? undefined,
+                    dob: dob,
+                }
             );
 
-            if (error) throw error;
+            if (error) {
+                console.error('Complete onboarding error:', error);
+                Alert.alert('Setup Failed', error.message || 'Could not complete profile setup. Please try again.');
+                return;
+            }
 
             await refreshProfile();
             router.replace('/(tabs)');
-        } catch (e) {
-            console.error('Onboarding failed', e);
+        } catch (e: any) {
+            console.error('Onboarding exception:', e);
+            Alert.alert('Error', e.message || 'An unexpected error occurred.');
         } finally {
             setLoading(false);
         }
     };
 
-    const handleNext = () => {
-        if (step < 3) setStep(step + 1);
-        else handleComplete();
-    };
-
     return {
-        step,
-        setStep,
         loading,
         avatar,
-        setAvatar,
         pickImage,
-        fullName,
-        setFullName,
+        removeAvatar,
+        displayName,
+        handleDisplayNameChange,
         username,
-        checkUsername,
-        bio,
-        setBio,
-        title,
-        setTitle,
-        usernameAvailable,
-        isTrainer,
-        setIsTrainer,
-        selectedGoals,
-        setSelectedGoals,
-        handleNext,
+        handleUsernameChange,
+        usernameStatus,
+        usernameError,
+        dob,
+        handleDobChange,
+        dobError,
+        calculatedAge,
+        isFormValid,
+        handleComplete,
     };
 }
