@@ -84,15 +84,27 @@ export const AuthService = {
             bio?: string;
             title?: string;
             is_trainer?: boolean;
+            age?: number;
+            dob?: string;
         },
         goals?: string[]
     ) {
+        const profileData: Record<string, any> = {
+            id: userId,
+            full_name: profile.full_name,
+            username: profile.username,
+        };
+
+        if (profile.avatar_url !== undefined) profileData.avatar_url = profile.avatar_url;
+        if (profile.bio !== undefined) profileData.bio = profile.bio;
+        if (profile.title !== undefined) profileData.title = profile.title;
+        if (profile.is_trainer !== undefined) profileData.is_trainer = profile.is_trainer;
+        if (typeof profile.age === 'number') profileData.age = profile.age;
+        if (profile.dob) profileData.dob = profile.dob;
+
         const { error: profileError } = await supabase
             .from('profiles')
-            .upsert({
-                id: userId,
-                ...profile,
-            });
+            .upsert(profileData);
 
         if (profileError) return { error: profileError };
 

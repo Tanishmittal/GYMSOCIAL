@@ -58,6 +58,7 @@ export const ProfileService = {
             certifications: profileData.certifications || [],
             location: profileData.location || undefined,
             // Biometrics (Phase 40)
+            dob: profileData.dob,
             age: profileData.age,
             height: profileData.height,
             weight: profileData.weight,
@@ -264,6 +265,7 @@ export const ProfileService = {
         const { data, error } = await supabase
             .from('sets')
             .select(`
+                id,
                 weight,
                 reps,
                 created_at,
@@ -279,7 +281,7 @@ export const ProfileService = {
         if (error) return { error };
 
         const prs: UserPR[] = (data || []).map((item: any) => ({
-            id: Math.random().toString(), // Adding temporary ID for keys
+            id: item.id || `${item.exercise_log?.exercise_name || 'pr'}-${item.created_at}`,
             exercise: item.exercise_log?.exercise_name || 'Exercise',
             value: String(item.weight || item.reps),
             unit: item.weight ? 'lbs' : 'reps', // Defaulting to lbs for now
