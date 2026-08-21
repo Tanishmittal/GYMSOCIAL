@@ -1,0 +1,42 @@
+# GYMSOCIAL — Project Guidelines & AI Rules
+
+## 1. Project Overview & Stack
+- **Framework:** React Native (0.81+) with Expo (SDK 54) & Expo Router
+- **Language:** TypeScript (Strict mode, avoid `any`)
+- **Backend & Database:** Supabase (`@supabase/supabase-js`)
+- **Animations & 3D:** `react-native-reanimated`, Three.js (`@react-three/fiber`, `expo-three`)
+- **Icons & Assets:** `@expo/vector-icons`, `expo-image`, `expo-linear-gradient`
+
+---
+
+## 2. React Native & Mobile Constraints
+- **Native-First Primitives:** Never use Web DOM APIs (`window`, `document`, `localStorage`, `div`, etc.). Always use React Native components (`View`, `Text`, `Pressable`, `ScrollView`, `FlatList`).
+- **Safe Area Insets:** Never hardcode fixed status bar or bottom bar heights. Always leverage `useSafeAreaInsets()` from `react-native-safe-area-context`.
+- **Keyboard Handling:** Wrap input forms in `KeyboardAvoidingView` with `ScrollView(keyboardShouldPersistTaps="handled")` to prevent UI cutoffs on physical devices.
+- **Storage:** Use `@react-native-async-storage/async-storage` for local persistence.
+
+---
+
+## 3. Data Flow & Supabase Architecture
+- **Service Layer Pattern:** Keep UI components decoupled from database logic. All Supabase queries, auth methods, and data mutations must reside in `src/services/` (e.g. `auth.service.ts`, `profile.service.ts`, `fitness.service.ts`).
+- **Type Safety:** Maintain matching TypeScript interfaces for database tables and RPC responses in `src/types/`.
+- **Error & Edge-Case Handling:**
+  - Wrap async database operations in `try / catch` blocks.
+  - Return informative errors or fallback gracefully rather than leaving screens in infinite loading states.
+
+---
+
+## 4. UI/UX & Design Standards
+- **Aesthetic:** Dark-mode first, premium fitness app aesthetic (consistent dark background `#000000`/`#121212`, energetic accents, sleek card borders, and subtle gradients).
+- **State Completeness:** Every screen/feature must support all 3 vital states:
+  1. **Loading State:** Smooth activity indicator or skeleton.
+  2. **Empty State:** Helpful illustration or message with a clear CTA.
+  3. **Error State:** Friendly message with an action to retry.
+- **Touch Targets:** Ensure interactive elements (buttons, icons, tabs) have a minimum touch area of 44x44 points.
+
+---
+
+## 5. Code Quality & AI Behavioral Rules
+- **Focused Changes:** Modify only the files and functions directly requested. Do not rewrite unrelated components or remove existing comments/docstrings.
+- **Preserve Working Logic:** When refactoring, ensure existing features (like Expo Router navigation or existing hooks) remain intact.
+- **Concise & Actionable Output:** Keep explanations clear and link directly to affected files.
