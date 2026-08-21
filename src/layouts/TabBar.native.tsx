@@ -15,6 +15,13 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
 
     if (Platform.OS === 'web') return null;
 
+    // Filter out hidden routes (e.g. href: null or post)
+    const visibleRoutes = state.routes.filter((route) => {
+        const { options } = descriptors[route.key];
+        const href = (options as Record<string, any>)?.href;
+        return href !== null && route.name !== 'post';
+    });
+
     return (
         <View style={[
             styles.container,
@@ -24,9 +31,9 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
                 paddingBottom: Math.max(insets.bottom, 12) + 4,
             }
         ]}>
-            {state.routes.map((route, index) => {
+            {visibleRoutes.map((route) => {
                 const { options } = descriptors[route.key];
-                const isFocused = state.index === index;
+                const isFocused = state.routes[state.index]?.key === route.key;
 
                 const onPress = () => {
                     const event = navigation.emit({
@@ -40,38 +47,26 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
                     }
                 };
 
-                // Special handling for the center "Post" button
-                const isPost = route.name === 'post';
-
                 return (
                     <TouchableOpacity
                         key={route.key}
                         onPress={onPress}
-                        style={[styles.tabItem, isPost && styles.postTabItem]}
+                        style={styles.tabItem}
+                        accessibilityRole="button"
+                        accessibilityState={isFocused ? { selected: true } : {}}
+                        accessibilityLabel={options.title || route.name}
                     >
-                        {isPost ? (
-                            <View style={styles.postButton}>
-                                <IconSymbol
-                                    name="plus.fill"
-                                    size={30}
-                                    color={isFocused ? activeColor : inactiveColor}
-                                />
-                            </View>
-                        ) : (
-                            <>
-                                <IconSymbol
-                                    name={options.tabBarIcon ? (options.tabBarIcon as any) : 'house.fill'}
-                                    size={24}
-                                    color={isFocused ? activeColor : inactiveColor}
-                                />
-                                <ThemedText style={[
-                                    styles.label,
-                                    { color: isFocused ? activeColor : inactiveColor }
-                                ]}>
-                                    {options.title}
-                                </ThemedText>
-                            </>
-                        )}
+                        <IconSymbol
+                            name={typeof options.tabBarIcon === 'string' ? (options.tabBarIcon as any) : 'house.fill'}
+                            size={24}
+                            color={isFocused ? activeColor : inactiveColor}
+                        />
+                        <ThemedText style={[
+                            styles.label,
+                            { color: isFocused ? activeColor : inactiveColor }
+                        ]}>
+                            {options.title}
+                        </ThemedText>
                     </TouchableOpacity>
                 );
             })}
@@ -83,23 +78,14 @@ const styles = StyleSheet.create({
     container: {
         flexDirection: 'row',
         borderTopWidth: 1,
-        paddingTop: 12,
+        paddingTop: 10,
         paddingHorizontal: 8,
     },
     tabItem: {
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
-    },
-    postTabItem: {
-        marginTop: -20, // Lift the post button
-    },
-    postButton: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
-        justifyContent: 'center',
-        alignItems: 'center',
+        minHeight: 44,
     },
     label: {
         fontSize: 10,

@@ -20,6 +20,7 @@ const MAPPING = {
   'chevron.right': { family: 'MaterialIcons', name: 'chevron-right' },
   'chevron.left': { family: 'MaterialIcons', name: 'chevron-left' },
   'plus.fill': { family: 'FontAwesome6', name: 'plus-square' },
+  'trophy.fill': { family: 'FontAwesome6', name: 'trophy' },
   'search': { family: 'MaterialIcons', name: 'search' },
   'bell.fill': { family: 'MaterialIcons', name: 'notifications-none' },
   'dumbbell.fill': { family: 'MaterialIcons', name: 'fitness-center' },

@@ -47,11 +47,18 @@ function DesktopHeader() {
             </View>
 
             <View style={styles.rightSection}>
+                <TouchableOpacity
+                    style={styles.iconButton}
+                    onPress={() => router.push('/(tabs)/post')}
+                    accessibilityLabel="Create Post"
+                >
+                    <IconSymbol name="plus.circle.fill" size={22} color={iconColor} />
+                </TouchableOpacity>
                 <TouchableOpacity style={styles.iconButton} onPress={() => setChatOpen(true)}>
                     <IconSymbol name="paperplane.fill" size={20} color={iconColor} />
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.iconButton} onPress={() => router.push('/notifications')}>
-                    <IconSymbol name="bell.fill" size={26} color={iconColor} />
+                    <IconSymbol name="bell.fill" size={24} color={iconColor} />
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.userBadge} onPress={() => router.push('/profile')}>
                     <View style={[styles.avatarPlaceholder, { backgroundColor: tintColor }]} />
@@ -89,11 +96,29 @@ function MobileHeader() {
             </View>
 
             <View style={styles.rightSectionMobile}>
-                <TouchableOpacity style={styles.iconButton} onPress={() => router.push('/messages')}>
+                <TouchableOpacity
+                    style={styles.iconButton}
+                    onPress={() => router.push('/(tabs)/post')}
+                    accessibilityLabel="Create Post"
+                    accessibilityRole="button"
+                >
+                    <IconSymbol name="plus.circle.fill" size={24} color={iconColor} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                    style={styles.iconButton}
+                    onPress={() => router.push('/messages')}
+                    accessibilityLabel="Messages"
+                    accessibilityRole="button"
+                >
                     <IconSymbol name="paperplane.fill" size={20} color={iconColor} />
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.iconButton} onPress={() => router.push('/notifications')}>
-                    <IconSymbol name="bell.fill" size={26} color={iconColor} />
+                <TouchableOpacity
+                    style={styles.iconButton}
+                    onPress={() => router.push('/notifications')}
+                    accessibilityLabel="Notifications"
+                    accessibilityRole="button"
+                >
+                    <IconSymbol name="bell.fill" size={24} color={iconColor} />
                 </TouchableOpacity>
             </View>
         </View>
@@ -166,7 +191,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'flex-end',
-        width: 150, // Added fixed width to match left for symmetry if needed
+        gap: 6,
     },
     rightSectionMobile: {
         flexDirection: 'row',
