@@ -98,12 +98,12 @@ export function HubPage() {
                         />
 
                         <HubTile
-                            icon="calendar"
-                            title="Events"
-                            subtitle="Competitions & Meetups"
+                            icon="trophy.fill"
+                            title="Arena"
+                            subtitle="Challenges, Competitions & Meets"
                             onPress={() => {
                                 router.back();
-                                router.push({ pathname: '/event/[id]', params: { id: nextEventId || '1' } });
+                                router.push('/(tabs)/arena');
                             }}
                             style={isDesktop ? styles.desktopTile : null}
                         />

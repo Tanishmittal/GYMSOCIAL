@@ -4,6 +4,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { AppShell } from '@/layouts/AppShell';
 import { AddMealModal } from '@/widgets/nutrition/add-meal-modal';
+import { useRouter } from 'expo-router';
 import React, { useMemo } from 'react';
 import { Modal, Pressable, ScrollView, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { CommandBar } from './_widgets/command-bar';
@@ -44,9 +45,11 @@ const BentoBox = ({ children, style, title, action }: BentoBoxProps) => {
 };
 
 export function MyFitnessPage() {
+    const router = useRouter();
     const primaryColor = useThemeColor({}, 'primary');
     const secondaryText = useThemeColor({}, 'secondary');
     const borderColor = useThemeColor({}, 'border');
+    const cardColor = useThemeColor({}, 'card');
     const bgColor = useThemeColor({}, 'background');
     const textColor = useThemeColor({}, 'text');
 
@@ -220,6 +223,32 @@ export function MyFitnessPage() {
                         <View style={{ marginTop: 16 }}>
                             <PrSection userId={user?.id} />
                         </View>
+                        <TouchableOpacity
+                            style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                marginTop: 14,
+                                paddingVertical: 12,
+                                paddingHorizontal: 14,
+                                borderRadius: 12,
+                                borderWidth: 1,
+                                borderColor: borderColor,
+                                backgroundColor: cardColor,
+                            }}
+                            onPress={() => router.push('/(tabs)/arena')}
+                            activeOpacity={0.7}
+                        >
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                <IconSymbol name="trophy.fill" size={16} color={primaryColor} />
+                                <ThemedText style={{ fontSize: 13, fontWeight: '700' }}>
+                                    Join Community Challenges & Meets
+                                </ThemedText>
+                            </View>
+                            <ThemedText style={{ fontSize: 12, fontWeight: '700', color: primaryColor }}>
+                                Open Arena →
+                            </ThemedText>
+                        </TouchableOpacity>
                     </BentoBox>
 
                     {/* 6. CONSISTENCY MATRIX (28-Day Habit Map) */}

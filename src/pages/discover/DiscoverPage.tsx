@@ -1,9 +1,12 @@
 import { LABELS } from '@/constants/labels';
 import { EmptyState } from '@/elements/empty-state';
+import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
+import { useThemeColor } from '@/hooks/use-theme-color';
 import { AppShell } from '@/layouts/AppShell';
+import { useRouter } from 'expo-router';
 import React from 'react';
-import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { DiscoverPostCard } from './_widgets/discover-post-card';
 import { FilterChips } from './_widgets/filter-chips';
 import { GymCard } from './_widgets/gym-card';
@@ -15,6 +18,10 @@ import { WorkoutCard } from './_widgets/workout-card';
 import { FILTERS, useDiscoverPage } from './useDiscoverPage';
 
 export function DiscoverPage() {
+    const router = useRouter();
+    const primaryColor = useThemeColor({}, 'primary');
+    const cardColor = useThemeColor({}, 'card');
+    const borderColor = useThemeColor({}, 'border');
     const {
         activeFilter,
         setActiveFilter,
@@ -95,6 +102,22 @@ export function DiscoverPage() {
                     <View style={{ flex: 1 }}>
                         {activeFilter === 'All' && (
                             <ScrollView showsVerticalScrollIndicator={false}>
+                                {/* Arena Spotlight Banner */}
+                                <TouchableOpacity
+                                    style={[styles.arenaBanner, { backgroundColor: cardColor, borderColor }]}
+                                    onPress={() => router.push('/(tabs)/arena')}
+                                    activeOpacity={0.8}
+                                >
+                                    <View style={[styles.arenaBannerIcon, { backgroundColor: primaryColor }]}>
+                                        <IconSymbol name="trophy.fill" size={18} color="#FFFFFF" />
+                                    </View>
+                                    <View style={{ flex: 1, gap: 2 }}>
+                                        <ThemedText style={styles.arenaBannerTitle}>ARENA CHALLENGES & MEETS</ThemedText>
+                                        <ThemedText style={styles.arenaBannerSubtitle}>Join active community shreds & local gym competitions</ThemedText>
+                                    </View>
+                                    <ThemedText style={[styles.arenaBannerCta, { color: primaryColor }]}>Enter →</ThemedText>
+                                </TouchableOpacity>
+
                                 <SectionHeader title={LABELS.DISCOVER.TRENDING_NEAR_YOU} onSeeAll={() => setActiveFilter('Gyms')} />
                                 <FlatList
                                     data={gyms}
@@ -240,5 +263,37 @@ const styles = StyleSheet.create({
     postsGridThreeColumns: {
         paddingHorizontal: 8,
         gap: 8,
-    }
+    },
+    arenaBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginHorizontal: 16,
+        marginTop: 8,
+        marginBottom: 16,
+        padding: 14,
+        borderRadius: 16,
+        borderWidth: 1,
+        gap: 12,
+    },
+    arenaBannerIcon: {
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    arenaBannerTitle: {
+        fontSize: 12,
+        fontWeight: '900',
+        letterSpacing: 0.5,
+    },
+    arenaBannerSubtitle: {
+        fontSize: 11,
+        opacity: 0.7,
+        lineHeight: 15,
+    },
+    arenaBannerCta: {
+        fontSize: 12,
+        fontWeight: '800',
+    },
 });
