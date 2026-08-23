@@ -23,6 +23,7 @@
 - **Error & Edge-Case Handling:**
   - Wrap async database operations in `try / catch` blocks.
   - Return informative errors or fallback gracefully rather than leaving screens in infinite loading states.
+- **Forward-Only Database Migrations:** Never edit existing/applied migration files in-place to rollback or alter schema. Always create a new timestamped migration file (`YYYYMMDDHHMMSS_<description>.sql`) so `supabase db push` reliably detects and applies the changes.
 
 ---
 
