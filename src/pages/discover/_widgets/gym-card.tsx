@@ -18,47 +18,79 @@ export function GymCard({ gym, fullWidth }: GymCardProps) {
     const secondaryColor = useThemeColor({}, 'secondary');
     const borderColor = useThemeColor({}, 'border');
 
+    const handlePress = () => {
+        router.push({ pathname: '/gym/[id]', params: { id: gym.id } });
+    };
+
+    const hasDistance = Boolean(gym.distance);
+    const hasTags = Boolean(gym.tags && gym.tags.length > 0);
+    const hasRating = gym.rating !== undefined && gym.rating !== null;
+
     return (
         <TouchableOpacity
-            onPress={() => router.push(`/gym/${gym.id}`)}
+            onPress={handlePress}
+            activeOpacity={0.88}
             style={[
                 styles.container,
                 { backgroundColor: cardBg, borderColor },
-                fullWidth && styles.fullWidth
+                fullWidth && styles.fullWidth,
             ]}
         >
-            <View style={styles.imageContainer}>
-                <Image source={{ uri: gym.imageUrl || (gym as any).image_url }} style={styles.image} />
+            <View style={[styles.imageContainer, fullWidth && styles.fullWidthImageContainer]}>
+                {gym.imageUrl || (gym as any).image_url ? (
+                    <Image
+                        source={{ uri: gym.imageUrl || (gym as any).image_url }}
+                        style={styles.image}
+                        resizeMode="cover"
+                    />
+                ) : (
+                    <View style={styles.imagePlaceholder}>
+                        <IconSymbol name="dumbbell.fill" size={32} color={secondaryColor} />
+                    </View>
+                )}
                 {gym.badge && (
                     <View style={styles.badgeOverlay}>
                         <Badge label={gym.badge} variant="achievement" />
                     </View>
                 )}
+                {hasDistance && (
+                    <View style={styles.distancePill}>
+                        <IconSymbol name="location.fill" size={10} color="#FFF" />
+                        <ThemedText style={styles.distanceText}>{gym.distance}</ThemedText>
+                    </View>
+                )}
             </View>
+
             <View style={styles.content}>
-                <View style={styles.nameRow}>
-                    <View style={styles.nameWithLogo}>
-                        {gym.logoUrl && (
-                            <Image
-                                source={{ uri: gym.logoUrl }}
-                                style={styles.logo}
-                            />
-                        )}
-                        <ThemedText style={styles.name}>{gym.name}</ThemedText>
-                    </View>
-                    <View style={styles.ratingRow}>
-                        <IconSymbol name="star.fill" size={14} color="#FF9500" />
-                        <ThemedText style={styles.rating}>{gym.rating}</ThemedText>
-                    </View>
+                <View style={styles.headerRow}>
+                    <ThemedText numberOfLines={1} style={styles.name}>
+                        {gym.name}
+                    </ThemedText>
+                    {hasRating && (
+                        <View style={styles.ratingBadge}>
+                            <IconSymbol name="star.fill" size={11} color="#FFB800" />
+                            <ThemedText style={styles.ratingText}>{gym.rating}</ThemedText>
+                        </View>
+                    )}
                 </View>
-                {gym.location && (
+
+                {gym.location ? (
                     <ThemedText numberOfLines={1} style={[styles.location, { color: secondaryColor }]}>
                         {gym.location}
                     </ThemedText>
+                ) : null}
+
+                {hasTags && (
+                    <View style={styles.tagRow}>
+                        {gym.tags!.slice(0, 3).map((tag, idx) => (
+                            <View key={idx} style={[styles.tagChip, { borderColor }]}>
+                                <ThemedText style={[styles.tagText, { color: secondaryColor }]}>
+                                    {tag}
+                                </ThemedText>
+                            </View>
+                        ))}
+                    </View>
                 )}
-                <ThemedText style={[styles.meta, { color: secondaryColor }]}>
-                    {[gym.distance, gym.tags?.join(', ')].filter(Boolean).join(' • ')}
-                </ThemedText>
             </View>
         </TouchableOpacity>
     );
@@ -66,69 +98,107 @@ export function GymCard({ gym, fullWidth }: GymCardProps) {
 
 const styles = StyleSheet.create({
     container: {
-        width: 280,
-        borderRadius: 16,
+        width: 270,
+        borderRadius: 18,
         borderWidth: 1,
         overflow: 'hidden',
-        marginRight: 16,
-        marginBottom: 16,
+        marginRight: 14,
+        marginBottom: 14,
     },
     fullWidth: {
         width: '100%',
         marginRight: 0,
+        marginBottom: 16,
     },
     imageContainer: {
         width: '100%',
-        height: 160,
+        height: 145,
         position: 'relative',
+        backgroundColor: '#1E1E1E',
+    },
+    fullWidthImageContainer: {
+        height: 165,
     },
     image: {
         width: '100%',
         height: '100%',
     },
+    imagePlaceholder: {
+        width: '100%',
+        height: '100%',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: 'rgba(255,255,255,0.05)',
+    },
     badgeOverlay: {
         position: 'absolute',
-        top: 12,
-        left: 12,
+        top: 10,
+        left: 10,
+    },
+    distancePill: {
+        position: 'absolute',
+        bottom: 8,
+        right: 8,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 3,
+        backgroundColor: 'rgba(0,0,0,0.65)',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 10,
+    },
+    distanceText: {
+        color: '#FFFFFF',
+        fontSize: 10,
+        fontWeight: '700',
     },
     content: {
         padding: 12,
+        gap: 4,
     },
-    nameRow: {
+    headerRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        marginBottom: 4,
-    },
-    nameWithLogo: {
-        flexDirection: 'row',
-        alignItems: 'center',
         gap: 8,
-        flex: 1,
-    },
-    logo: {
-        width: 24,
-        height: 24,
-        borderRadius: 12,
-        backgroundColor: '#f0f0f0',
     },
     name: {
-        fontSize: 16,
-        fontWeight: 'bold',
+        fontSize: 15,
+        fontWeight: '800',
+        flex: 1,
+    },
+    ratingBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 3,
+        backgroundColor: 'rgba(255,184,0,0.12)',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 8,
+    },
+    ratingText: {
+        fontSize: 11,
+        fontWeight: '800',
+        color: '#FFB800',
     },
     location: {
         fontSize: 12,
     },
-    ratingRow: {
+    tagRow: {
         flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
+        flexWrap: 'wrap',
+        gap: 6,
+        marginTop: 4,
     },
-    rating: {
-        fontSize: 14,
+    tagChip: {
+        paddingHorizontal: 7,
+        paddingVertical: 2,
+        borderRadius: 6,
+        borderWidth: 1,
+        backgroundColor: 'rgba(255,255,255,0.03)',
+    },
+    tagText: {
+        fontSize: 10,
         fontWeight: '600',
-    },
-    meta: {
-        fontSize: 12,
     },
 });

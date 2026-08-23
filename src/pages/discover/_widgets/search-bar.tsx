@@ -17,7 +17,8 @@ export function SearchBar({ placeholder, value, onChangeText, onSubmit, onClear 
     const [internalValue, setInternalValue] = useState(value || '');
 
     const iconColor = useThemeColor({}, 'icon');
-    const bkgColor = useThemeColor({}, 'badgeBg');
+    const bkgColor = useThemeColor({}, 'card');
+    const borderColor = useThemeColor({}, 'border');
     const textColor = useThemeColor({}, 'text');
 
     const handleChange = (text: string) => {
@@ -43,10 +44,10 @@ export function SearchBar({ placeholder, value, onChangeText, onSubmit, onClear 
     };
 
     return (
-        <View style={[styles.container, { backgroundColor: bkgColor }]}>
-            <IconSymbol name="magnifyingglass" size={20} color={iconColor} />
+        <View style={[styles.container, { backgroundColor: bkgColor, borderColor }]}>
+            <IconSymbol name="magnifyingglass" size={18} color={iconColor} />
             <TextInput
-                placeholder={placeholder || "Search gyms, trainers, or workouts"}
+                placeholder={placeholder || 'Search gyms, workouts, or athletes...'}
                 placeholderTextColor={iconColor}
                 value={value ?? internalValue}
                 onChangeText={handleChange}
@@ -55,7 +56,7 @@ export function SearchBar({ placeholder, value, onChangeText, onSubmit, onClear 
                 style={[styles.input, { color: textColor }]}
             />
             {(value ?? internalValue).length > 0 && (
-                <TouchableOpacity onPress={handleClear} style={styles.clearButton}>
+                <TouchableOpacity onPress={handleClear} style={styles.clearButton} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                     <IconSymbol name="xmark.circle.fill" size={18} color={iconColor} />
                 </TouchableOpacity>
             )}
@@ -67,22 +68,24 @@ const styles = StyleSheet.create({
     container: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-        borderRadius: 12,
+        paddingHorizontal: 14,
+        paddingVertical: 9,
+        borderRadius: 14,
+        borderWidth: 1,
         marginHorizontal: 16,
-        marginVertical: 8,
+        marginTop: 6,
+        marginBottom: 8,
     },
     input: {
         flex: 1,
         marginLeft: 10,
-        fontSize: 16,
-        padding: 0, // Remove default padding on web/android
+        fontSize: 15,
+        padding: 0,
         ...Platform.select({
-            web: { outlineStyle: 'none' }
-        })
+            web: { outlineStyle: 'none' },
+        }),
     } as any,
     clearButton: {
-        padding: 4,
-    }
+        padding: 2,
+    },
 });

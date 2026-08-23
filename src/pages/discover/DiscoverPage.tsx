@@ -1,43 +1,38 @@
 import { LABELS } from '@/constants/labels';
 import { EmptyState } from '@/elements/empty-state';
-import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
-import { useThemeColor } from '@/hooks/use-theme-color';
 import { AppShell } from '@/layouts/AppShell';
-import { useRouter } from 'expo-router';
 import React from 'react';
-import { FlatList, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { DiscoverPostCard } from './_widgets/discover-post-card';
+import { DiscoverSkeleton } from './_widgets/discover-skeleton';
 import { FilterChips } from './_widgets/filter-chips';
 import { GymCard } from './_widgets/gym-card';
+import { HeroSpotlight } from './_widgets/hero-spotlight';
 import { PersonCard } from './_widgets/person-card';
 import { SearchBar } from './_widgets/search-bar';
 import { SectionHeader } from './_widgets/section-header';
-import { UserFollowCard } from './_widgets/user-follow-card';
 import { WorkoutCard } from './_widgets/workout-card';
 import { FILTERS, useDiscoverPage } from './useDiscoverPage';
 
 export function DiscoverPage() {
-    const router = useRouter();
-    const primaryColor = useThemeColor({}, 'primary');
-    const cardColor = useThemeColor({}, 'card');
-    const borderColor = useThemeColor({}, 'border');
     const {
         activeFilter,
         setActiveFilter,
-        activeIntent,
-        setActiveIntent,
         gyms = [],
-        trainers = [],
-        suggestedUsers = [],
         suggestedPeople = [],
         workouts = [],
         trendingPosts = [],
+        featuredChallenge,
+        followingIds,
+        toggleFollow,
         searchQuery,
         setSearchQuery,
         searchResults,
         isSearching,
-        loading
+        loading,
+        isRefreshing,
+        refresh,
     } = useDiscoverPage();
 
     const renderSearchBar = () => (
@@ -57,20 +52,26 @@ export function DiscoverPage() {
                 {isSearching ? (
                     <ThemedText style={styles.searchStatus}>Searching...</ThemedText>
                 ) : (
-                    <ScrollView contentContainerStyle={styles.searchResultContent}>
+                    <ScrollView contentContainerStyle={styles.searchResultContent} keyboardShouldPersistTaps="handled">
                         {searchResults.gyms.length > 0 && (
                             <View style={styles.searchSection}>
                                 <SectionHeader title="Gyms" />
-                                {searchResults.gyms.map(gym => (
+                                {searchResults.gyms.map((gym) => (
                                     <GymCard key={gym.id} gym={gym} fullWidth />
                                 ))}
                             </View>
                         )}
                         {searchResults.users.length > 0 && (
                             <View style={styles.searchSection}>
-                                <SectionHeader title="Users" />
-                                {searchResults.users.map(user => (
-                                    <UserFollowCard key={user.id} user={user} fullWidth />
+                                <SectionHeader title="Athletes & Coaches" />
+                                {searchResults.users.map((user) => (
+                                    <PersonCard
+                                        key={user.id}
+                                        person={user as any}
+                                        fullWidth
+                                        isFollowing={followingIds.has(user.id)}
+                                        onToggleFollow={toggleFollow}
+                                    />
                                 ))}
                             </View>
                         )}
@@ -86,6 +87,8 @@ export function DiscoverPage() {
         );
     };
 
+    const hasAnyExploreData = Boolean(featuredChallenge) || gyms.length > 0 || suggestedPeople.length > 0 || workouts.length > 0 || trendingPosts.length > 0;
+
     return (
         <AppShell hideHeaderOnMobile={true}>
             <View style={{ flex: 1 }}>
@@ -96,68 +99,116 @@ export function DiscoverPage() {
                     activeFilter={activeFilter}
                     onSelect={setActiveFilter}
                 />
+
                 {searchQuery.trim() ? (
                     renderSearchResults()
+                ) : loading && !isRefreshing ? (
+                    <DiscoverSkeleton />
                 ) : (
                     <View style={{ flex: 1 }}>
                         {activeFilter === 'All' && (
-                            <ScrollView showsVerticalScrollIndicator={false}>
-                                {/* Arena Spotlight Banner */}
-                                <TouchableOpacity
-                                    style={[styles.arenaBanner, { backgroundColor: cardColor, borderColor }]}
-                                    onPress={() => router.push('/(tabs)/arena')}
-                                    activeOpacity={0.8}
-                                >
-                                    <View style={[styles.arenaBannerIcon, { backgroundColor: primaryColor }]}>
-                                        <IconSymbol name="trophy.fill" size={18} color="#FFFFFF" />
-                                    </View>
-                                    <View style={{ flex: 1, gap: 2 }}>
-                                        <ThemedText style={styles.arenaBannerTitle}>ARENA CHALLENGES & MEETS</ThemedText>
-                                        <ThemedText style={styles.arenaBannerSubtitle}>Join active community shreds & local gym competitions</ThemedText>
-                                    </View>
-                                    <ThemedText style={[styles.arenaBannerCta, { color: primaryColor }]}>Enter →</ThemedText>
-                                </TouchableOpacity>
+                            <ScrollView
+                                showsVerticalScrollIndicator={false}
+                                refreshControl={
+                                    <RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor="#FF5E3A" />
+                                }
+                            >
+                                {featuredChallenge && (
+                                    <HeroSpotlight
+                                        title={featuredChallenge.title}
+                                        subtitle={featuredChallenge.description}
+                                        participantsCount={featuredChallenge.participants}
+                                        challengeId={featuredChallenge.id}
+                                    />
+                                )}
 
-                                <SectionHeader title={LABELS.DISCOVER.TRENDING_NEAR_YOU} onSeeAll={() => setActiveFilter('Gyms')} />
-                                <FlatList
-                                    data={gyms}
-                                    horizontal
-                                    showsHorizontalScrollIndicator={false}
-                                    keyExtractor={(item) => item.id}
-                                    renderItem={({ item }) => <GymCard gym={item} />}
-                                    contentContainerStyle={styles.horizontalList}
-                                />
-
-                                <SectionHeader title="Suggested People" onSeeAll={() => setActiveFilter('People')} />
-                                <FlatList
-                                    data={suggestedPeople}
-                                    horizontal
-                                    showsHorizontalScrollIndicator={false}
-                                    keyExtractor={(item) => item.id}
-                                    renderItem={({ item }) => <PersonCard person={item} />}
-                                    contentContainerStyle={styles.horizontalList}
-                                />
-
-                                <SectionHeader title={LABELS.DISCOVER.POPULAR_WORKOUTS} onSeeAll={() => setActiveFilter('Workouts')} actionLabel="Explore" />
-                                <FlatList
-                                    data={workouts}
-                                    horizontal
-                                    showsHorizontalScrollIndicator={false}
-                                    keyExtractor={(item) => item.id}
-                                    renderItem={({ item }) => <WorkoutCard workout={item} />}
-                                    contentContainerStyle={styles.horizontalList}
-                                />
-
-                                <SectionHeader title={LABELS.DISCOVER.TRENDING_POSTS} onSeeAll={() => setActiveFilter('Posts')} />
-                                <View style={styles.postsGrid}>
-                                    {trendingPosts.map((post) => (
-                                        <DiscoverPostCard
-                                            key={post.id}
-                                            post={post}
-                                            preferredColumns={2}
+                                {gyms.length > 0 && (
+                                    <>
+                                        <SectionHeader
+                                            title={LABELS.DISCOVER.TRENDING_NEAR_YOU}
+                                            onSeeAll={() => setActiveFilter('Gyms')}
                                         />
-                                    ))}
-                                </View>
+                                        <FlatList
+                                            data={gyms}
+                                            horizontal
+                                            showsHorizontalScrollIndicator={false}
+                                            keyExtractor={(item) => item.id}
+                                            renderItem={({ item }) => <GymCard gym={item} />}
+                                            contentContainerStyle={styles.horizontalList}
+                                        />
+                                    </>
+                                )}
+
+                                {suggestedPeople.length > 0 && (
+                                    <>
+                                        <SectionHeader
+                                            title="Suggested Athletes & Coaches"
+                                            onSeeAll={() => setActiveFilter('People')}
+                                        />
+                                        <FlatList
+                                            data={suggestedPeople}
+                                            horizontal
+                                            showsHorizontalScrollIndicator={false}
+                                            keyExtractor={(item) => item.id}
+                                            renderItem={({ item }) => (
+                                                <PersonCard
+                                                    person={item}
+                                                    isFollowing={followingIds.has(item.id)}
+                                                    onToggleFollow={toggleFollow}
+                                                />
+                                            )}
+                                            contentContainerStyle={styles.horizontalList}
+                                        />
+                                    </>
+                                )}
+
+                                {workouts.length > 0 && (
+                                    <>
+                                        <SectionHeader
+                                            title={LABELS.DISCOVER.POPULAR_WORKOUTS}
+                                            onSeeAll={() => setActiveFilter('Workouts')}
+                                            actionLabel="Explore"
+                                        />
+                                        <FlatList
+                                            data={workouts}
+                                            horizontal
+                                            showsHorizontalScrollIndicator={false}
+                                            keyExtractor={(item) => item.id}
+                                            renderItem={({ item }) => <WorkoutCard workout={item} />}
+                                            contentContainerStyle={styles.horizontalList}
+                                        />
+                                    </>
+                                )}
+
+                                {trendingPosts.length > 0 && (
+                                    <>
+                                        <SectionHeader
+                                            title={LABELS.DISCOVER.TRENDING_POSTS}
+                                            onSeeAll={() => setActiveFilter('Posts')}
+                                        />
+                                        <View style={styles.postsGrid}>
+                                            {trendingPosts.map((post) => (
+                                                <DiscoverPostCard
+                                                    key={post.id}
+                                                    post={post}
+                                                    preferredColumns={2}
+                                                />
+                                            ))}
+                                        </View>
+                                    </>
+                                )}
+
+                                {!hasAnyExploreData && (
+                                    <View style={{ paddingTop: 40, paddingHorizontal: 16 }}>
+                                        <EmptyState
+                                            title="No trending content yet"
+                                            description="Check back soon for new gyms, workouts, and athletes."
+                                            actionLabel="Refresh Feed"
+                                            onActionPress={refresh}
+                                        />
+                                    </View>
+                                )}
+
                                 <View style={{ height: 100 }} />
                             </ScrollView>
                         )}
@@ -169,28 +220,44 @@ export function DiscoverPage() {
                                 ListHeaderComponent={<SectionHeader title={LABELS.DISCOVER.TRENDING_NEAR_YOU} />}
                                 renderItem={({ item }) => <GymCard gym={item} fullWidth />}
                                 contentContainerStyle={[styles.verticalList, { paddingBottom: 100 }]}
+                                refreshControl={
+                                    <RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor="#FF5E3A" />
+                                }
                                 ListEmptyComponent={
                                     <EmptyState
                                         title="No gyms found"
-                                        description="Try adjusting filters."
-                                        actionLabel="Reset"
+                                        description="There are no gyms registered near you yet."
+                                        actionLabel="Explore All"
                                         onActionPress={() => setActiveFilter('All')}
                                     />
                                 }
                             />
                         )}
 
-
-
                         {activeFilter === 'People' && (
                             <FlatList
                                 data={suggestedPeople}
                                 keyExtractor={(item) => item.id}
-                                ListHeaderComponent={<SectionHeader title="Suggested People" />}
-                                renderItem={({ item }) => <PersonCard person={item} fullWidth />}
+                                ListHeaderComponent={<SectionHeader title="Suggested Athletes & Coaches" />}
+                                renderItem={({ item }) => (
+                                    <PersonCard
+                                        person={item}
+                                        fullWidth
+                                        isFollowing={followingIds.has(item.id)}
+                                        onToggleFollow={toggleFollow}
+                                    />
+                                )}
                                 contentContainerStyle={[styles.verticalList, { paddingBottom: 100 }]}
+                                refreshControl={
+                                    <RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor="#FF5E3A" />
+                                }
                                 ListEmptyComponent={
-                                    <EmptyState title="No suggestions" description="Find friends!" onActionPress={() => setActiveFilter('All')} />
+                                    <EmptyState
+                                        title="No athlete suggestions"
+                                        description="Connect with more friends to see personalized recommendations."
+                                        actionLabel="Back to Discover"
+                                        onActionPress={() => setActiveFilter('All')}
+                                    />
                                 }
                             />
                         )}
@@ -202,24 +269,46 @@ export function DiscoverPage() {
                                 ListHeaderComponent={<SectionHeader title={LABELS.DISCOVER.POPULAR_WORKOUTS} />}
                                 renderItem={({ item }) => <WorkoutCard workout={item} fullWidth />}
                                 contentContainerStyle={[styles.verticalList, { paddingBottom: 100 }]}
+                                refreshControl={
+                                    <RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor="#FF5E3A" />
+                                }
                                 ListEmptyComponent={
-                                    <EmptyState title="No workouts" description="Try again later." onActionPress={() => setActiveFilter('All')} />
+                                    <EmptyState
+                                        title="No public routines"
+                                        description="No public workouts have been shared yet."
+                                        actionLabel="Back to Discover"
+                                        onActionPress={() => setActiveFilter('All')}
+                                    />
                                 }
                             />
                         )}
 
                         {activeFilter === 'Posts' && (
-                            <ScrollView showsVerticalScrollIndicator={false}>
+                            <ScrollView
+                                showsVerticalScrollIndicator={false}
+                                refreshControl={
+                                    <RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor="#FF5E3A" />
+                                }
+                            >
                                 <SectionHeader title={LABELS.DISCOVER.TRENDING_POSTS} />
-                                <View style={[styles.postsGrid, styles.postsGridThreeColumns]}>
-                                    {trendingPosts.map((post) => (
-                                        <DiscoverPostCard
-                                            key={post.id}
-                                            post={post}
-                                            preferredColumns={3}
-                                        />
-                                    ))}
-                                </View>
+                                {trendingPosts.length > 0 ? (
+                                    <View style={[styles.postsGrid, styles.postsGridThreeColumns]}>
+                                        {trendingPosts.map((post) => (
+                                            <DiscoverPostCard
+                                                key={post.id}
+                                                post={post}
+                                                preferredColumns={3}
+                                            />
+                                        ))}
+                                    </View>
+                                ) : (
+                                    <EmptyState
+                                        title="No trending posts"
+                                        description="Be the first to post a workout snapshot!"
+                                        actionLabel="Refresh"
+                                        onActionPress={refresh}
+                                    />
+                                )}
                                 <View style={{ height: 100 }} />
                             </ScrollView>
                         )}
@@ -233,6 +322,7 @@ export function DiscoverPage() {
 const styles = StyleSheet.create({
     horizontalList: {
         paddingHorizontal: 16,
+        paddingBottom: 8,
     },
     verticalList: {
         paddingHorizontal: 16,
@@ -241,10 +331,9 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         flexWrap: 'wrap',
         paddingHorizontal: 16,
-        gap: 16,
+        gap: 12,
         justifyContent: 'flex-start',
     },
-
     searchResultsOverlay: {
         flex: 1,
         backgroundColor: 'transparent',
@@ -255,6 +344,7 @@ const styles = StyleSheet.create({
         opacity: 0.6,
     },
     searchResultContent: {
+        paddingHorizontal: 16,
         paddingBottom: 40,
     },
     searchSection: {
@@ -263,37 +353,5 @@ const styles = StyleSheet.create({
     postsGridThreeColumns: {
         paddingHorizontal: 8,
         gap: 8,
-    },
-    arenaBanner: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginHorizontal: 16,
-        marginTop: 8,
-        marginBottom: 16,
-        padding: 14,
-        borderRadius: 16,
-        borderWidth: 1,
-        gap: 12,
-    },
-    arenaBannerIcon: {
-        width: 40,
-        height: 40,
-        borderRadius: 12,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    arenaBannerTitle: {
-        fontSize: 12,
-        fontWeight: '900',
-        letterSpacing: 0.5,
-    },
-    arenaBannerSubtitle: {
-        fontSize: 11,
-        opacity: 0.7,
-        lineHeight: 15,
-    },
-    arenaBannerCta: {
-        fontSize: 12,
-        fontWeight: '800',
     },
 });

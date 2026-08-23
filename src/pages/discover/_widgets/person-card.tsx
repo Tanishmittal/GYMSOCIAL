@@ -1,217 +1,157 @@
-import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
+import { UserIdentity } from '@/elements/user-identity';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useAuth } from '@/services/auth-context';
-import { SocialService } from '@/services/social.service';
 import { Profile } from '@/types';
-import { useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import React from 'react';
-import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Platform, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 interface PersonCardProps {
     person: Profile;
     fullWidth?: boolean;
+    isFollowing?: boolean;
+    onToggleFollow?: (userId: string) => void;
 }
 
-export function PersonCard({ person, fullWidth }: PersonCardProps) {
+export function PersonCard({ person, fullWidth, isFollowing = false, onToggleFollow }: PersonCardProps) {
     const cardBg = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
-    const secondaryColor = useThemeColor({}, 'secondary');
     const primaryColor = useThemeColor({}, 'primary');
+    const secondaryColor = useThemeColor({}, 'secondary');
     const badgeBg = useThemeColor({}, 'badgeBg');
     const badgeText = useThemeColor({}, 'badgeText');
-    const router = useRouter();
 
     const { user: authUser } = useAuth();
     const currentUserId = authUser?.id;
     const isSelf = currentUserId === person.id;
 
-    const [isFollowing, setIsFollowing] = React.useState(false);
-    const [followersCount, setFollowersCount] = React.useState(person.followersCount || 0);
-
-    React.useEffect(() => {
-        setFollowersCount(person.followersCount || 0);
-    }, [person.followersCount]);
-
-    React.useEffect(() => {
-        let isMounted = true;
-        if (person.id && !isSelf) {
-            SocialService.isFollowing(person.id).then((status) => {
-                if (isMounted) setIsFollowing(status);
-            });
-        }
-        return () => { isMounted = false; };
-    }, [person.id, isSelf]);
-
-    const handleFollow = async (e: any) => {
-        e.stopPropagation();
+    const handleFollow = (e: any) => {
+        e?.stopPropagation?.();
         if (!currentUserId || isSelf) return;
 
-        const wasFollowing = isFollowing;
-        const prevCount = followersCount;
-        const newCount = wasFollowing ? Math.max(0, followersCount - 1) : followersCount + 1;
-
-        setIsFollowing(!wasFollowing);
-        setFollowersCount(newCount);
-
-        const { isFollowing: newState, error } = await SocialService.toggleFollow(person.id);
-        if (error) {
-            setIsFollowing(wasFollowing);
-            setFollowersCount(prevCount);
-        } else {
-            setIsFollowing(newState);
+        if (Platform.OS !== 'web') {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
         }
+
+        onToggleFollow?.(person.id);
     };
 
-    const handlePress = () => {
-        const path = person.isTrainer ? '/trainer/[id]' : '/user/[id]';
-        router.push({ pathname: path as any, params: { id: person.id } });
-    };
+    const followButton = !isSelf ? (
+        <TouchableOpacity
+            style={[
+                styles.followButton,
+                { backgroundColor: isFollowing ? badgeBg : primaryColor },
+                fullWidth && styles.followButtonFullWidth,
+            ]}
+            activeOpacity={0.8}
+            onPress={handleFollow}
+        >
+            <ThemedText style={[styles.followText, isFollowing && { color: badgeText }]}>
+                {isFollowing ? 'Following' : 'Follow'}
+            </ThemedText>
+        </TouchableOpacity>
+    ) : null;
+
+    const subtitleContent = (
+        <View style={fullWidth ? styles.rowSubtitle : styles.cardSubtitle}>
+            {person.isTrainer && person.specialty ? (
+                <ThemedText numberOfLines={1} style={[styles.specialtyText, { color: secondaryColor }]}>
+                    {person.specialty}
+                </ThemedText>
+            ) : null}
+            {person.followersCount !== undefined && person.followersCount > 0 ? (
+                <ThemedText numberOfLines={1} style={[styles.followerText, { color: secondaryColor }]}>
+                    {person.followersCount} {person.followersCount === 1 ? 'follower' : 'followers'}
+                </ThemedText>
+            ) : (
+                <ThemedText numberOfLines={1} style={[styles.followerText, { color: secondaryColor }]}>
+                    {person.isTrainer ? 'Coach' : 'Athlete'}
+                </ThemedText>
+            )}
+        </View>
+    );
+
+    if (fullWidth) {
+        return (
+            <View style={[styles.fullWidthWrapper, { backgroundColor: cardBg, borderColor }]}>
+                <UserIdentity
+                    user={{
+                        id: person.id,
+                        name: person.name,
+                        username: person.username,
+                        avatar: person.avatar,
+                        isVerified: person.isVerified,
+                        isTrainer: person.isTrainer,
+                    }}
+                    size={50}
+                    subtitle={subtitleContent}
+                    rightAction={followButton}
+                    style={styles.fullWidthIdentity}
+                />
+            </View>
+        );
+    }
 
     return (
-        <TouchableOpacity
-            onPress={handlePress}
-            style={[
-                styles.container,
-                { backgroundColor: cardBg, borderColor },
-                fullWidth && styles.fullWidth
-            ]}
-        >
-            <View style={styles.avatarContainer}>
-                <Image
-                    source={{ uri: person.avatar }}
-                    style={[styles.avatar, fullWidth && styles.avatarFullWidth]}
-                />
-                {person.isVerified && (
-                    <View style={styles.verifiedBadge}>
-                        <IconSymbol name="checkmark.seal.fill" size={14} color={primaryColor} />
-                    </View>
-                )}
-            </View>
-
-            <View style={fullWidth ? styles.textContainer : { alignItems: 'center', width: '100%' }}>
-                <ThemedText numberOfLines={1} style={[styles.name, fullWidth && { textAlign: 'left' }]}>
-                    {person.name}
-                </ThemedText>
-
-                {person.isTrainer ? (
-                    <View style={{ alignItems: fullWidth ? 'flex-start' : 'center' }}>
-                        <ThemedText numberOfLines={1} style={[styles.subText, { color: secondaryColor }]}>
-                            {person.specialty || 'Trainer'}
-                        </ThemedText>
-                        <View style={[styles.expertBadge, { backgroundColor: primaryColor + '15' }]}>
-                            <ThemedText style={[styles.ratingText, { color: primaryColor }]}>
-                                Trainer
-                            </ThemedText>
-                        </View>
-                    </View>
-                ) : null}
-
-                <ThemedText numberOfLines={1} style={[styles.subText, { color: secondaryColor, marginTop: 4 }]}>
-                    {followersCount} followers
-                </ThemedText>
-            </View>
-
-            {!isSelf && (
-                <TouchableOpacity
-                    style={[
-                        styles.followButton,
-                        { backgroundColor: isFollowing ? badgeBg : primaryColor },
-                        fullWidth && styles.followButtonFullWidth
-                    ]}
-                    onPress={handleFollow}
-                >
-                    <ThemedText style={[styles.followText, isFollowing && { color: badgeText }]}>
-                        {isFollowing ? 'Following' : 'Follow'}
-                    </ThemedText>
-                </TouchableOpacity>
-            )}
-        </TouchableOpacity>
+        <UserIdentity
+            layout="card"
+            user={{
+                id: person.id,
+                name: person.name,
+                username: person.username,
+                avatar: person.avatar,
+                isVerified: person.isVerified,
+                isTrainer: person.isTrainer,
+            }}
+            size="xl"
+            subtitle={subtitleContent}
+            bottomAction={followButton}
+            style={styles.cardContainer}
+        />
     );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        width: 150,
-        padding: 16,
-        borderRadius: 20,
-        borderWidth: 1,
-        alignItems: 'center',
+    cardContainer: {
+        width: 154,
         marginRight: 12,
-        justifyContent: 'space-between',
-        minHeight: 200,
+        minHeight: 204,
     },
-    fullWidth: {
+    fullWidthWrapper: {
         width: '100%',
-        marginRight: 0,
         marginBottom: 12,
-        flexDirection: 'row',
+        borderRadius: 16,
+        borderWidth: 1,
         padding: 12,
-        minHeight: 80,
     },
-    avatarContainer: {
-        position: 'relative',
-        marginBottom: 12,
-    },
-    avatar: {
-        width: 75,
-        height: 75,
-        borderRadius: 37.5,
-        backgroundColor: '#F2F4F7',
-    },
-    avatarFullWidth: {
-        width: 50,
-        height: 50,
-        borderRadius: 25,
-        marginBottom: 0,
-    },
-    verifiedBadge: {
-        position: 'absolute',
-        right: -2,
-        bottom: 2,
-        backgroundColor: 'white',
-        borderRadius: 10,
-        padding: 1,
-    },
-    textContainer: {
+    fullWidthIdentity: {
         flex: 1,
-        marginLeft: 12,
-        justifyContent: 'center',
     },
-    name: {
-        fontSize: 15,
-        fontWeight: 'bold',
-        textAlign: 'center',
-        marginBottom: 2,
+    rowSubtitle: {
+        gap: 2,
     },
-    subText: {
-        fontSize: 12,
-        textAlign: 'center',
-        marginBottom: 6,
-    },
-    expertBadge: {
-        flexDirection: 'row',
+    cardSubtitle: {
         alignItems: 'center',
-        gap: 4,
-        paddingHorizontal: 8,
-        paddingVertical: 2,
-        borderRadius: 8,
+        gap: 2,
+        marginTop: 2,
     },
-    ratingText: {
+    specialtyText: {
         fontSize: 11,
-        fontWeight: 'bold',
+        fontWeight: '500',
+    },
+    followerText: {
+        fontSize: 11,
     },
     followButton: {
         width: '100%',
         paddingVertical: 8,
-        borderRadius: 12,
+        borderRadius: 14,
         alignItems: 'center',
-        marginTop: 8,
     },
     followButtonFullWidth: {
-        width: 80,
-        marginTop: 0,
-        marginLeft: 12,
+        width: 90,
+        paddingVertical: 6,
     },
     followText: {
         color: 'white',

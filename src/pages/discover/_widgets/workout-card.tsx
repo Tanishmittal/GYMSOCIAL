@@ -1,3 +1,4 @@
+import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { Workout } from '@/types';
@@ -14,30 +15,66 @@ interface WorkoutCardProps {
 export function WorkoutCard({ workout, fullWidth }: WorkoutCardProps) {
     const router = useRouter();
     const borderColor = useThemeColor({}, 'border');
+    const secondaryColor = useThemeColor({}, 'secondary');
 
     const handlePress = () => {
         router.push({ pathname: '/workout/[id]', params: { id: workout.id } });
     };
+
+    const imageUrl = (workout as any).imageUrl || workout.image;
 
     return (
         <TouchableOpacity
             style={[
                 styles.container,
                 { borderColor },
-                fullWidth && styles.fullWidth
+                fullWidth && styles.fullWidth,
             ]}
+            activeOpacity={0.88}
             onPress={handlePress}
         >
-            <Image source={{ uri: (workout as any).imageUrl || workout.image || '' }} style={styles.image} />
+            {imageUrl ? (
+                <Image
+                    source={{ uri: imageUrl }}
+                    style={styles.image}
+                    resizeMode="cover"
+                />
+            ) : (
+                <View style={styles.imagePlaceholder}>
+                    <IconSymbol name="dumbbell.fill" size={32} color={secondaryColor} />
+                </View>
+            )}
+
             <LinearGradient
-                colors={['transparent', 'rgba(0,0,0,0.8)']}
+                colors={['rgba(0,0,0,0.1)', 'rgba(0,0,0,0.85)']}
                 style={styles.overlay}
             >
-                <View style={styles.textContainer}>
-                    <ThemedText style={styles.title}>{workout.title}</ThemedText>
-                    <ThemedText style={styles.meta}>
-                        {workout.duration} • {workout.difficulty}
+                <View style={styles.topBadges}>
+                    {workout.difficulty ? (
+                        <View style={styles.difficultyBadge}>
+                            <ThemedText style={styles.difficultyText}>{workout.difficulty}</ThemedText>
+                        </View>
+                    ) : <View />}
+                </View>
+
+                <View style={styles.bottomInfo}>
+                    <ThemedText numberOfLines={2} style={styles.title}>
+                        {workout.title}
                     </ThemedText>
+                    <View style={styles.metaRow}>
+                        {workout.duration ? (
+                            <View style={styles.metaItem}>
+                                <IconSymbol name="timer" size={12} color="rgba(255,255,255,0.8)" />
+                                <ThemedText style={styles.metaText}>{workout.duration}</ThemedText>
+                            </View>
+                        ) : null}
+                        {workout.category ? (
+                            <View style={styles.metaItem}>
+                                <IconSymbol name="dumbbell.fill" size={12} color="rgba(255,255,255,0.8)" />
+                                <ThemedText style={styles.metaText}>{workout.category}</ThemedText>
+                            </View>
+                        ) : null}
+                    </View>
                 </View>
             </LinearGradient>
         </TouchableOpacity>
@@ -46,11 +83,13 @@ export function WorkoutCard({ workout, fullWidth }: WorkoutCardProps) {
 
 const styles = StyleSheet.create({
     container: {
-        width: 220,
-        height: 280,
+        width: 210,
+        height: 250,
         borderRadius: 20,
         overflow: 'hidden',
-        marginRight: 16,
+        marginRight: 14,
+        borderWidth: 1,
+        backgroundColor: '#1E1E1E',
     },
     fullWidth: {
         width: '100%',
@@ -62,23 +101,58 @@ const styles = StyleSheet.create({
         width: '100%',
         height: '100%',
     },
+    imagePlaceholder: {
+        width: '100%',
+        height: '100%',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: 'rgba(255,255,255,0.05)',
+    },
     overlay: {
         ...StyleSheet.absoluteFillObject,
-        backgroundColor: 'rgba(0,0,0,0.35)',
-        justifyContent: 'flex-end',
-        padding: 16,
+        justifyContent: 'space-between',
+        padding: 14,
     },
-    textContainer: {
-        gap: 2,
+    topBadges: {
+        flexDirection: 'row',
+        justifyContent: 'flex-start',
+    },
+    difficultyBadge: {
+        backgroundColor: 'rgba(0,0,0,0.6)',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.2)',
+    },
+    difficultyText: {
+        color: '#FFFFFF',
+        fontSize: 10,
+        fontWeight: '800',
+        textTransform: 'uppercase',
+    },
+    bottomInfo: {
+        gap: 6,
     },
     title: {
-        color: 'white',
-        fontSize: 18,
+        color: '#FFFFFF',
+        fontSize: 16,
         fontWeight: '900',
+        lineHeight: 20,
     },
-    meta: {
-        color: 'rgba(255,255,255,0.8)',
-        fontSize: 13,
-        fontWeight: '500',
+    metaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+    },
+    metaItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+    },
+    metaText: {
+        color: 'rgba(255,255,255,0.85)',
+        fontSize: 11,
+        fontWeight: '600',
     },
 });

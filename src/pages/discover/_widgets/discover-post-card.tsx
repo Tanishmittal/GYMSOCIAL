@@ -3,6 +3,7 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { Post } from '@/types';
+import { useRouter } from 'expo-router';
 import React from 'react';
 import { Image, Platform, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 
@@ -10,13 +11,14 @@ interface DiscoverPostCardProps {
     post: Post;
     forceSingleColumn?: boolean;
     preferredColumns?: number;
+    onPress?: () => void;
 }
 
-export function DiscoverPostCard({ post, forceSingleColumn, preferredColumns }: DiscoverPostCardProps) {
+export function DiscoverPostCard({ post, forceSingleColumn, preferredColumns, onPress }: DiscoverPostCardProps) {
+    const router = useRouter();
     const { width } = useWindowDimensions();
     const cardBg = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
-    const secondaryColor = useThemeColor({}, 'secondary');
 
     // Calculate available content width accounting for sidebars on Web
     let availableWidth = width;
@@ -25,13 +27,12 @@ export function DiscoverPostCard({ post, forceSingleColumn, preferredColumns }: 
         const isExtraLargeScreen = width >= 1200;
 
         if (isLargeScreen) {
-            const pageMargins = width * 0.2; // 10% on each side
+            const pageMargins = width * 0.2;
             const totalBodyWidth = Math.min(1600, width - pageMargins);
             const sidebarWidth = 240;
             const rightSidebarWidth = isExtraLargeScreen ? 320 : 0;
             availableWidth = totalBodyWidth - sidebarWidth - rightSidebarWidth;
         } else {
-            // Mobile web - no sidebars in flow
             availableWidth = width;
         }
     } else {
@@ -50,26 +51,48 @@ export function DiscoverPostCard({ post, forceSingleColumn, preferredColumns }: 
         }
     }
 
-    // Final card width accounting for container padding (16*2) and gaps (16 * (n-1))
-    // We adjust padding for higher density (8*2) if 3 columns
     const containerPadding = numColumns >= 3 ? 24 : 32;
-    const gaps = (numColumns - 1) * (numColumns >= 3 ? 8 : 16);
-    const cardWidth = (availableWidth - containerPadding - gaps) / numColumns;
+    const gaps = (numColumns - 1) * (numColumns >= 3 ? 8 : 12);
+    const cardWidth = Math.max(100, (availableWidth - containerPadding - gaps) / numColumns);
+
+    const handlePress = () => {
+        if (onPress) {
+            onPress();
+        } else if (post.id) {
+            router.push({ pathname: '/post/[id]' as any, params: { id: post.id } });
+        }
+    };
 
     return (
-        <TouchableOpacity style={[styles.container, { width: cardWidth, backgroundColor: cardBg, borderColor }]}>
+        <TouchableOpacity
+            style={[styles.container, { width: cardWidth, backgroundColor: cardBg, borderColor }]}
+            activeOpacity={0.88}
+            onPress={handlePress}
+        >
             <View style={styles.imageContainer}>
-                <Image source={{ uri: post.imageUrl }} style={styles.image} />
+                <Image
+                    source={{ uri: post.imageUrl }}
+                    style={styles.image}
+                    resizeMode="cover"
+                />
                 <View style={styles.engagementOverlay}>
                     <View style={styles.stat}>
-                        <IconSymbol name="hand.raised.fill" size={12} color="white" />
-                        <ThemedText style={styles.statText}>{post.likesCount}</ThemedText>
+                        <IconSymbol name="hand.raised.fill" size={11} color="white" />
+                        <ThemedText style={styles.statText}>{post.likesCount || 0}</ThemedText>
                     </View>
+                    {post.commentsCount !== undefined && post.commentsCount > 0 ? (
+                        <View style={styles.stat}>
+                            <IconSymbol name="bubble.left.fill" size={11} color="white" />
+                            <ThemedText style={styles.statText}>{post.commentsCount}</ThemedText>
+                        </View>
+                    ) : null}
                 </View>
             </View>
             <View style={styles.footer}>
-                <Avatar source={post.user.avatar} size={20} />
-                <ThemedText numberOfLines={1} style={styles.userName}>{post.user.name}</ThemedText>
+                <Avatar source={post.user?.avatar} size={18} />
+                <ThemedText numberOfLines={1} style={styles.userName}>
+                    {post.user?.name || 'Athlete'}
+                </ThemedText>
             </View>
         </TouchableOpacity>
     );
@@ -80,12 +103,13 @@ const styles = StyleSheet.create({
         borderRadius: 16,
         borderWidth: 1,
         overflow: 'hidden',
-        marginBottom: 16,
+        marginBottom: 12,
     },
     imageContainer: {
         width: '100%',
         aspectRatio: 1,
         position: 'relative',
+        backgroundColor: '#1E1E1E',
     },
     image: {
         width: '100%',
@@ -93,16 +117,16 @@ const styles = StyleSheet.create({
     },
     engagementOverlay: {
         position: 'absolute',
-        bottom: 8,
-        left: 8,
+        bottom: 6,
+        left: 6,
         flexDirection: 'row',
-        gap: 8,
+        gap: 6,
     },
     stat: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 4,
-        backgroundColor: 'rgba(0,0,0,0.5)',
+        gap: 3,
+        backgroundColor: 'rgba(0,0,0,0.6)',
         paddingHorizontal: 6,
         paddingVertical: 2,
         borderRadius: 8,
@@ -115,12 +139,13 @@ const styles = StyleSheet.create({
     footer: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: 8,
+        paddingHorizontal: 8,
+        paddingVertical: 6,
         gap: 6,
     },
     userName: {
-        fontSize: 12,
-        fontWeight: '600',
+        fontSize: 11,
+        fontWeight: '700',
         flex: 1,
     },
 });

@@ -4,61 +4,147 @@ import { GymService } from '@/services/gym.service';
 import { ProfileService } from '@/services/profile.service';
 import { SocialService } from '@/services/social.service';
 import { FollowableUser, Gym, Post, Profile, Trainer, Workout } from '@/types';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
-export const FILTERS = ['All', 'Gyms', 'People', 'Workouts', 'Posts'];
-export const QUICK_INTENTS = ['Today', 'Nearby', 'Online', '$ Friendly'];
+export interface DiscoverChallenge {
+    id: string;
+    title: string;
+    description?: string;
+    participants?: number;
+}
+
+export const FILTERS = ['All', 'Gyms', 'People', 'Workouts', 'Posts'] as const;
+export type DiscoverFilter = (typeof FILTERS)[number];
 
 export function useDiscoverPage() {
     const { user } = useAuth();
-    const [activeFilter, setActiveFilter] = useState('All');
-    const [activeIntent, setActiveIntent] = useState('Today');
+    const [activeFilter, setActiveFilter] = useState<DiscoverFilter>('All');
 
     const [gyms, setGyms] = useState<Gym[]>([]);
     const [trainers, setTrainers] = useState<Trainer[]>([]);
     const [suggestedUsers, setSuggestedUsers] = useState<FollowableUser[]>([]);
     const [workouts, setWorkouts] = useState<Workout[]>([]);
     const [trendingPosts, setTrendingPosts] = useState<Post[]>([]);
+    const [featuredChallenge, setFeaturedChallenge] = useState<DiscoverChallenge | null>(null);
+    const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
+
     const [searchQuery, setSearchQuery] = useState('');
     const [searchResults, setSearchResults] = useState<{ gyms: Gym[], users: FollowableUser[] }>({ gyms: [], users: [] });
     const [loading, setLoading] = useState(true);
+    const [isRefreshing, setIsRefreshing] = useState(false);
     const [isSearching, setIsSearching] = useState(false);
 
-    useEffect(() => {
-        const loadDiscoverData = async () => {
+    const loadDiscoverData = useCallback(async (isRefresh = false) => {
+        if (isRefresh) {
+            setIsRefreshing(true);
+        } else {
             setLoading(true);
-            try {
-                // trendingPosts: fetch 24 for a good explore grid
-                const [gymsRes, trainersRes, usersRes, workoutsRes, postsRes] = await Promise.all([
-                    GymService.getNearbyGyms(8),
-                    ProfileService.getFeaturedTrainers(user?.id, 8),
-                    ProfileService.getSuggestedUsers(user?.id, 10),
-                    FitnessService.getPopularWorkouts(8),
-                    SocialService.getFeed(24)
-                ]);
+        }
 
-                if (gymsRes.data) {
-                    const formattedGyms = (gymsRes.data as any[]).map(g => ({
-                        ...g,
-                        imageUrl: g.image_url || g.imageUrl,
-                        logoUrl: g.config?.logoUrl,
-                        location: g.address || g.location
-                    }));
-                    setGyms(formattedGyms);
-                }
-                if (trainersRes.data) setTrainers(trainersRes.data.map(t => ({ ...t, rating: (t as any).rating || 5.0 })));
-                if (usersRes.data) setSuggestedUsers(usersRes.data);
-                if (workoutsRes.data) setWorkouts(workoutsRes.data);
-                if (postsRes.data) setTrendingPosts(postsRes.data);
-            } catch (error) {
-                console.error('Failed to load discover data:', error);
-            } finally {
-                setLoading(false);
+        try {
+            const [gymsRes, trainersRes, usersRes, workoutsRes, postsRes, challengesRes, followingRes] = await Promise.all([
+                GymService.getNearbyGyms(8),
+                ProfileService.getFeaturedTrainers(user?.id, 8),
+                ProfileService.getSuggestedUsers(user?.id, 10),
+                FitnessService.getPopularWorkouts(8),
+                SocialService.getFeed(24),
+                FitnessService.getChallenges(1),
+                user?.id ? SocialService.getFollowingUserIds(user.id) : Promise.resolve({ data: new Set<string>(), error: null })
+            ]);
+
+            if (gymsRes.data) {
+                const formattedGyms = (gymsRes.data as any[]).map(g => ({
+                    ...g,
+                    imageUrl: g.image_url || g.imageUrl,
+                    logoUrl: g.config?.logoUrl,
+                    location: g.address || g.location,
+                    rating: g.rating,
+                    distance: g.distance,
+                    tags: g.tags || []
+                }));
+                setGyms(formattedGyms);
             }
-        };
 
+            if (trainersRes.data) {
+                setTrainers(trainersRes.data.map(t => ({
+                    ...t,
+                    rating: (t as any).rating,
+                    followersCount: t.followersCount ?? 0
+                })));
+            }
+
+            if (usersRes.data) {
+                setSuggestedUsers(usersRes.data);
+            }
+
+            if (workoutsRes.data) {
+                setWorkouts((workoutsRes.data as any[]).map(w => ({
+                    id: w.id,
+                    title: w.title || w.name || 'Workout',
+                    duration: w.duration || w.estimated_duration || '',
+                    difficulty: w.difficulty || w.difficulty_level || '',
+                    category: w.category || '',
+                    image: w.image || w.imageUrl || '',
+                    imageUrl: w.imageUrl || w.image || ''
+                })));
+            }
+
+            if (postsRes.data) {
+                setTrendingPosts(postsRes.data);
+            }
+
+            if (challengesRes.data && challengesRes.data.length > 0) {
+                setFeaturedChallenge(challengesRes.data[0]);
+            } else {
+                setFeaturedChallenge(null);
+            }
+
+            if (followingRes.data) {
+                setFollowingIds(new Set(followingRes.data));
+            }
+        } catch (error) {
+            console.error('Failed to load discover data:', error);
+        } finally {
+            setLoading(false);
+            setIsRefreshing(false);
+        }
+    }, [user?.id]);
+
+    useEffect(() => {
         loadDiscoverData();
-    }, [activeIntent, user?.id]);
+    }, [loadDiscoverData]);
+
+    const handleRefresh = useCallback(() => {
+        loadDiscoverData(true);
+    }, [loadDiscoverData]);
+
+    // Optimistic follow toggle with batch state
+    const toggleFollow = useCallback(async (targetUserId: string) => {
+        if (!user?.id || user.id === targetUserId) return;
+
+        const isCurrentlyFollowing = followingIds.has(targetUserId);
+        const updatedSet = new Set(followingIds);
+
+        if (isCurrentlyFollowing) {
+            updatedSet.delete(targetUserId);
+        } else {
+            updatedSet.add(targetUserId);
+        }
+        setFollowingIds(updatedSet);
+
+        const { isFollowing: newState, error } = await SocialService.toggleFollow(targetUserId);
+        if (error) {
+            // Rollback on error
+            setFollowingIds(new Set(followingIds));
+        } else {
+            setFollowingIds(prev => {
+                const copy = new Set(prev);
+                if (newState) copy.add(targetUserId);
+                else copy.delete(targetUserId);
+                return copy;
+            });
+        }
+    }, [user?.id, followingIds]);
 
     // Search effect with debounce
     useEffect(() => {
@@ -81,10 +167,10 @@ export function useDiscoverPage() {
                         id: g.id,
                         name: g.name,
                         location: g.address || g.location || '',
-                        rating: g.rating || 5.0,
+                        rating: g.rating,
                         imageUrl: g.image_url || g.imageUrl || '',
-                        distance: g.distance || '1.0 mi',
-                        tags: g.tags || ['Gym']
+                        distance: g.distance,
+                        tags: g.tags || []
                     })),
                     users: (profilesRes.data || []).map((p: any) => ({
                         id: p.id,
@@ -100,7 +186,7 @@ export function useDiscoverPage() {
             } finally {
                 setIsSearching(false);
             }
-        }, 400);
+        }, 350);
 
         return () => clearTimeout(handler);
     }, [searchQuery, user?.id]);
@@ -110,31 +196,34 @@ export function useDiscoverPage() {
             ...t,
             isTrainer: true,
             isGymOwner: false,
-            role: 'trainer' as any
+            role: 'trainer' as const
         })),
         ...suggestedUsers.map(u => ({
             ...u,
             isTrainer: false,
             isGymOwner: false,
-            role: 'member' as any
+            role: 'member' as const
         }))
     ].filter(p => p.id !== user?.id);
 
     return {
         activeFilter,
         setActiveFilter,
-        activeIntent,
-        setActiveIntent,
         gyms,
         trainers,
         suggestedUsers,
         suggestedPeople,
         workouts,
         trendingPosts,
+        featuredChallenge,
+        followingIds,
+        toggleFollow,
         searchQuery,
         setSearchQuery,
         searchResults,
         isSearching,
-        loading
+        loading,
+        isRefreshing,
+        refresh: handleRefresh
     };
 }
