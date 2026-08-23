@@ -13,15 +13,13 @@ on:
           - release
           - debug
 
-  # 2. Automatically trigger on version tags (e.g. v1.0.0, v1.0.1)
+  # 2. Automatically trigger on version tags (e.g. v1.0.0, v1.0.1) or push to master/main with [build-apk]
   push:
     tags:
       - 'v*'
-
-  # 3. Optional: Trigger on push to main only if commit message contains [build-apk]
-  # (Uncomment below if you want commit keyword support)
-  # push:
-  #   branches: [ main ]
+    branches:
+      - master
+      - main
 
 jobs:
   build:
@@ -29,6 +27,9 @@ jobs:
     # Run only on manual trigger, tag pushes, or when commit contains [build-apk]
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[build-apk]')
     runs-on: ubuntu-latest
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || 'https://bvpzhfjzvdsqseuoaqlp.supabase.co' }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_F1Ls4f_NyL1JAGMGO33eAw_odir4_XM' }}
 
     steps:
       - name: 📥 Checkout repository
@@ -49,17 +50,22 @@ jobs:
       - name: 📦 Install dependencies
         run: npm ci --legacy-peer-deps
 
+      - name: 📝 Create .env file for bundling
+        run: |
+          echo "EXPO_PUBLIC_SUPABASE_URL=${{ env.EXPO_PUBLIC_SUPABASE_URL }}" > .env
+          echo "EXPO_PUBLIC_SUPABASE_ANON_KEY=${{ env.EXPO_PUBLIC_SUPABASE_ANON_KEY }}" >> .env
+
       - name: 🏗️ Generate Native Android Project (Expo Prebuild)
         run: npx expo prebuild --platform android --clean
-        env:
-          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL || 'https://bvpzhfjzvdsqseuoaqlp.supabase.co' }}
-          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_F1Ls4f_NyL1JAGMGO33eAw_odir4_XM' }}
 
       - name: ⚙️ Setup Gradle
         uses: gradle/actions/setup-gradle@v3
 
       - name: 🔨 Build Android APK
         working-directory: android
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ env.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ env.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
         run: |
           BUILD_TYPE="${{ github.event.inputs.build_type || 'release' }}"
           if [ "$BUILD_TYPE" = "debug" ]; then

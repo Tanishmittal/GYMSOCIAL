@@ -20,6 +20,7 @@
 ## 3. Data Flow & Supabase Architecture
 - **Service Layer Pattern:** Keep UI components decoupled from database logic. All Supabase queries, auth methods, and data mutations must reside in `src/services/` (e.g. `auth.service.ts`, `profile.service.ts`, `fitness.service.ts`).
 - **Type Safety:** Maintain matching TypeScript interfaces for database tables and RPC responses in `src/types/`.
+- **Environment Variable Hygiene:** Never hardcode API keys, Supabase URLs, or project secrets in source files as fallbacks. Always read from `process.env.EXPO_PUBLIC_*` and manage credentials strictly via `.env` and CI secrets.
 - **Error & Edge-Case Handling:**
   - Wrap async database operations in `try / catch` blocks.
   - Return informative errors or fallback gracefully rather than leaving screens in infinite loading states.
@@ -40,4 +41,5 @@
 ## 5. Code Quality & AI Behavioral Rules
 - **Focused Changes:** Modify only the files and functions directly requested. Do not rewrite unrelated components or remove existing comments/docstrings.
 - **Preserve Working Logic:** When refactoring, ensure existing features (like Expo Router navigation or existing hooks) remain intact.
+- **Explicit Git Permissions:** Never run `git push` or create unrequested commits without explicit user approval. Always show the diff and confirm before pushing to any remote branches.
 - **Concise & Actionable Output:** Keep explanations clear and link directly to affected files.
