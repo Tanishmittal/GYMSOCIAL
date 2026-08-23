@@ -61,5 +61,28 @@ export const StorageService = {
             console.error('StorageService.uploadImage catch error:', err);
             return { error: err };
         }
+    },
+
+    async deleteFile(bucket: string, fullPathOrUrl: string) {
+        try {
+            if (!fullPathOrUrl) return { error: null };
+            let path = fullPathOrUrl;
+            if (path.includes(`/storage/v1/object/public/${bucket}/`)) {
+                path = path.split(`/storage/v1/object/public/${bucket}/`)[1];
+            } else if (path.startsWith('http://') || path.startsWith('https://')) {
+                // If it is an external URL not on this bucket, skip
+                return { error: null };
+            }
+            if (!path) return { error: null };
+
+            const { error } = await supabase.storage
+                .from(bucket)
+                .remove([path]);
+
+            return { error };
+        } catch (err: any) {
+            console.error('StorageService.deleteFile catch error:', err);
+            return { error: err };
+        }
     }
 };

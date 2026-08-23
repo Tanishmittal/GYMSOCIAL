@@ -1,9 +1,13 @@
+import { ImageViewerModal } from '@/components/ImageViewerModal';
+import { Avatar } from '@/elements/avatar';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { ActionItem, PostActionMenu } from '@/widgets/feed/post-action-menu';
 import React, { useRef } from 'react';
 import {
+    ActivityIndicator,
     Image,
     KeyboardAvoidingView,
     Platform,
@@ -16,14 +20,29 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useChatDetailPage } from './useChatDetailPage';
 
+function isUrl(str?: string): boolean {
+    if (!str) return false;
+    return str.startsWith('http://') || str.startsWith('https://') || str.startsWith('file://') || str.startsWith('data:image/');
+}
+
 export function ChatDetailPage() {
     const {
         recipient,
         messages,
         message,
         setMessage,
+        selectedImage,
+        clearSelectedImage,
+        isUploading,
+        isAttachMenuOpen,
+        setAttachMenuOpen,
+        handleAttachPress,
+        pickImageFromLibrary,
+        takePhotoWithCamera,
         handleSend,
         userId,
+        viewerImage,
+        setViewerImage,
         handleBack,
     } = useChatDetailPage();
 
@@ -31,11 +50,23 @@ export function ChatDetailPage() {
     const scrollViewRef = useRef<ScrollView>(null);
 
     const primaryColor = useThemeColor({}, 'primary');
-    const backgroundColor = useThemeColor({}, 'background');
     const cardColor = useThemeColor({}, 'card');
     const textColor = useThemeColor({}, 'text');
     const borderColor = useThemeColor({}, 'border');
     const secondaryText = useThemeColor({}, 'secondary');
+
+    const attachActions: ActionItem[] = [
+        {
+            label: 'Take Photo',
+            icon: 'camera.fill',
+            onPress: takePhotoWithCamera,
+        },
+        {
+            label: 'Choose from Library',
+            icon: 'photo.on.rectangle.angled',
+            onPress: pickImageFromLibrary,
+        },
+    ];
 
     return (
         <ThemedView style={styles.container}>
@@ -46,20 +77,12 @@ export function ChatDetailPage() {
                 </TouchableOpacity>
 
                 <View style={styles.headerTitleContainer}>
-                    <View style={styles.avatarWrapper}>
-                        {recipient.avatar ? (
-                            <Image source={{ uri: recipient.avatar }} style={styles.headerAvatar} />
-                        ) : (
-                            <View style={[styles.headerAvatar, { backgroundColor: primaryColor, alignItems: 'center', justifyContent: 'center' }]}>
-                                <ThemedText style={{ color: '#FFF', fontWeight: 'bold' }}>
-                                    {(recipient.name || 'U')[0].toUpperCase()}
-                                </ThemedText>
-                            </View>
-                        )}
-                        {recipient.isOnline && (
-                            <View style={[styles.onlineDot, { borderColor: backgroundColor }]} />
-                        )}
-                    </View>
+                    <Avatar
+                        uri={recipient.avatar}
+                        name={recipient.name}
+                        isOnline={recipient.isOnline}
+                        size={40}
+                    />
                     <View>
                         <ThemedText style={styles.headerName}>{recipient.name}</ThemedText>
                         <ThemedText style={[styles.headerStatus, { color: recipient.isOnline ? '#12B76A' : secondaryText }]}>
@@ -67,10 +90,6 @@ export function ChatDetailPage() {
                         </ThemedText>
                     </View>
                 </View>
-
-                <TouchableOpacity style={styles.headerActions}>
-                    <IconSymbol name="phone.fill" size={20} color={primaryColor} />
-                </TouchableOpacity>
             </View>
 
             <KeyboardAvoidingView
@@ -86,6 +105,9 @@ export function ChatDetailPage() {
                 >
                     {messages.map((msg) => {
                         const isMine = msg.sender_id === userId;
+                        const imageUrl = msg.media_url || (isUrl(msg.content) ? msg.content : null);
+                        const hasText = msg.content && msg.content !== '[image]' && msg.content !== imageUrl;
+
                         return (
                             <View
                                 key={msg.id}
@@ -97,50 +119,111 @@ export function ChatDetailPage() {
                                 <View
                                     style={[
                                         styles.bubble,
+                                        imageUrl ? styles.bubbleWithImage : null,
                                         isMine ?
                                             { backgroundColor: primaryColor } :
                                             { backgroundColor: cardColor, borderColor }
                                     ]}
                                 >
-                                    <ThemedText
-                                        style={[
-                                            styles.messageText,
-                                            isMine ? { color: '#FFF' } : { color: textColor }
-                                        ]}
-                                    >
-                                        {msg.content}
-                                    </ThemedText>
+                                    {imageUrl ? (
+                                        <TouchableOpacity
+                                            activeOpacity={0.9}
+                                            onPress={() => setViewerImage(imageUrl)}
+                                            style={styles.imageWrapper}
+                                        >
+                                            <Image
+                                                source={{ uri: imageUrl }}
+                                                style={styles.messageImage}
+                                                resizeMode="cover"
+                                            />
+                                        </TouchableOpacity>
+                                    ) : null}
+
+                                    {hasText ? (
+                                        <ThemedText
+                                            style={[
+                                                styles.messageText,
+                                                imageUrl ? styles.captionText : null,
+                                                isMine ? { color: '#FFF' } : { color: textColor }
+                                            ]}
+                                        >
+                                            {msg.content}
+                                        </ThemedText>
+                                    ) : null}
                                 </View>
                             </View>
                         );
                     })}
                 </ScrollView>
 
+                {/* Selected Image Attachment Preview */}
+                {selectedImage && (
+                    <View style={[styles.previewStrip, { backgroundColor: cardColor, borderColor }]}>
+                        <Image source={{ uri: selectedImage }} style={styles.previewThumb} />
+                        <View style={styles.previewMeta}>
+                            <ThemedText style={styles.previewTitle}>Photo Attached</ThemedText>
+                            <ThemedText style={[styles.previewSub, { color: secondaryText }]}>
+                                Add a caption or tap send
+                            </ThemedText>
+                        </View>
+                        <TouchableOpacity style={styles.removeBtn} onPress={clearSelectedImage}>
+                            <IconSymbol name="xmark.circle.fill" size={22} color={secondaryText} />
+                        </TouchableOpacity>
+                    </View>
+                )}
+
                 {/* Input Bar */}
                 <View style={[styles.inputBar, { paddingBottom: Math.max(insets.bottom, 16), borderTopColor: borderColor }]}>
-                    <TouchableOpacity style={styles.attachBtn}>
-                        <IconSymbol name="plus" size={24} color={secondaryText} />
+                    <TouchableOpacity
+                        style={[styles.attachBtn, { backgroundColor: cardColor }]}
+                        onPress={handleAttachPress}
+                        disabled={isUploading}
+                    >
+                        <IconSymbol name="plus" size={20} color={secondaryText} />
                     </TouchableOpacity>
 
                     <View style={[styles.searchBar, { backgroundColor: cardColor, borderColor }]}>
                         <TextInput
                             style={[styles.searchInput, { color: textColor }]}
-                            placeholder="Type a message..."
+                            placeholder={selectedImage ? 'Add a caption...' : 'Type a message...'}
                             placeholderTextColor={secondaryText}
                             value={message}
                             onChangeText={setMessage}
                             multiline
+                            editable={!isUploading}
                         />
-                        <TouchableOpacity onPress={handleSend}>
-                            <IconSymbol
-                                name="paperplane.fill"
-                                size={20}
-                                color={message.trim() ? primaryColor : secondaryText}
-                            />
+                        <TouchableOpacity
+                            onPress={handleSend}
+                            disabled={isUploading || (!message.trim() && !selectedImage)}
+                        >
+                            {isUploading ? (
+                                <ActivityIndicator size="small" color={primaryColor} />
+                            ) : (
+                                <IconSymbol
+                                    name="paperplane.fill"
+                                    size={20}
+                                    color={message.trim() || selectedImage ? primaryColor : secondaryText}
+                                />
+                            )}
                         </TouchableOpacity>
                     </View>
                 </View>
             </KeyboardAvoidingView>
+
+            {/* Fullscreen Image Viewer Modal */}
+            <ImageViewerModal
+                visible={!!viewerImage}
+                images={viewerImage ? [viewerImage] : []}
+                initialIndex={0}
+                onClose={() => setViewerImage(null)}
+            />
+
+            {/* Custom Themed Attachment Action Menu */}
+            <PostActionMenu
+                isVisible={isAttachMenuOpen}
+                onClose={() => setAttachMenuOpen(false)}
+                actions={attachActions}
+            />
         </ThemedView>
     );
 }
@@ -166,34 +249,12 @@ const styles = StyleSheet.create({
         flex: 1,
         gap: 10,
     },
-    avatarWrapper: {
-        position: 'relative',
-    },
-    headerAvatar: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-    },
-    onlineDot: {
-        position: 'absolute',
-        bottom: 0,
-        right: 0,
-        width: 10,
-        height: 10,
-        borderRadius: 5,
-        backgroundColor: '#12B76A',
-        borderWidth: 2,
-    },
     headerName: {
         fontSize: 16,
         fontWeight: 'bold',
     },
     headerStatus: {
         fontSize: 11,
-    },
-    headerActions: {
-        width: 40,
-        alignItems: 'flex-end',
     },
     scrollContent: {
         padding: 20,
@@ -216,14 +277,52 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: 'transparent',
     },
+    bubbleWithImage: {
+        paddingHorizontal: 0,
+        paddingVertical: 0,
+        overflow: 'hidden',
+    },
+    imageWrapper: {
+        overflow: 'hidden',
+    },
+    messageImage: {
+        width: 240,
+        height: 240,
+    },
+    captionText: {
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+    },
     messageText: {
         fontSize: 15,
         lineHeight: 22,
     },
-    timeText: {
-        fontSize: 10,
-        marginTop: 4,
-        marginHorizontal: 8,
+    previewStrip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        borderTopWidth: 1,
+        gap: 12,
+    },
+    previewThumb: {
+        width: 48,
+        height: 48,
+        borderRadius: 8,
+    },
+    previewMeta: {
+        flex: 1,
+    },
+    previewTitle: {
+        fontSize: 13,
+        fontWeight: '600',
+    },
+    previewSub: {
+        fontSize: 11,
+        marginTop: 2,
+    },
+    removeBtn: {
+        padding: 4,
     },
     inputBar: {
         flexDirection: 'row',
@@ -234,9 +333,9 @@ const styles = StyleSheet.create({
     },
     attachBtn: {
         marginRight: 10,
-        width: 36,
-        height: 36,
-        borderRadius: 18,
+        width: 40,
+        height: 40,
+        borderRadius: 20,
         alignItems: 'center',
         justifyContent: 'center',
     },

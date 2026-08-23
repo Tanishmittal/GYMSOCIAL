@@ -1,3 +1,4 @@
+import { Avatar } from '@/elements/avatar';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
@@ -8,7 +9,6 @@ import { useNavigation } from '@/ui-state/navigation-context';
 import React, { useEffect, useRef, useState } from 'react';
 import {
     ActivityIndicator,
-    Image,
     KeyboardAvoidingView,
     Platform,
     ScrollView,
@@ -124,15 +124,12 @@ export function FloatingChat() {
                 <View style={[styles.headerRight, activeConvoId ? { borderLeftWidth: 1, borderLeftColor: borderColor } : {}]}>
                     {activeConvoId && (
                         <View style={styles.headerRecipient}>
-                            {currentConvo?.user.avatar ? (
-                                <Image source={{ uri: currentConvo.user.avatar }} style={styles.headerAvatar} />
-                            ) : (
-                                <View style={[styles.headerAvatar, { backgroundColor: primaryColor, alignItems: 'center', justifyContent: 'center' }]}>
-                                    <ThemedText style={{ color: '#FFF', fontSize: 10, fontWeight: 'bold' }}>
-                                        {(currentConvo?.user.name || 'U')[0].toUpperCase()}
-                                    </ThemedText>
-                                </View>
-                            )}
+                            <Avatar
+                                uri={currentConvo?.user.avatar}
+                                name={currentConvo?.user.name}
+                                isOnline={currentConvo?.user.isOnline}
+                                size={24}
+                            />
                             <ThemedText style={styles.headerTitle}>{currentConvo?.user.name}</ThemedText>
                         </View>
                     )}
@@ -169,15 +166,12 @@ export function FloatingChat() {
                                         ]}
                                         onPress={() => setActiveConvoId(conv.id)}
                                     >
-                                        {conv.user.avatar ? (
-                                            <Image source={{ uri: conv.user.avatar }} style={styles.avatar} />
-                                        ) : (
-                                            <View style={[styles.avatar, { backgroundColor: primaryColor, alignItems: 'center', justifyContent: 'center' }]}>
-                                                <ThemedText style={{ color: '#FFF', fontSize: 14, fontWeight: 'bold' }}>
-                                                    {(conv.user.name || 'U')[0].toUpperCase()}
-                                                </ThemedText>
-                                            </View>
-                                        )}
+                                        <Avatar
+                                            uri={conv.user.avatar}
+                                            name={conv.user.name}
+                                            isOnline={conv.user.isOnline}
+                                            size={40}
+                                        />
                                         <View style={styles.convDetails}>
                                             <View style={styles.convTop}>
                                                 <ThemedText style={styles.userName} numberOfLines={1}>{conv.user.name}</ThemedText>

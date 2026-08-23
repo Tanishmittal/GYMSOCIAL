@@ -11,21 +11,23 @@ export function useChatListPage() {
     const [error, setError] = useState<string | null>(null);
     const [conversations, setConversations] = useState<ConversationItem[]>([]);
 
-    const loadConversations = useCallback(async () => {
+    const loadConversations = useCallback(async (showLoadingSpinner = true) => {
         if (!user) {
             setLoading(false);
             setConversations([]);
             return;
         }
 
-        setLoading(true);
+        if (showLoadingSpinner) {
+            setLoading(true);
+        }
         setError(null);
         const res = await MessageService.listConversations(200);
 
         if (res.error) {
             // @ts-ignore
             setError(res.error.message || 'Failed to load messages');
-            setConversations([]);
+            if (showLoadingSpinner) setConversations([]);
         } else {
             setConversations(res.data ?? []);
         }
@@ -34,8 +36,18 @@ export function useChatListPage() {
 
     useEffect(() => {
         if (authLoading) return;
-        loadConversations();
-    }, [authLoading, loadConversations]);
+        loadConversations(true);
+
+        if (!user?.id) return;
+
+        const cleanup = MessageService.subscribeToUnreadCount(user.id, () => {
+            loadConversations(false);
+        });
+
+        return () => {
+            if (cleanup) cleanup();
+        };
+    }, [authLoading, user?.id, loadConversations]);
 
     const filtered = useMemo(() => {
         const q = search.trim().toLowerCase();

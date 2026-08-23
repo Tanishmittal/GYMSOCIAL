@@ -6,6 +6,8 @@ export interface ChatMessage {
     sender_id: string;
     receiver_id: string;
     content: string;
+    media_url?: string | null;
+    media_type?: 'image' | 'video' | null;
     is_read: boolean;
     created_at: string;
 }
@@ -26,6 +28,22 @@ export interface ConversationSummary {
 }
 
 export type ConversationItem = ConversationSummary;
+
+function isMediaUrl(str?: string): boolean {
+    if (!str) return false;
+    return str.startsWith('http://') || str.startsWith('https://') || str.startsWith('data:image/');
+}
+
+function formatConversationPreview(msg: any): string {
+    const hasMedia = !!msg.media_url || isMediaUrl(msg.content);
+    if (hasMedia) {
+        if (msg.content && !isMediaUrl(msg.content) && msg.content !== '[image]') {
+            return `📷 ${msg.content}`;
+        }
+        return '📷 Photo';
+    }
+    return msg.content || '';
+}
 
 export const MessageService = {
     async getConversations(userId?: string, limitMessages = 200) {
@@ -72,7 +90,7 @@ export const MessageService = {
                             username: partner.username || '',
                             isOnline: false,
                         },
-                        lastMessage: msg.content,
+                        lastMessage: formatConversationPreview(msg),
                         timestamp: msg.created_at,
                         time: formatTimeAgo(msg.created_at, { short: true }),
                         unreadCount: (!isSender && !msg.is_read) ? 1 : 0,
@@ -117,23 +135,46 @@ export const MessageService = {
         }
     },
 
-    async sendMessage(senderId: string, receiverId: string, content: string) {
-        const trimmedContent = content?.trim();
-        if (!trimmedContent) {
-            return { data: null, error: new Error('Message content cannot be empty') };
+    async sendMessage(senderId: string, receiverId: string, content?: string, mediaUrl?: string) {
+        const trimmedContent = content?.trim() || '';
+        if (!trimmedContent && !mediaUrl) {
+            return { data: null, error: new Error('Message content or media cannot be empty') };
         }
 
         try {
+            const insertPayload: any = {
+                sender_id: senderId,
+                receiver_id: receiverId,
+                content: trimmedContent || mediaUrl || '[image]',
+                is_read: false,
+            };
+
+            if (mediaUrl) {
+                insertPayload.media_url = mediaUrl;
+                insertPayload.media_type = 'image';
+            }
+
             const { data, error } = await supabase
                 .from('messages')
-                .insert({
-                    sender_id: senderId,
-                    receiver_id: receiverId,
-                    content: trimmedContent,
-                    is_read: false,
-                })
+                .insert(insertPayload)
                 .select()
                 .single();
+
+            // Fallback if media_url column is not present in schema
+            if (error && (error.message?.includes('media_url') || error.message?.includes('column'))) {
+                const fallbackPayload = {
+                    sender_id: senderId,
+                    receiver_id: receiverId,
+                    content: mediaUrl ? (trimmedContent ? `${trimmedContent}\n${mediaUrl}` : mediaUrl) : trimmedContent,
+                    is_read: false,
+                };
+                const fallbackRes = await supabase
+                    .from('messages')
+                    .insert(fallbackPayload)
+                    .select()
+                    .single();
+                return { data: fallbackRes.data as ChatMessage | null, error: fallbackRes.error };
+            }
 
             return { data: data as ChatMessage | null, error };
         } catch (err: any) {
@@ -141,9 +182,46 @@ export const MessageService = {
         }
     },
 
+    async getUnreadMessagesCount(userId?: string) {
+        try {
+            let activeUserId = userId;
+            if (!activeUserId) {
+                const { data: auth } = await supabase.auth.getUser();
+                activeUserId = auth.user?.id;
+            }
+            if (!activeUserId) return { count: 0, error: null };
+
+            const { count, error } = await supabase
+                .from('messages')
+                .select('*', { count: 'exact', head: true })
+                .eq('receiver_id', activeUserId)
+                .eq('is_read', false);
+
+            if (error) return { count: 0, error };
+            return { count: count ?? 0, error: null };
+        } catch (err: any) {
+            return { count: 0, error: err };
+        }
+    },
+
+    async markConversationAsRead(userId: string, partnerId: string) {
+        try {
+            const { error } = await supabase
+                .from('messages')
+                .update({ is_read: true })
+                .eq('sender_id', partnerId)
+                .eq('receiver_id', userId)
+                .eq('is_read', false);
+
+            return { error };
+        } catch (err: any) {
+            return { error: err };
+        }
+    },
+
     subscribeToMessages(userId: string, onNewMessage: (msg: ChatMessage) => void) {
         const channel = supabase
-            .channel(`public:messages:${userId}`)
+            .channel(`public:messages:${userId}-${Date.now()}`)
             .on(
                 'postgres_changes',
                 {
@@ -161,5 +239,28 @@ export const MessageService = {
         return () => {
             supabase.removeChannel(channel);
         };
+    },
+
+    subscribeToUnreadCount(userId: string, onChange: () => void) {
+        const channel = supabase
+            .channel(`public:messages-unread:${userId}-${Date.now()}`)
+            .on(
+                'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'messages',
+                    filter: `receiver_id=eq.${userId}`,
+                },
+                () => {
+                    onChange();
+                }
+            )
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
     }
 };
+

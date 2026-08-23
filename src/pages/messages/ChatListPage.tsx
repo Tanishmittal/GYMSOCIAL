@@ -1,3 +1,4 @@
+import { Avatar } from '@/elements/avatar';
 import { EmptyState } from '@/elements/empty-state';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
@@ -7,7 +8,6 @@ import { ScreenHeader } from '@/widgets/headers';
 import React from 'react';
 import {
     ActivityIndicator,
-    Image,
     ScrollView,
     StyleSheet,
     TextInput,
@@ -42,7 +42,6 @@ export function ChatListPage() {
             <ScreenHeader
                 title="Messages"
                 leftAction={{ icon: 'chevron.left', onPress: handleBack }}
-                rightActions={[{ icon: 'square.and.pencil', onPress: () => console.log('New message') }]}
             />
 
             <View style={styles.searchContainer}>
@@ -88,12 +87,12 @@ export function ChatListPage() {
                             style={[styles.convItem, { borderBottomColor: borderColor }]}
                             onPress={() => navigateToChat(conv.id)}
                         >
-                            <View style={styles.avatarWrapper}>
-                                <Image source={{ uri: conv.user.avatar }} style={styles.avatar} />
-                                {conv.user.isOnline && (
-                                    <View style={[styles.onlineIndicator, { borderColor: backgroundColor }]} />
-                                )}
-                            </View>
+                            <Avatar
+                                uri={conv.user.avatar}
+                                name={conv.user.name}
+                                isOnline={conv.user.isOnline}
+                                size={50}
+                            />
 
                             <View style={styles.convContent}>
                                 <View style={styles.convHeader}>
@@ -138,6 +137,7 @@ const styles = StyleSheet.create({
     },
     searchContainer: {
         padding: 20,
+        display: "none",
     },
     searchBar: {
         flexDirection: 'row',
@@ -184,6 +184,7 @@ const styles = StyleSheet.create({
     convContent: {
         flex: 1,
         marginRight: 8,
+        marginLeft: 8,
     },
     convHeader: {
         flexDirection: 'row',
