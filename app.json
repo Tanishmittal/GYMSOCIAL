@@ -39,6 +39,14 @@
             "backgroundColor": "#000000"
           }
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "-keep class com.horcrux.svg.** { *; }\n-keepclassmembers class com.horcrux.svg.** { *; }\n-keep class com.facebook.react.** { *; }\n-keep class com.facebook.react.bridge.** { *; }\n-keep class com.facebook.react.fabric.** { *; }\n-keep class com.facebook.react.uimanager.** { *; }\n-dontwarn com.horcrux.svg.**"
+          }
+        }
       ]
     ],
     "experiments": {
