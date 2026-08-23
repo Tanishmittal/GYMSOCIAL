@@ -9,8 +9,8 @@ export type AppNotification = {
   content: string;
   time: string;
   isUnread: boolean;
-  // Optional future expansion:
-  actor?: { name: string; avatar: string };
+  data?: Record<string, any>;
+  actor?: { id?: string; name: string; avatar: string };
   postImage?: string;
 };
 
@@ -24,6 +24,7 @@ export const NotificationsService = {
       .from('notifications')
       .select('id, type, message, is_read, created_at, data')
       .eq('user_id', userId)
+      .neq('type', 'message')
       .order('created_at', { ascending: false })
       .limit(limit);
 
@@ -35,12 +36,64 @@ export const NotificationsService = {
       content: n.message || '',
       time: formatTimeAgo(n.created_at),
       isUnread: !n.is_read,
-      // If you later store actor info in notifications.data, map it here.
-      actor: undefined,
+      data: n.data || undefined,
+      actor: n.data?.senderAvatar || n.data?.senderName ? {
+        id: n.data?.senderId,
+        name: n.data?.senderName || '',
+        avatar: n.data?.senderAvatar || '',
+      } : (n.data?.actor ? n.data.actor : undefined),
       postImage: n.data?.postImage ?? undefined,
     }));
 
     return { data: notifications, error: null };
+  },
+
+  async createNotification(payload: {
+    userId: string;
+    type: AppNotificationType;
+    message: string;
+    data?: Record<string, any>;
+  }) {
+    if (!payload.userId) {
+      console.warn('[NotificationsService] Recipient userId required');
+      return { error: new Error('Recipient userId required') };
+    }
+
+    const { data, error } = await supabase
+      .from('notifications')
+      .insert({
+        user_id: payload.userId,
+        type: payload.type,
+        message: payload.message,
+        data: payload.data || null,
+        is_read: false,
+      })
+      .select()
+      .single();
+
+    if (error) {
+      console.error('[NotificationsService] Failed to insert notification:', error);
+    } else {
+      console.log('[NotificationsService] Notification inserted successfully for user:', payload.userId);
+    }
+
+    return { data, error };
+  },
+
+  async getUnreadCount() {
+    const { data: auth } = await supabase.auth.getUser();
+    const userId = auth.user?.id;
+    if (!userId) return { count: 0, error: null };
+
+    const { count, error } = await supabase
+      .from('notifications')
+      .select('*', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .neq('type', 'message')
+      .eq('is_read', false);
+
+    if (error) return { count: 0, error };
+    return { count: count ?? 0, error: null };
   },
 
   async markAsRead(notificationId: string) {
@@ -65,13 +118,13 @@ export const NotificationsService = {
     return { error };
   },
 
-  async subscribeToNotifications(userId: string, onNew: () => void) {
+  async subscribeToNotifications(userId: string, onChange: () => void) {
     const channel = supabase
-      .channel('notifications-realtime')
+      .channel(`notifications-realtime-${userId}`)
       .on(
         'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
-        () => onNew()
+        { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
+        () => onChange()
       )
       .subscribe();
 
@@ -80,4 +133,3 @@ export const NotificationsService = {
     };
   }
 };
-

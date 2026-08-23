@@ -1,4 +1,5 @@
 import { LABELS } from '@/constants/labels';
+import { getAppShareUrl } from '@/utils/share';
 import { EmptyState } from '@/elements/empty-state';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
@@ -9,7 +10,7 @@ import { ProgressPhotos } from '@/widgets/profile/progress-photos';
 import { PostGrid } from '@/widgets/shared/post-grid';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { ActivityIndicator, Alert, ScrollView, Share, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, Platform, ScrollView, Share, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useProfilePage } from './useProfilePage';
 
 export function ProfilePage() {
@@ -34,9 +35,11 @@ export function ProfilePage() {
     const handleShareProfile = async () => {
         try {
             const username = profile?.username?.replace('@', '') || 'user';
+            const shareUrl = getAppShareUrl(`/user/${username}`);
             await Share.share({
-                message: `Check out ${profile?.name || username}'s profile on GymSocial! https://gymsocial.app/user/${username}`,
+                message: `Check out ${profile?.name || username}'s profile on GymSocial!\n${shareUrl}`,
                 title: `${profile?.name || 'Profile'} on GymSocial`,
+                url: Platform.OS === 'ios' ? shareUrl : undefined,
             });
         } catch (error: any) {
             Alert.alert('Error', error.message || 'Failed to share profile');

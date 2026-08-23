@@ -11,6 +11,7 @@ import React from 'react';
 import {
     ActivityIndicator,
     Image,
+    RefreshControl,
     ScrollView,
     StyleSheet,
     TouchableOpacity,
@@ -39,6 +40,11 @@ export function NotificationsPage() {
         if (item.isUnread) {
             await NotificationsService.markAsRead(item.id);
             retryLoad();
+        }
+
+        if (item.data?.gymId) {
+            router.push({ pathname: '/gym/[id]' as any, params: { id: item.data.gymId } });
+            return;
         }
 
         switch (item.type) {
@@ -98,7 +104,13 @@ export function NotificationsPage() {
         }
 
         return (
-            <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+            <ScrollView
+                contentContainerStyle={styles.scrollContent}
+                showsVerticalScrollIndicator={false}
+                refreshControl={
+                    <RefreshControl refreshing={loading} onRefresh={retryLoad} tintColor={primaryColor} />
+                }
+            >
                 {error ? (
                     <EmptyState
                         title="Failed to load notifications"
@@ -172,7 +184,11 @@ export function NotificationsPage() {
                 <ScreenHeader
                     title="Notifications"
                     leftAction="back"
-                    rightActions={[{ icon: 'checkmark.circle', onPress: handleMarkAllRead }]}
+                    rightActions={
+                        items.some(i => i.isUnread)
+                            ? [{ label: 'Read all', onPress: handleMarkAllRead }]
+                            : []
+                    }
                 />
                 {renderContent()}
             </ThemedView>

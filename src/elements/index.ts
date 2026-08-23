@@ -5,11 +5,12 @@
  */
 
 export { AuthButton } from './auth-button';
-export { Avatar } from './avatar';
+export { Avatar, type AvatarProps, type AvatarSize } from './avatar';
 export { Badge } from './badge';
 export { EmptyState } from './empty-state';
 export { IconSymbol } from './icon-symbol';
 export { OTPInput } from './otp-input';
 export { ThemedText } from './themed-text';
 export { ThemedView } from './themed-view';
+export { UserIdentity, type UserIdentityData, type UserIdentityProps } from './user-identity';
 

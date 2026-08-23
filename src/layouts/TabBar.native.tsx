@@ -2,6 +2,7 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import * as Haptics from 'expo-haptics';
 import React from 'react';
 import { Platform, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -36,6 +37,9 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
                 const isFocused = state.routes[state.index]?.key === route.key;
 
                 const onPress = () => {
+                    if (Platform.OS !== 'web') {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                    }
                     const event = navigation.emit({
                         type: 'tabPress',
                         target: route.key,

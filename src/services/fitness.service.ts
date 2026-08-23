@@ -371,13 +371,13 @@ export const FitnessService = {
             .eq('is_public', true)
             .limit(limit);
 
-        if (error) return { error };
+        if (error) return { data: [], error };
 
         const workouts: any[] = (data || []).map((workout: any) => ({
             id: workout.id,
             title: workout.name || 'Workout',
-            imageUrl: workout.image_url || 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=500',
-            image: workout.image_url || 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=500',
+            imageUrl: workout.image_url || '',
+            image: workout.image_url || '',
             duration: workout.estimated_duration || '45 min',
             difficulty: (workout.difficulty_level as 'Beginner' | 'Intermediate' | 'Advanced' | 'Pro') || 'Intermediate',
             category: workout.category || 'Strength'

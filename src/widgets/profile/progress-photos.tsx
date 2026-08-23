@@ -1,3 +1,4 @@
+import { ImageViewerModal } from '@/components/ImageViewerModal';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
@@ -26,6 +27,7 @@ export function ProgressPhotos({ userId, onAddPress }: ProgressPhotosProps) {
     const [newPhotoUri, setNewPhotoUri] = useState<string | null>(null);
     const [newPhotoLabel, setNewPhotoLabel] = useState('');
     const [isUploading, setIsUploading] = useState(false);
+    const [viewerIndex, setViewerIndex] = useState<number | null>(null);
 
     const textColor = useThemeColor({}, 'text');
     const secondaryColor = useThemeColor({}, 'secondary');
@@ -155,17 +157,31 @@ export function ProgressPhotos({ userId, onAddPress }: ProgressPhotosProps) {
                 </Pressable>
             ) : (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-                    {photos.map((item) => (
-                        <View key={item.id} style={styles.photoCard}>
+                    {photos.map((item, index) => (
+                        <TouchableOpacity
+                            key={item.id}
+                            style={styles.photoCard}
+                            activeOpacity={0.85}
+                            onPress={() => setViewerIndex(index)}
+                        >
                             <Image source={{ uri: item.image }} style={styles.photo} />
                             <View style={styles.photoOverlay}>
                                 <ThemedText style={styles.photoLabel}>{item.label}</ThemedText>
                                 <ThemedText style={styles.photoDate}>{item.date}</ThemedText>
                             </View>
-                        </View>
+                        </TouchableOpacity>
                     ))}
                 </ScrollView>
             )}
+
+            {/* Fullscreen Image Viewer Modal */}
+            <ImageViewerModal
+                visible={viewerIndex !== null}
+                images={photos.map((p) => p.image)}
+                initialIndex={viewerIndex ?? 0}
+                onClose={() => setViewerIndex(null)}
+            />
+
 
             {/* Add Photo Modal */}
             <Modal
@@ -233,11 +249,7 @@ export function ProgressPhotos({ userId, onAddPress }: ProgressPhotosProps) {
 
 const styles = StyleSheet.create({
     container: {
-        marginHorizontal: 20,
-        marginVertical: 10,
         padding: 16,
-        borderRadius: 16,
-        borderWidth: 1,
     },
     header: {
         flexDirection: 'row',

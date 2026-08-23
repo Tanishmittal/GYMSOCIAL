@@ -151,8 +151,9 @@ export const ProfileService = {
         return { data, error };
     },
 
-    async searchUsers(query: string, currentUserId?: string) {
+    async searchUsers(query: string, currentUserId?: string, limit = 20) {
         if (!query.trim()) return { data: [], error: null };
+        const clean = query.replace(/^@/, '').trim();
 
         if (!currentUserId) {
             const { data: { user } } = await supabase.auth.getUser();
@@ -161,16 +162,16 @@ export const ProfileService = {
 
         let dbQuery = supabase
             .from('profiles')
-            .select('id, full_name, username, avatar_url, is_trainer')
-            .ilike('full_name', `%${query}%`);
+            .select('id, full_name, username, avatar_url, is_trainer, title')
+            .or(`full_name.ilike.%${clean}%,username.ilike.%${clean}%`);
 
         if (currentUserId) {
             dbQuery = dbQuery.neq('id', currentUserId);
         }
 
-        const { data, error } = await dbQuery.limit(20);
+        const { data, error } = await dbQuery.limit(limit);
 
-        return { data, error };
+        return { data: data || [], error };
     },
 
     async getFeaturedTrainers(currentUserId?: string, limit = 10) {

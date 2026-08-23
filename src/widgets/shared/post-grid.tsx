@@ -3,8 +3,8 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { SocialService } from '@/services/social.service';
 import { PostDetailModal } from '@/widgets/feed/post-detail-modal';
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 interface PostGridProps {
@@ -28,39 +28,45 @@ export function PostGrid({ userId, gymId }: PostGridProps) {
 
     const [activeTab, setActiveTab] = useState('posts');
 
-    useEffect(() => {
-        const loadPosts = async () => {
-            setLoading(true);
-            let response;
-            if (activeTab === 'saved') {
-                response = await SocialService.getSavedPosts(userId);
-            } else if (userId) {
-                response = await SocialService.getUserPosts(userId);
-            } else if (gymId) {
-                response = await SocialService.getGymPosts(gymId);
-            }
+    const loadPosts = useCallback(async () => {
+        let response;
+        if (activeTab === 'saved') {
+            response = await SocialService.getSavedPosts(userId);
+        } else if (userId) {
+            response = await SocialService.getUserPosts(userId);
+        } else if (gymId) {
+            response = await SocialService.getGymPosts(gymId);
+        }
 
-            if (response?.data) {
-                const data = response.data;
-                if (activeTab === 'reels') {
-                    setPosts(data.filter((p: any) => p.mediaType === 'video' || p.videoUrl));
-                } else {
-                    setPosts(data);
-                }
+        if (response?.data) {
+            const data = response.data;
+            if (activeTab === 'reels') {
+                setPosts(data.filter((p: any) => p.mediaType === 'video' || p.videoUrl));
             } else {
-                setPosts([]);
+                setPosts(data);
             }
-            setLoading(false);
-        };
-
-        loadPosts();
+        } else {
+            setPosts([]);
+        }
+        setLoading(false);
     }, [userId, gymId, activeTab]);
 
-    const tabs: { id: string; icon: IconSymbolName }[] = [
+    useFocusEffect(
+        useCallback(() => {
+            loadPosts();
+        }, [loadPosts])
+    );
+
+    const handlePostDeleted = useCallback((deletedPostId: string) => {
+        setPosts((prev) => prev.filter((p) => p.id !== deletedPostId));
+    }, []);
+
+    const allTabs: { id: string; icon: IconSymbolName }[] = [
         { id: 'posts', icon: 'square.grid.3x3.fill' },
         { id: 'reels', icon: 'play.circle.fill' },
         { id: 'saved', icon: 'bookmark.fill' },
     ];
+    const tabs = gymId ? allTabs.filter(t => t.id !== 'saved') : allTabs;
 
     const handlePress = (index: number) => {
         const post = posts[index];
@@ -152,6 +158,7 @@ export function PostGrid({ userId, gymId }: PostGridProps) {
                 onClose={() => setViewerVisible(false)}
                 posts={posts}
                 initialIndex={selectedIndex}
+                onPostDeleted={handlePostDeleted}
             />
         </View>
     );

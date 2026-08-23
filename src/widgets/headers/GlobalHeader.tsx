@@ -1,8 +1,13 @@
 import { BREAKPOINTS } from '@/constants/layout';
+import { Avatar } from '@/elements/avatar';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { useUnreadMessages } from '@/hooks/use-unread-messages';
+import { useUnreadNotifications } from '@/hooks/use-unread-notifications';
+import { useAuth } from '@/services/auth-context';
 import { useNavigation } from '@/ui-state/navigation-context';
+import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import React from 'react';
 import { Platform, StyleSheet, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
@@ -25,9 +30,15 @@ function DesktopHeader() {
     const backgroundColor = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const iconColor = useThemeColor({}, 'icon');
-    const tintColor = useThemeColor({}, 'tint');
+    const { user } = useAuth();
     const { setChatOpen } = useNavigation();
+    const { unreadCount } = useUnreadNotifications();
+    const { unreadCount: unreadMessagesCount } = useUnreadMessages();
     const placeholderColor = '#8E8E93';
+
+    const userMeta = user?.user_metadata;
+    const displayName = userMeta?.full_name || userMeta?.name || userMeta?.username || user?.email?.split('@')[0] || 'Profile';
+    const avatarUrl = userMeta?.avatar_url || userMeta?.avatar;
 
     return (
         <View style={[styles.desktopContainer, { backgroundColor, borderBottomColor: borderColor }]}>
@@ -49,68 +60,30 @@ function DesktopHeader() {
             <View style={styles.rightSection}>
                 <TouchableOpacity
                     style={styles.iconButton}
-                    onPress={() => router.push('/(tabs)/post')}
+                    onPress={() => {
+                        router.push('/(tabs)/post');
+                    }}
                     accessibilityLabel="Create Post"
+                    accessibilityRole="button"
                 >
                     <IconSymbol name="plus.circle.fill" size={22} color={iconColor} />
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.iconButton} onPress={() => setChatOpen(true)}>
-                    <IconSymbol name="paperplane.fill" size={20} color={iconColor} />
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.iconButton} onPress={() => router.push('/notifications')}>
-                    <IconSymbol name="bell.fill" size={24} color={iconColor} />
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.userBadge} onPress={() => router.push('/profile')}>
-                    <View style={[styles.avatarPlaceholder, { backgroundColor: tintColor }]} />
-                    {width > 1200 && <ThemedText style={styles.userName}>Marcus Rivera</ThemedText>}
-                </TouchableOpacity>
-            </View>
-        </View>
-    );
-}
-
-function MobileHeader() {
-    const width = useWindowDimensions().width;
-    const insets = useSafeAreaInsets();
-    const iconColor = useThemeColor({}, 'highFive');
-    const backgroundColor = useThemeColor({}, 'background');
-    const borderColor = useThemeColor({}, 'border');
-    const { toggleSidebar } = useNavigation();
-    const router = useRouter();
-
-    return (
-        <View style={[styles.mobileContainer, { paddingTop: insets.top + 10, backgroundColor, borderBottomColor: borderColor }]}>
-            <View style={styles.leftSectionMobile}>
-                {Platform.OS === 'web' && (
-                    <TouchableOpacity style={styles.iconButton} onPress={toggleSidebar}>
-                        <IconSymbol name="menu" size={22} color={iconColor} />
-                    </TouchableOpacity>
-                )}
-                <TouchableOpacity style={styles.iconButton} onPress={() => router.push('/hub')}>
-                    <IconSymbol name="square.grid.2x2.fill" size={24} color={iconColor} />
-                </TouchableOpacity>
-            </View>
-
-            <View style={styles.centerSectionMobile}>
-                <ThemedText style={styles.brandTextMobile}>GYMSOCIAL</ThemedText>
-            </View>
-
-            <View style={styles.rightSectionMobile}>
                 <TouchableOpacity
                     style={styles.iconButton}
-                    onPress={() => router.push('/(tabs)/post')}
-                    accessibilityLabel="Create Post"
+                    onPress={() => setChatOpen(true)}
+                    accessibilityLabel="Chat"
                     accessibilityRole="button"
                 >
-                    <IconSymbol name="plus.circle.fill" size={24} color={iconColor} />
-                </TouchableOpacity>
-                <TouchableOpacity
-                    style={styles.iconButton}
-                    onPress={() => router.push('/messages')}
-                    accessibilityLabel="Messages"
-                    accessibilityRole="button"
-                >
-                    <IconSymbol name="paperplane.fill" size={20} color={iconColor} />
+                    <View style={styles.iconWrapper}>
+                        <IconSymbol name="paperplane.fill" size={20} color={iconColor} />
+                        {unreadMessagesCount > 0 && (
+                            <View style={[styles.unreadBadge, { borderColor: backgroundColor }]}>
+                                <ThemedText style={styles.unreadBadgeText}>
+                                    {unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}
+                                </ThemedText>
+                            </View>
+                        )}
+                    </View>
                 </TouchableOpacity>
                 <TouchableOpacity
                     style={styles.iconButton}
@@ -118,7 +91,133 @@ function MobileHeader() {
                     accessibilityLabel="Notifications"
                     accessibilityRole="button"
                 >
-                    <IconSymbol name="bell.fill" size={24} color={iconColor} />
+                    <View style={styles.iconWrapper}>
+                        <IconSymbol name="bell.fill" size={24} color={iconColor} />
+                        {unreadCount > 0 && (
+                            <View style={[styles.unreadBadge, { borderColor: backgroundColor }]}>
+                                <ThemedText style={styles.unreadBadgeText}>
+                                    {unreadCount > 99 ? '99+' : unreadCount}
+                                </ThemedText>
+                            </View>
+                        )}
+                    </View>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.userBadge} onPress={() => router.push('/profile')}>
+                    <Avatar uri={avatarUrl} name={displayName} size={32} />
+                    {width > 1200 && <ThemedText style={styles.userName}>{displayName}</ThemedText>}
+                </TouchableOpacity>
+            </View>
+        </View>
+    );
+}
+
+function MobileHeader() {
+    const insets = useSafeAreaInsets();
+    const iconColor = useThemeColor({}, 'text');
+    const backgroundColor = useThemeColor({}, 'background');
+    const borderColor = useThemeColor({}, 'border');
+    const { toggleSidebar } = useNavigation();
+    const { unreadCount } = useUnreadNotifications();
+    const { unreadCount: unreadMessagesCount } = useUnreadMessages();
+    const router = useRouter();
+
+    const triggerHaptic = () => {
+        if (Platform.OS !== 'web') {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
+        }
+    };
+
+    return (
+        <View style={[styles.mobileContainer, { paddingTop: insets.top + 8, backgroundColor, borderBottomColor: borderColor }]}>
+            <View style={styles.leftSectionMobile}>
+                {Platform.OS === 'web' && (
+                    <TouchableOpacity
+                        style={styles.iconButton}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        onPress={() => {
+                            triggerHaptic();
+                            toggleSidebar();
+                        }}
+                        accessibilityLabel="Toggle menu"
+                        accessibilityRole="button"
+                    >
+                        <IconSymbol name="menu" size={22} color={iconColor} />
+                    </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                    style={styles.iconButton}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    onPress={() => {
+                        triggerHaptic();
+                        router.push('/hub');
+                    }}
+                    accessibilityLabel="Hub"
+                    accessibilityRole="button"
+                >
+                    <IconSymbol name="square.grid.2x2.fill" size={22} color={iconColor} />
+                </TouchableOpacity>
+
+                <View style={styles.centerSectionMobile}>
+                    <ThemedText style={styles.brandTextMobile} numberOfLines={1}>GYMSOCIAL</ThemedText>
+                </View>
+            </View>
+
+
+
+            <View style={styles.rightSectionMobile}>
+                <TouchableOpacity
+                    style={styles.iconButton}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    onPress={() => {
+                        triggerHaptic();
+                        router.push('/(tabs)/post');
+                    }}
+                    accessibilityLabel="Create Post"
+                    accessibilityRole="button"
+                >
+                    <IconSymbol name="plus.fill" size={22} color={iconColor} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                    style={styles.iconButton}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    onPress={() => {
+                        triggerHaptic();
+                        router.push('/messages');
+                    }}
+                    accessibilityLabel="Messages"
+                    accessibilityRole="button"
+                >
+                    <View style={styles.iconWrapper}>
+                        <IconSymbol name="paperplane.fill" size={20} color={iconColor} />
+                        {unreadMessagesCount > 0 && (
+                            <View style={[styles.unreadBadge, { borderColor: backgroundColor }]}>
+                                <ThemedText style={styles.unreadBadgeText}>
+                                    {unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}
+                                </ThemedText>
+                            </View>
+                        )}
+                    </View>
+                </TouchableOpacity>
+                <TouchableOpacity
+                    style={styles.iconButton}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    onPress={() => {
+                        triggerHaptic();
+                        router.push('/notifications');
+                    }}
+                    accessibilityLabel="Notifications"
+                    accessibilityRole="button"
+                >
+                    <View style={styles.iconWrapper}>
+                        <IconSymbol name="bell.fill" size={24} color={iconColor} />
+                        {unreadCount > 0 && (
+                            <View style={[styles.unreadBadge, { borderColor: backgroundColor }]}>
+                                <ThemedText style={styles.unreadBadgeText}>
+                                    {unreadCount > 99 ? '99+' : unreadCount}
+                                </ThemedText>
+                            </View>
+                        )}
+                    </View>
                 </TouchableOpacity>
             </View>
         </View>
@@ -138,8 +237,8 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingHorizontal: 8,
-        paddingBottom: 12,
+        paddingHorizontal: 12,
+        paddingBottom: 10,
         borderBottomWidth: 1,
     },
     leftSection: {
@@ -150,6 +249,7 @@ const styles = StyleSheet.create({
     leftSectionMobile: {
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'flex-start',
         flex: 1,
     },
     brandText: {
@@ -158,9 +258,10 @@ const styles = StyleSheet.create({
         letterSpacing: 1,
     },
     brandTextMobile: {
-        fontSize: 18,
+        fontSize: 17,
         fontWeight: '900',
-        letterSpacing: 1,
+        letterSpacing: 0.8,
+        textAlign: 'center',
     },
     centerSection: {
         flex: 1,
@@ -197,14 +298,39 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'flex-end',
+        gap: 2,
         flex: 1,
     },
     iconButton: {
-        width: 44,
-        height: 44,
+        width: 36,
+        height: 36,
         justifyContent: 'center',
         alignItems: 'center',
-        marginLeft: 4,
+    },
+    iconWrapper: {
+        position: 'relative',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    unreadBadge: {
+        position: 'absolute',
+        top: -4,
+        right: -6,
+        backgroundColor: '#FF3B30',
+        minWidth: 16,
+        height: 16,
+        borderRadius: 8,
+        paddingHorizontal: 3,
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderWidth: 1.5,
+    },
+    unreadBadgeText: {
+        color: '#FFFFFF',
+        fontSize: 9,
+        fontWeight: '800',
+        lineHeight: 11,
+        textAlign: 'center',
     },
     userBadge: {
         flexDirection: 'row',
