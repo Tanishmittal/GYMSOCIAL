@@ -1,6 +1,7 @@
 import { formatPost } from '@/domains';
 import { Story } from '@/types';
 import { supabase } from './client';
+import { StorageService } from './storage.service';
 
 export const SocialService = {
     async getFeed(limit = 10, page = 0) {
@@ -268,6 +269,30 @@ export const SocialService = {
         return !!data;
     },
 
+    async getFollowingUserIds(followerId?: string): Promise<{ data: Set<string>; error: any }> {
+        let currentUserId = followerId;
+        if (!currentUserId) {
+            const { data: { user } } = await supabase.auth.getUser();
+            currentUserId = user?.id;
+        }
+
+        if (!currentUserId) {
+            return { data: new Set<string>(), error: null };
+        }
+
+        const { data, error } = await supabase
+            .from('followers')
+            .select('following_id')
+            .eq('follower_id', currentUserId);
+
+        if (error) {
+            return { data: new Set<string>(), error };
+        }
+
+        const idSet = new Set<string>((data || []).map((row: any) => row.following_id));
+        return { data: idSet, error: null };
+    },
+
     async toggleFollow(followingId: string): Promise<{ isFollowing: boolean; error: Error | null }> {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return { isFollowing: false, error: new Error('Not authenticated') };
@@ -341,45 +366,42 @@ export const SocialService = {
     },
 
     async deletePost(postId: string) {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return { error: new Error('Not authenticated') };
+        try {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user) return { error: new Error('Not authenticated') };
 
-        // First, delete related records (cascade workaround)
-        // 1. Get all comments on this post to delete their likes
-        const { data: comments } = await supabase
-            .from('post_comments')
-            .select('id')
-            .eq('post_id', postId);
+            // 1. Fetch post image to delete storage asset (best-effort)
+            const { data: postData } = await supabase
+                .from('posts')
+                .select('image_url')
+                .eq('id', postId)
+                .eq('author_id', user.id)
+                .maybeSingle();
 
-        // 2. Delete comment likes for all comments on this post
-        if (comments && comments.length > 0) {
-            const commentIds = comments.map(c => c.id);
-            await supabase
-                .from('comment_likes')
+            // 2. Delete post row (PostgreSQL cascade automatically cleans up post_likes, post_comments, comment_likes, and saved_posts)
+            const { error } = await supabase
+                .from('posts')
                 .delete()
-                .in('comment_id', commentIds);
+                .eq('id', postId)
+                .eq('author_id', user.id);
+
+            if (error) {
+                console.error('Error deleting post from database:', error);
+                return { error };
+            }
+
+            // 3. Clean up storage asset asynchronously if present
+            if (postData?.image_url) {
+                StorageService.deleteFile('posts', postData.image_url).catch((err) => {
+                    console.warn('Failed to delete post image from storage:', err);
+                });
+            }
+
+            return { error: null };
+        } catch (err: any) {
+            console.error('SocialService.deletePost catch error:', err);
+            return { error: err };
         }
-
-        // 3. Delete all comments on this post
-        await supabase
-            .from('post_comments')
-            .delete()
-            .eq('post_id', postId);
-
-        // 4. Delete all likes on this post
-        await supabase
-            .from('post_likes')
-            .delete()
-            .eq('post_id', postId);
-
-        // 5. Finally delete the post itself
-        const { error } = await supabase
-            .from('posts')
-            .delete()
-            .eq('id', postId)
-            .eq('author_id', user.id); // Only allow deleting own posts
-
-        return { error };
     },
 
     async toggleSavePost(postId: string) {

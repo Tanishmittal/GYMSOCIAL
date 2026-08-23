@@ -20,6 +20,7 @@ export function HomePage() {
         isLargeScreen,
         handleRefresh,
         handleCommentPosted,
+        handlePostDeleted,
         loadFeed
     } = useHomePage();
 
@@ -50,7 +51,11 @@ export function HomePage() {
                 keyExtractor={(item) => item.id}
                 ListHeaderComponent={header}
                 renderItem={({ item }) => (
-                    <PostCard post={item} onCommentPosted={handleCommentPosted} />
+                    <PostCard
+                        post={item}
+                        onCommentPosted={handleCommentPosted}
+                        onPostDeleted={handlePostDeleted}
+                    />
                 )}
                 contentContainerStyle={[
                     styles.listContent,

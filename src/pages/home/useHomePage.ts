@@ -71,6 +71,10 @@ export function useHomePage() {
         loadFeed(true);
     }, [loadFeed]);
 
+    const handlePostDeleted = useCallback((deletedPostId: string) => {
+        setPosts((prev) => prev.filter((p) => p.id !== deletedPostId));
+    }, []);
+
     return {
         posts,
         stories,
@@ -80,6 +84,7 @@ export function useHomePage() {
         isLargeScreen,
         handleRefresh,
         handleCommentPosted,
+        handlePostDeleted,
         loadFeed
     };
 }

@@ -1,12 +1,13 @@
 import { calculateLikeState } from '@/domains';
-import { Avatar } from '@/elements/avatar';
 import { Badge } from '@/elements/badge';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
+import { UserIdentity } from '@/elements/user-identity';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useAuth } from '@/services/auth-context';
 import { SocialService } from '@/services/social.service';
 import { Post } from '@/types';
+import { getAppShareUrl, sharePost } from '@/utils/share';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
@@ -18,9 +19,10 @@ import { ActionItem, PostActionMenu } from './post-action-menu';
 interface PostCardProps {
     post: Post;
     onCommentPosted?: () => void;
+    onPostDeleted?: (postId: string) => void;
 }
 
-export function PostCard({ post, onCommentPosted }: PostCardProps) {
+export function PostCard({ post, onCommentPosted, onPostDeleted }: PostCardProps) {
     const textColor = useThemeColor({}, 'text');
     const secondaryColor = useThemeColor({}, 'secondary');
     const cardBg = useThemeColor({}, 'card');
@@ -133,38 +135,54 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
         isGym: true,
         onPress: handleGymPress,
     } : {
-        name: post.user.name,
-        avatar: post.user.avatar,
+        name: post.user?.name || 'User',
+        avatar: post.user?.avatar,
         isGym: false,
         onPress: handleUserPress,
-    }, [post.gym, post.user.name, post.user.avatar, handleGymPress, handleUserPress]);
+    }, [post.gym, post.user?.name, post.user?.avatar, handleGymPress, handleUserPress]);
 
     const postImageSource = React.useMemo(() => post.imageUrl ? { uri: post.imageUrl } : null, [post.imageUrl]);
 
     const handleShare = async () => {
-        try {
-            const shareMessage = `${post.user.name}: ${post.content}${post.imageUrl ? `\n\nView Media: ${post.imageUrl}` : ''}`;
-            await Share.share({
-                message: shareMessage,
-                url: post.imageUrl, // iOS only usually
-            });
-        } catch (error) {
-            console.error('Error sharing post:', error);
-        }
+        await sharePost(post);
     };
 
     const handleCopyLink = async () => {
-        if (post.imageUrl || post.videoUrl) {
-            await Clipboard.setStringAsync(post.videoUrl || post.imageUrl || '');
-            await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            console.log('Link copied to clipboard');
-        }
+        const postUrl = getAppShareUrl(`/post/${post.id}`);
+        await Clipboard.setStringAsync(postUrl);
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    };
+
+    const confirmDeletePost = () => {
+        Alert.alert(
+            'Delete Post',
+            'Are you sure you want to delete this post? This action cannot be undone.',
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: handleDeletePost
+                }
+            ]
+        );
     };
 
     const handleDeletePost = async () => {
-        const { error } = await SocialService.deletePost(post.id);
-        if (!error && onCommentPosted) {
-            onCommentPosted(); // Trigger refresh
+        try {
+            const { error } = await SocialService.deletePost(post.id);
+            if (error) {
+                Alert.alert('Error', error.message || 'Failed to delete post. Please try again.');
+                return;
+            }
+            await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            if (onPostDeleted) {
+                onPostDeleted(post.id);
+            } else if (onCommentPosted) {
+                onCommentPosted(); // Trigger refresh
+            }
+        } catch (err: any) {
+            Alert.alert('Error', err.message || 'An unexpected error occurred while deleting the post.');
         }
     };
 
@@ -186,7 +204,7 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
             actions.push({
                 label: 'Mute User',
                 icon: 'speaker.slash.fill',
-                onPress: () => Alert.alert('User Muted', `You will see fewer posts from ${post.user.name}.`)
+                onPress: () => Alert.alert('User Muted', `You will see fewer posts from ${post.user?.name || 'this user'}.`)
             });
             actions.push({
                 label: 'Report Post',
@@ -200,7 +218,7 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
                 label: 'Delete Post',
                 icon: 'trash.fill',
                 color: dangerColor,
-                onPress: handleDeletePost
+                onPress: confirmDeletePost
             });
         }
 
@@ -213,34 +231,31 @@ export function PostCard({ post, onCommentPosted }: PostCardProps) {
         <View style={[styles.container, { backgroundColor: cardBg, borderColor }]}>
             {/* Header */}
             <View style={styles.header}>
-                <TouchableOpacity style={styles.userInfo} onPress={displayIdentity.onPress}>
-                    <Avatar source={displayIdentity.avatar} size={40} />
-                    <View style={styles.userText}>
-                        <View style={styles.nameRow}>
-                            <ThemedText style={styles.name}>{displayIdentity.name}</ThemedText>
-                            {displayIdentity.isGym ? (
-                                <Badge label="Gym" variant="default" style={{ marginLeft: 6 }} />
-                            ) : post.user.isVerified && (
-                                <IconSymbol name="checkmark.seal.fill" size={14} color={textColor} style={styles.verifiedIcon} />
+                <UserIdentity
+                    user={{
+                        id: post.gym ? post.gym.id : post.userId,
+                        name: displayIdentity.name,
+                        avatar: displayIdentity.avatar,
+                        isGym: displayIdentity.isGym,
+                        isVerified: !displayIdentity.isGym && (post.user?.isVerified ?? false),
+                    }}
+                    size={40}
+                    subtitle={`${post.timeAgo}${locationText ? ` • ${locationText}` : ''}`}
+                    onPress={displayIdentity.onPress}
+                    style={{ flex: 1 }}
+                    rightAction={
+                        <View style={styles.headerActions}>
+                            {!isOwnPost && !isFollowing && !displayIdentity.isGym && (
+                                <TouchableOpacity onPress={handleFollow} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                                    <ThemedText style={[styles.followButton, { color: primaryColor }]}>Follow</ThemedText>
+                                </TouchableOpacity>
                             )}
+                            <TouchableOpacity onPress={() => setActionMenuVisible(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                                <IconSymbol name="ellipsis" size={20} color={secondaryColor} />
+                            </TouchableOpacity>
                         </View>
-                        <ThemedText style={[styles.meta, { color: secondaryColor }]}>
-                            {post.timeAgo}{locationText ? ` • ${locationText}` : ''}
-                        </ThemedText>
-                    </View>
-                </TouchableOpacity>
-
-                <View style={styles.headerActions}>
-                    {!isOwnPost && !isFollowing && !displayIdentity.isGym && (
-                        <TouchableOpacity onPress={handleFollow} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                            <ThemedText style={[styles.followButton, { color: primaryColor }]}>Follow</ThemedText>
-                        </TouchableOpacity>
-                    )}
-                    <TouchableOpacity onPress={() => setActionMenuVisible(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                        <IconSymbol name="ellipsis" size={20} color={secondaryColor} />
-                    </TouchableOpacity>
-                </View>
-
+                    }
+                />
             </View>
 
             {/* Image Container with Achievement Badge */}

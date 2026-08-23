@@ -6,10 +6,13 @@ import { ThemedText } from '@/elements/themed-text';
 import { useAuth } from '@/services/auth-context';
 import { SocialService } from '@/services/social.service';
 import { Post } from '@/types';
+import { sharePost } from '@/utils/share';
 import { ResizeMode, Video } from 'expo-av';
+import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
 import {
+    Alert,
     Dimensions,
     Image,
     Modal,
@@ -21,17 +24,19 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CommentSheet } from './comment-sheet';
+import { ActionItem, PostActionMenu } from './post-action-menu';
 
 interface PostDetailModalProps {
     visible: boolean;
     onClose: () => void;
     posts: Post[];
     initialIndex: number;
+    onPostDeleted?: (postId: string) => void;
 }
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-export function PostDetailModal({ visible, onClose, posts, initialIndex }: PostDetailModalProps) {
+export function PostDetailModal({ visible, onClose, posts, initialIndex, onPostDeleted }: PostDetailModalProps) {
     if (visible) {
         console.log('[PostDetailModal] Render - posts.length:', posts?.length, 'initialIndex:', initialIndex);
     }
@@ -40,6 +45,7 @@ export function PostDetailModal({ visible, onClose, posts, initialIndex }: PostD
     const [currentIndex, setCurrentIndex] = useState(initialIndex || 0);
     const insets = useSafeAreaInsets();
     const [isCommentSheetVisible, setCommentSheetVisible] = useState(false);
+    const [isActionMenuVisible, setActionMenuVisible] = useState(false);
 
     // Filter for video posts only
     const videoPosts = (posts || []).filter(p => p.mediaType === 'video' || p.videoUrl);
@@ -77,16 +83,7 @@ export function PostDetailModal({ visible, onClose, posts, initialIndex }: PostD
 
     const handleShare = async () => {
         if (!currentPost) return;
-        try {
-            const mediaUrl = currentPost.videoUrl || currentPost.imageUrl;
-            const shareMessage = `${currentPost.user.name}: ${currentPost.content}${mediaUrl ? `\n\nView Media: ${mediaUrl}` : ''}`;
-            await Share.share({
-                message: shareMessage,
-                url: mediaUrl,
-            });
-        } catch (error) {
-            console.error('Error sharing post:', error);
-        }
+        await sharePost(currentPost);
     };
 
     const handlePrev = () => {
@@ -95,6 +92,43 @@ export function PostDetailModal({ visible, onClose, posts, initialIndex }: PostD
 
     const handleNext = () => {
         if (currentIndex < videoPosts.length - 1) setCurrentIndex(currentIndex + 1);
+    };
+
+    const confirmDeletePost = () => {
+        Alert.alert(
+            'Delete Reel',
+            'Are you sure you want to delete this reel? This action cannot be undone.',
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: handleDeletePost
+                }
+            ]
+        );
+    };
+
+    const handleDeletePost = async () => {
+        if (!currentPost) return;
+        try {
+            const { error } = await SocialService.deletePost(currentPost.id);
+            if (error) {
+                Alert.alert('Error', error.message || 'Failed to delete reel. Please try again.');
+                return;
+            }
+            await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            if (onPostDeleted) {
+                onPostDeleted(currentPost.id);
+            }
+            if (videoPosts.length <= 1) {
+                onClose();
+            } else if (currentIndex >= videoPosts.length - 1) {
+                setCurrentIndex(Math.max(0, currentIndex - 1));
+            }
+        } catch (err: any) {
+            Alert.alert('Error', err.message || 'An unexpected error occurred while deleting.');
+        }
     };
 
     if (!visible || !currentPost) return null;
@@ -143,18 +177,29 @@ export function PostDetailModal({ visible, onClose, posts, initialIndex }: PostD
 
                 {/* Top Overlay: Header */}
                 <View style={[styles.header, { top: insets.top + 10 }]}>
-                    <TouchableOpacity style={styles.closeButton} onPress={onClose}>
-                        <IconSymbol name="chevron.left" size={28} color="#fff" style={styles.iconShadow} />
-                    </TouchableOpacity>
-                    <View style={styles.userInfo}>
-                        <Avatar uri={currentPost.user.avatar} size={36} />
-                        <View style={styles.userText}>
-                            <ThemedText style={styles.userName}>{currentPost.user.name}</ThemedText>
-                            <ThemedText style={styles.metadata}>
-                                {currentPost.timeAgo} • {currentPost.location || 'GymSocial'}
-                            </ThemedText>
+                    <View style={styles.headerLeft}>
+                        <TouchableOpacity style={styles.closeButton} onPress={onClose}>
+                            <IconSymbol name="chevron.left" size={28} color="#fff" style={styles.iconShadow} />
+                        </TouchableOpacity>
+                        <View style={styles.userInfo}>
+                            <Avatar uri={currentPost.user.avatar} size={36} />
+                            <View style={styles.userText}>
+                                <ThemedText style={styles.userName}>{currentPost.user.name}</ThemedText>
+                                <ThemedText style={styles.metadata}>
+                                    {currentPost.timeAgo} • {currentPost.location || 'GymSocial'}
+                                </ThemedText>
+                            </View>
                         </View>
                     </View>
+                    {currentUserId === currentPost.userId && (
+                        <TouchableOpacity
+                            style={styles.moreButton}
+                            onPress={() => setActionMenuVisible(true)}
+                            accessibilityLabel="More options"
+                        >
+                            <IconSymbol name="ellipsis" size={24} color="#fff" style={styles.iconShadow} />
+                        </TouchableOpacity>
+                    )}
                 </View>
 
                 {/* Side Actions Overlay */}
@@ -217,6 +262,20 @@ export function PostDetailModal({ visible, onClose, posts, initialIndex }: PostD
                     postTitle={currentPost?.content}
                     currentUserId={currentUserId}
                 />
+
+                <PostActionMenu
+                    isVisible={isActionMenuVisible}
+                    onClose={() => setActionMenuVisible(false)}
+                    actions={[
+                        { label: 'Share Reel', icon: 'share.fill', onPress: handleShare },
+                        {
+                            label: 'Delete Reel',
+                            icon: 'trash.fill',
+                            color: '#F04438',
+                            onPress: confirmDeletePost
+                        }
+                    ]}
+                />
             </View>
         </Modal>
     );
@@ -276,8 +335,17 @@ const styles = StyleSheet.create({
         right: 0,
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'space-between',
         paddingHorizontal: 16,
         zIndex: 20,
+    },
+    headerLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flex: 1,
+    },
+    moreButton: {
+        padding: 8,
     },
     closeButton: {
         padding: 8,

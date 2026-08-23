@@ -52,6 +52,10 @@ export default function PostFeedScreen() {
         setRefreshing(false);
     };
 
+    const handlePostDeleted = (deletedPostId: string) => {
+        setPosts((prev) => prev.filter((p) => p.id !== deletedPostId));
+    };
+
     if (loading && posts.length === 0) {
         return (
             <View style={[styles.container, { backgroundColor }, styles.centered]}>
@@ -69,7 +73,11 @@ export default function PostFeedScreen() {
                 data={posts}
                 keyExtractor={(item) => item.id}
                 renderItem={({ item }) => (
-                    <PostCard post={item} onCommentPosted={loadPosts} />
+                    <PostCard
+                        post={item}
+                        onCommentPosted={loadPosts}
+                        onPostDeleted={handlePostDeleted}
+                    />
                 )}
                 onRefresh={handleRefresh}
                 refreshing={refreshing}
