@@ -10,14 +10,51 @@ export function formatGymDetail(dbGym: any) {
     // Helper: Parse Pricing (Priority: Joined Table -> Config Strings)
     const formatPricing = () => {
         if (dbGym.plans && dbGym.plans.length > 0) {
-            return dbGym.plans.map((p: any) => ({
-                id: p.id,
-                title: p.name,
-                price: typeof p.price === 'number' ? `$${p.price}` : p.price,
-                period: p.features || 'month',
-                features: [],
-                isPopular: p.is_popular
-            }));
+            return dbGym.plans.map((p: any) => {
+                let period = 'month';
+                let currency = '$';
+                let features: string[] = [];
+
+                if (p.features) {
+                    try {
+                        const parsed = JSON.parse(p.features);
+                        if (Array.isArray(parsed)) {
+                            features = parsed;
+                        } else if (typeof parsed === 'object' && parsed !== null) {
+                            period = parsed.period || 'month';
+                            currency = parsed.currency || '$';
+                            features = Array.isArray(parsed.features) ? parsed.features : [];
+                        } else if (typeof parsed === 'string') {
+                            period = parsed;
+                        }
+                    } catch {
+                        if (p.features.includes('\n') || p.features.includes(',')) {
+                            features = p.features.split(/[\n,]+/).map((s: string) => s.trim()).filter(Boolean);
+                        } else {
+                            period = p.features;
+                        }
+                    }
+                }
+
+                // Check if price already has a currency symbol
+                const rawPriceStr = String(p.price ?? '0');
+                const matchedCurrency = rawPriceStr.match(/^[^\d\s]+/);
+                if (matchedCurrency && matchedCurrency[0]) {
+                    currency = matchedCurrency[0];
+                }
+                const numPart = rawPriceStr.replace(/^[^\d.]+/, '');
+                const formattedPrice = `${currency}${numPart}`;
+
+                return {
+                    id: p.id,
+                    title: p.name,
+                    price: formattedPrice,
+                    currency: currency,
+                    period: period,
+                    features: features,
+                    isPopular: p.is_popular
+                };
+            });
         }
         return (config.pricing || []).map((p: string, i: number) => {
             const parts = p.split('-').map(s => s.trim());
@@ -106,15 +143,17 @@ export function formatGymDetail(dbGym: any) {
 
     return {
         id: dbGym.id,
+        ownerId: dbGym.owner_id,
+        isOwner: Boolean(dbGym.isOwner),
         name: dbGym.name,
         location: dbGym.address || config.location || 'Unknown Location',
         rating: avgRating,
-        logoUrl: config.logoUrl || 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=200',
-        headerUrl: dbGym.image_url || config.headerUrl || 'https://images.unsplash.com/photo-1540497077202-7c8a3999166f?q=80&w=1000',
+        logoUrl: config.logoUrl || '',
+        headerUrl: dbGym.image_url || config.headerUrl || '',
         followers: config.followers || '0',
         classesCount: classesList.length,
         access: config.access || 'Member Access',
-        about: dbGym.description || config.about || 'No description provided.',
+        about: dbGym.description || config.about || '',
         gallery: config.gallery || [],
         trainers: config.trainers || [],
         pricing: formatPricing(),
@@ -128,6 +167,7 @@ export function formatGymDetail(dbGym: any) {
         events: formatEvents(),
         reviews: formattedReviews,
         faqs: formatFaqs(),
-        contact: config.contact || {}
+        contact: config.contact || {},
+        isVerified: Boolean(dbGym.is_verified || config.is_verified || config.isVerified),
     };
 }

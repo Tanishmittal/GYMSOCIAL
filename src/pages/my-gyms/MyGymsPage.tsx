@@ -4,8 +4,8 @@ import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { GymService } from '@/services/gym.service';
 import { ScreenHeader } from '@/widgets/headers';
-import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Image, Platform, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 export function MyGymsPage() {
@@ -17,16 +17,25 @@ export function MyGymsPage() {
     const primaryColor = useThemeColor({}, 'primary');
     const secondaryText = useThemeColor({}, 'secondary');
 
-    useEffect(() => {
-        loadGyms();
-    }, []);
-
-    const loadGyms = async () => {
-        setLoading(true);
+    const loadGyms = useCallback(async (showSpinner = true) => {
+        if (showSpinner) setLoading(true);
         const { data } = await GymService.getMyGyms();
         setGyms(data || []);
         setLoading(false);
-    };
+    }, []);
+
+    // Refresh whenever the screen gains focus so newly created/edited gyms show up
+    const isFirstFocus = useRef(true);
+    useFocusEffect(
+        useCallback(() => {
+            if (isFirstFocus.current) {
+                isFirstFocus.current = false;
+                loadGyms();
+            } else {
+                loadGyms(false);
+            }
+        }, [loadGyms])
+    );
 
     const performDelete = async (gymId: string) => {
         setLoading(true);
@@ -80,7 +89,7 @@ export function MyGymsPage() {
             </View>
             <View style={styles.actionRow}>
                 <TouchableOpacity
-                    onPress={() => router.push(`/create-gym?id=${item.id}`)}
+                    onPress={() => router.push(`/gym/${item.id}/edit` as any)}
                     style={styles.editButton}
                 >
                     <ThemedText style={{ color: primaryColor, fontWeight: '600', fontSize: 13 }}>Edit</ThemedText>

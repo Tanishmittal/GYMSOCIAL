@@ -1,33 +1,48 @@
 import { ThemedText } from '@/elements/themed-text';
+import { useThemeColor } from '@/hooks/use-theme-color';
 import { AppShell } from '@/layouts/AppShell';
 import { GymProfileContent } from '@/widgets/gym-profile/gym-profile-content';
+import { GymProfileSkeleton } from '@/widgets/gym-profile/gym-profile-skeleton';
 import React from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useGymProfilePage } from './useGymProfilePage';
 
 export function GymProfilePage() {
-    const { gymData, loading, error } = useGymProfilePage();
+    const { gymData, loading, error, refetch } = useGymProfilePage();
+    const primaryColor = useThemeColor({}, 'primary');
+    const surfaceColor = useThemeColor({}, 'card');
+    const borderColor = useThemeColor({}, 'border');
 
-    if (loading) {
+    if (loading && !gymData) {
         return (
             <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true}>
-                <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-                    <ActivityIndicator size="large" color="#4ECDC4" />
+                <GymProfileSkeleton />
+            </AppShell>
+        );
+    }
+
+    if (error && !gymData) {
+        return (
+            <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true}>
+                <View style={styles.centerContainer}>
+                    <ThemedText style={styles.errorText}>
+                        {error || 'Gym not found'}
+                    </ThemedText>
+                    <TouchableOpacity
+                        onPress={refetch}
+                        style={[styles.retryButton, { backgroundColor: surfaceColor, borderColor }]}
+                    >
+                        <ThemedText style={[styles.retryButtonText, { color: primaryColor }]}>
+                            Try Again
+                        </ThemedText>
+                    </TouchableOpacity>
                 </View>
             </AppShell>
         );
     }
 
-    if (error || !gymData) {
-        return (
-            <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true}>
-                <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 }}>
-                    <ThemedText style={{ textAlign: 'center', color: '#FF6B6B' }}>
-                        {error || 'Gym not found'}
-                    </ThemedText>
-                </View>
-            </AppShell>
-        );
+    if (!gymData) {
+        return null;
     }
 
     return (
@@ -36,3 +51,30 @@ export function GymProfilePage() {
         </AppShell>
     );
 }
+
+const styles = StyleSheet.create({
+    centerContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 24,
+        gap: 16,
+    },
+    errorText: {
+        textAlign: 'center',
+        color: '#FF6B6B',
+        fontSize: 15,
+        fontWeight: '600',
+    },
+    retryButton: {
+        paddingHorizontal: 20,
+        paddingVertical: 10,
+        borderRadius: 12,
+        borderWidth: 1,
+        marginTop: 8,
+    },
+    retryButtonText: {
+        fontSize: 14,
+        fontWeight: '700',
+    },
+});

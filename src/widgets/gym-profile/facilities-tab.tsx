@@ -3,15 +3,28 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { GymService } from '@/services/gym.service';
-import React, { useState } from 'react';
-import { StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import { PhotoGallery } from '@/widgets/gym-profile/photo-gallery';
+import * as Haptics from 'expo-haptics';
+import React, { useEffect, useState } from 'react';
+import {
+    Alert,
+    Modal,
+    Platform,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    TextInput,
+    TouchableOpacity,
+    View,
+} from 'react-native';
 
 interface FacilitiesTabProps {
     gymId: string;
     isOwner: boolean;
     initialAmenities: any[];
     initialEquipment: string[];
-    initialPlans: any[];
+    gallery?: string[];
+    onAddPhoto?: () => void;
 }
 
 export function FacilitiesTab({
@@ -19,342 +32,509 @@ export function FacilitiesTab({
     isOwner,
     initialAmenities,
     initialEquipment,
-    initialPlans,
+    gallery = [],
+    onAddPhoto,
 }: FacilitiesTabProps) {
     const [amenities, setAmenities] = useState<any[]>(initialAmenities || []);
     const [equipment, setEquipment] = useState<string[]>(initialEquipment || []);
-    const [plans, setPlans] = useState<any[]>(initialPlans || []);
+
+    // Stay in sync when the parent refreshes gym data (e.g. after editing)
+    useEffect(() => {
+        setAmenities(initialAmenities || []);
+        setEquipment(initialEquipment || []);
+    }, [initialAmenities, initialEquipment]);
+
+    const [showAmenitiesModal, setShowAmenitiesModal] = useState(false);
+    const [showEquipmentModal, setShowEquipmentModal] = useState(false);
 
     const [amenityInput, setAmenityInput] = useState('');
     const [equipmentInput, setEquipmentInput] = useState('');
-    const [planForm, setPlanForm] = useState({ id: null as string | null, name: '', price: '', period: 'month' });
-    const [showPlanForm, setShowPlanForm] = useState(false);
 
     const primaryColor = useThemeColor({}, 'primary');
+    const backgroundColor = useThemeColor({}, 'background');
     const cardBg = useThemeColor({}, 'card');
     const border = useThemeColor({}, 'border');
     const secondaryText = useThemeColor({}, 'secondary');
     const textColor = useThemeColor({}, 'text');
-    const errorColor = '#F04438';
+
+    const triggerHaptic = (type: Haptics.ImpactFeedbackStyle = Haptics.ImpactFeedbackStyle.Light) => {
+        if (Platform.OS !== 'web') {
+            Haptics.impactAsync(type).catch(() => {});
+        }
+    };
 
     // Amenities
-    const handleAddAmenity = async () => {
-        if (!amenityInput.trim()) return;
-        const { data: created, error } = await GymService.addAmenity(gymId, amenityInput.trim());
-        if (!error && created) setAmenities(prev => [...prev, created]);
+    const handleAddAmenity = async (nameToAdd?: string) => {
+        const value = (nameToAdd || amenityInput).trim();
+        if (!value) return;
+        const exists = amenities.some(
+            (a: any) => (typeof a === 'string' ? a : a.name).trim().toLowerCase() === value.toLowerCase()
+        );
+        if (exists) {
+            setAmenityInput('');
+            return;
+        }
+        triggerHaptic();
+        const { data: created, error } = await GymService.addAmenity(gymId, value);
+        if (error) {
+            Alert.alert('Error', 'Failed to add amenity.');
+            return;
+        }
+        if (created) {
+            setAmenities(prev => [...prev, created]);
+        }
         setAmenityInput('');
     };
 
     const handleRemoveAmenity = async (id: string) => {
-        await GymService.removeAmenity(id);
+        triggerHaptic(Haptics.ImpactFeedbackStyle.Medium);
+        const { error } = await GymService.removeAmenity(id);
+        if (error) {
+            Alert.alert('Error', 'Failed to remove amenity.');
+            return;
+        }
         setAmenities(prev => prev.filter(a => a.id !== id));
     };
 
     // Equipment
-    const handleAddEquipment = async () => {
-        if (!equipmentInput.trim()) return;
-        const next = [...equipment, equipmentInput.trim()];
+    const handleAddEquipment = async (nameToAdd?: string) => {
+        const value = (nameToAdd || equipmentInput).trim();
+        if (!value) return;
+        const exists = equipment.some(e => e.trim().toLowerCase() === value.toLowerCase());
+        if (exists) {
+            setEquipmentInput('');
+            return;
+        }
+        triggerHaptic();
+        const next = [...equipment, value];
         const { error } = await GymService.updateConfig(gymId, { equipment: next });
-        if (!error) setEquipment(next);
+        if (error) {
+            Alert.alert('Error', 'Failed to update equipment list.');
+            return;
+        }
+        setEquipment(next);
         setEquipmentInput('');
     };
 
     const handleRemoveEquipment = async (name: string) => {
+        triggerHaptic(Haptics.ImpactFeedbackStyle.Medium);
         const next = equipment.filter(e => e !== name);
         const { error } = await GymService.updateConfig(gymId, { equipment: next });
-        if (!error) setEquipment(next);
-    };
-
-    // Plans
-    const savePlan = async () => {
-        if (!planForm.name || !planForm.price) return;
-        const price = parseFloat(planForm.price.replace('$', '')) || 0;
-        if (planForm.id) {
-            const { error } = await GymService.updateGymPlan(planForm.id, { name: planForm.name, price, features: planForm.period });
-            if (!error) {
-                setPlans(prev => prev.map(p => p.id === planForm.id ? { ...p, name: planForm.name, price: `$${price}`, period: planForm.period } : p));
-            }
-        } else {
-            const { data: created, error } = await GymService.addGymPlan(gymId, { name: planForm.name, price, features: planForm.period });
-            if (!error && created) {
-                setPlans(prev => [...prev, { id: created.id, title: created.name, price: `$${created.price}`, period: created.features || 'month' }]);
-            }
+        if (error) {
+            Alert.alert('Error', 'Failed to remove equipment.');
+            return;
         }
-        setShowPlanForm(false);
-        setPlanForm({ id: null, name: '', price: '', period: 'month' });
-    };
-
-    const deletePlan = async (id: string) => {
-        await GymService.deleteGymPlan(id);
-        setPlans(prev => prev.filter(p => p.id !== id));
+        setEquipment(next);
     };
 
     return (
         <View style={styles.tabContent}>
-            <View style={{ gap: 24 }}>
-                {/* Amenities */}
-                <View>
+            <View style={{ gap: 16 }}>
+                {/* 1. AMENITIES SECTION */}
+                <View style={[styles.sectionCard, { backgroundColor: cardBg, borderColor: border }]}>
                     <View style={styles.headerRow}>
-                        <ThemedText style={styles.categoryTitle}>Amenities</ThemedText>
+                        <View style={styles.titleWithIcon}>
+                            <IconSymbol name="sparkles" size={16} color={primaryColor} />
+                            <ThemedText style={styles.categoryTitle}>
+                                Amenities & Perks ({amenities.length})
+                            </ThemedText>
+                        </View>
                         {isOwner && (
-                            <TouchableOpacity onPress={() => setAmenityInput('')}>
-                                <ThemedText style={{ color: primaryColor, fontSize: 12, fontWeight: '600' }}>Manage</ThemedText>
+                            <TouchableOpacity
+                                onPress={() => setShowAmenitiesModal(true)}
+                                style={[styles.actionPill, { backgroundColor: primaryColor + '15' }]}
+                            >
+                                <IconSymbol name="pencil" size={12} color={primaryColor} />
+                                <ThemedText style={[styles.actionPillText, { color: primaryColor }]}>
+                                    Manage
+                                </ThemedText>
                             </TouchableOpacity>
                         )}
                     </View>
+
                     {amenities.length > 0 ? (
                         <View style={styles.pillGrid}>
-                            {amenities.map((a: any, i: number) => (
-                                <View key={a.id || i} style={[styles.pill, { backgroundColor: cardBg, borderColor: border }]}>
-                                    <ThemedText style={styles.pillText}>{typeof a === 'string' ? a : a.name}</ThemedText>
-                                    {isOwner && (
-                                        <TouchableOpacity onPress={() => handleRemoveAmenity(a.id)} style={{ marginLeft: 4 }}>
-                                            <IconSymbol name="xmark" size={12} color={errorColor} />
-                                        </TouchableOpacity>
-                                    )}
-                                </View>
-                            ))}
+                            {amenities.map((a: any, i: number) => {
+                                const name = typeof a === 'string' ? a : a.name;
+                                return (
+                                    <View
+                                        key={a.id || i}
+                                        style={[
+                                            styles.pill,
+                                            {
+                                                backgroundColor: 'rgba(255,255,255,0.04)',
+                                                borderColor: border,
+                                            },
+                                        ]}
+                                    >
+                                        <IconSymbol name="checkmark.circle.fill" size={13} color={primaryColor} />
+                                        <ThemedText style={styles.pillText}>{name}</ThemedText>
+                                    </View>
+                                );
+                            })}
                         </View>
                     ) : (
-                        <ThemedText style={{ color: secondaryText, fontSize: 13, marginLeft: 4 }}>No amenities listed.</ThemedText>
-                    )}
-                    {isOwner && (
-                        <View style={{ marginTop: 8 }}>
-                            <View style={[styles.addRow, { borderColor: border, backgroundColor: cardBg }]}>
-                                <TextInput
-                                    style={[styles.addInput, { color: textColor }]}
-                                    placeholder="Add amenity (e.g. Sauna)"
-                                    placeholderTextColor={secondaryText}
-                                    value={amenityInput}
-                                    onChangeText={setAmenityInput}
-                                    onSubmitEditing={handleAddAmenity}
-                                    blurOnSubmit={false}
-                                />
-                                <TouchableOpacity onPress={handleAddAmenity} style={[styles.addBtn, { backgroundColor: primaryColor }]}>
-                                    <IconSymbol name="plus" size={16} color="#fff" />
-                                </TouchableOpacity>
-                            </View>
-                            <View style={styles.suggestRow}>
-                                {AMENITIES_LIST.filter(x => !amenities.some((a: any) => (typeof a === 'string' ? a : a.name) === x)).map(item => (
-                                    <TouchableOpacity
-                                        key={item}
-                                        onPress={() => { setAmenityInput(item); handleAddAmenity(); }}
-                                        style={[styles.suggestChip, { borderColor: border }]}
-                                    >
-                                        <ThemedText style={{ color: secondaryText, fontSize: 12 }}>{item}</ThemedText>
-                                    </TouchableOpacity>
-                                ))}
-                            </View>
-                        </View>
+                        <ThemedText style={[styles.emptyNote, { color: secondaryText }]}>
+                            No amenities listed yet.
+                        </ThemedText>
                     )}
                 </View>
 
-                {/* Equipment */}
-                <View>
-                    <ThemedText style={styles.categoryTitle}>Equipment</ThemedText>
+                {/* 2. EQUIPMENT SECTION */}
+                <View style={[styles.sectionCard, { backgroundColor: cardBg, borderColor: border }]}>
+                    <View style={styles.headerRow}>
+                        <View style={styles.titleWithIcon}>
+                            <IconSymbol name="dumbbell.fill" size={16} color={primaryColor} />
+                            <ThemedText style={styles.categoryTitle}>
+                                Equipment & Gear ({equipment.length})
+                            </ThemedText>
+                        </View>
+                        {isOwner && (
+                            <TouchableOpacity
+                                onPress={() => setShowEquipmentModal(true)}
+                                style={[styles.actionPill, { backgroundColor: primaryColor + '15' }]}
+                            >
+                                <IconSymbol name="pencil" size={12} color={primaryColor} />
+                                <ThemedText style={[styles.actionPillText, { color: primaryColor }]}>
+                                    Manage
+                                </ThemedText>
+                            </TouchableOpacity>
+                        )}
+                    </View>
+
                     {equipment.length > 0 ? (
                         <View style={styles.pillGrid}>
                             {equipment.map((e: string, i: number) => (
-                                <View key={i} style={[styles.pill, { backgroundColor: cardBg, borderColor: border }]}>
+                                <View
+                                    key={i}
+                                    style={[
+                                        styles.pill,
+                                        {
+                                            backgroundColor: 'rgba(255,255,255,0.04)',
+                                            borderColor: border,
+                                        },
+                                    ]}
+                                >
+                                    <IconSymbol name="dumbbell.fill" size={12} color={secondaryText} />
                                     <ThemedText style={styles.pillText}>{e}</ThemedText>
-                                    {isOwner && (
-                                        <TouchableOpacity onPress={() => handleRemoveEquipment(e)} style={{ marginLeft: 4 }}>
-                                            <IconSymbol name="xmark" size={12} color={errorColor} />
-                                        </TouchableOpacity>
-                                    )}
                                 </View>
                             ))}
                         </View>
                     ) : (
-                        <ThemedText style={{ color: secondaryText, fontSize: 13, marginLeft: 4 }}>No equipment listed.</ThemedText>
-                    )}
-                    {isOwner && (
-                        <View style={{ marginTop: 8 }}>
-                            <View style={[styles.addRow, { borderColor: border, backgroundColor: cardBg }]}>
-                                <TextInput
-                                    style={[styles.addInput, { color: textColor }]}
-                                    placeholder="Add equipment (e.g. Squat Racks)"
-                                    placeholderTextColor={secondaryText}
-                                    value={equipmentInput}
-                                    onChangeText={setEquipmentInput}
-                                    onSubmitEditing={handleAddEquipment}
-                                    blurOnSubmit={false}
-                                />
-                                <TouchableOpacity onPress={handleAddEquipment} style={[styles.addBtn, { backgroundColor: primaryColor }]}>
-                                    <IconSymbol name="plus" size={16} color="#fff" />
-                                </TouchableOpacity>
-                            </View>
-                            <View style={styles.suggestRow}>
-                                {EQUIPMENT_LIST.filter(x => !equipment.includes(x)).map(item => (
-                                    <TouchableOpacity
-                                        key={item}
-                                        onPress={() => { setEquipmentInput(item); handleAddEquipment(); }}
-                                        style={[styles.suggestChip, { borderColor: border }]}
-                                    >
-                                        <ThemedText style={{ color: secondaryText, fontSize: 12 }}>{item}</ThemedText>
-                                    </TouchableOpacity>
-                                ))}
-                            </View>
-                        </View>
+                        <ThemedText style={[styles.emptyNote, { color: secondaryText }]}>
+                            No equipment items listed yet.
+                        </ThemedText>
                     )}
                 </View>
 
-                {/* Membership Plans */}
-                <View>
-                    <View style={styles.headerRow}>
-                        <ThemedText style={styles.categoryTitle}>Membership Plans</ThemedText>
-                        {isOwner && (
-                            <TouchableOpacity onPress={() => { setPlanForm({ id: null, name: '', price: '', period: 'month' }); setShowPlanForm(true); }}>
-                                <ThemedText style={{ color: primaryColor, fontSize: 12, fontWeight: '600' }}>Add Plan</ThemedText>
-                            </TouchableOpacity>
-                        )}
-                    </View>
-                    {plans.length > 0 ? (
-                        <View style={{ gap: 8 }}>
-                            {plans.map((p: any) => (
-                                <View key={p.id || p.title} style={[styles.itemRow, { backgroundColor: cardBg, borderColor: border }]}>
-                                    <View style={{ flex: 1 }}>
-                                        <ThemedText style={{ fontWeight: '600', fontSize: 14 }}>{p.title || p.name || 'Plan'}</ThemedText>
-                                        <ThemedText style={{ color: secondaryText, fontSize: 12, marginTop: 2 }}>{`${p.price} / ${p.period || 'month'}`}</ThemedText>
-                                    </View>
-                                    {isOwner && (
-                                        <View style={{ flexDirection: 'row', gap: 12 }}>
-                                            <TouchableOpacity onPress={() => { setPlanForm({ id: p.id, name: p.title || p.name || '', price: String(p.price).replace('$', ''), period: p.period || 'month' }); setShowPlanForm(true); }}>
-                                                <IconSymbol name="pencil" size={16} color={primaryColor} />
-                                            </TouchableOpacity>
-                                            <TouchableOpacity onPress={() => deletePlan(p.id)}>
-                                                <IconSymbol name="trash" size={16} color={errorColor} />
-                                            </TouchableOpacity>
-                                        </View>
-                                    )}
-                                </View>
-                            ))}
-                        </View>
-                    ) : (
-                        <ThemedText style={{ color: secondaryText, fontSize: 13, marginLeft: 4 }}>No plans yet.</ThemedText>
-                    )}
-                    {isOwner && showPlanForm && (
-                        <View style={[styles.miniForm, { backgroundColor: cardBg, borderColor: border }]}>
-                            <ThemedText style={styles.miniFormTitle}>{planForm.id ? 'Edit Plan' : 'Add Plan'}</ThemedText>
-                            <TextInput
-                                style={[styles.miniInput, { color: textColor, borderColor: border }]}
-                                placeholder="Plan name"
-                                placeholderTextColor={secondaryText}
-                                value={planForm.name}
-                                onChangeText={t => setPlanForm(prev => ({ ...prev, name: t }))}
-                            />
-                            <View style={{ flexDirection: 'row', gap: 8 }}>
-                                <TextInput
-                                    style={[styles.miniInput, { flex: 1, color: textColor, borderColor: border }]}
-                                    placeholder="Price"
-                                    placeholderTextColor={secondaryText}
-                                    keyboardType="numeric"
-                                    value={planForm.price}
-                                    onChangeText={t => setPlanForm(prev => ({ ...prev, price: t }))}
-                                />
-                                <TextInput
-                                    style={[styles.miniInput, { flex: 1, color: textColor, borderColor: border }]}
-                                    placeholder="Period (month/year)"
-                                    placeholderTextColor={secondaryText}
-                                    value={planForm.period}
-                                    onChangeText={t => setPlanForm(prev => ({ ...prev, period: t }))}
-                                />
-                            </View>
-                            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 12, marginTop: 12 }}>
-                                <TouchableOpacity onPress={() => setShowPlanForm(false)}><ThemedText style={{ color: secondaryText }}>Cancel</ThemedText></TouchableOpacity>
-                                <TouchableOpacity onPress={savePlan}><ThemedText style={{ color: primaryColor, fontWeight: 'bold' }}>Save</ThemedText></TouchableOpacity>
-                            </View>
-                        </View>
-                    )}
+                {/* 3. FACILITY GALLERY */}
+                <View style={[styles.sectionCard, { backgroundColor: cardBg, borderColor: border }]}>
+                    <PhotoGallery
+                        images={gallery}
+                        isOwner={isOwner}
+                        onAddPhoto={onAddPhoto}
+                    />
                 </View>
             </View>
+
+            {/* MODAL 1: MANAGE AMENITIES */}
+            {isOwner && showAmenitiesModal && (
+                <Modal visible={showAmenitiesModal} transparent animationType="fade">
+                    <Pressable
+                        style={styles.modalOverlay}
+                        onPress={() => setShowAmenitiesModal(false)}
+                    >
+                        <Pressable
+                            style={[styles.modalCard, { backgroundColor: cardBg, borderColor: border }]}
+                            onPress={e => e.stopPropagation()}
+                        >
+                            <View style={styles.modalHeaderRow}>
+                                <ThemedText style={styles.modalTitle}>Manage Amenities</ThemedText>
+                                <TouchableOpacity onPress={() => setShowAmenitiesModal(false)}>
+                                    <IconSymbol name="xmark" size={18} color={secondaryText} />
+                                </TouchableOpacity>
+                            </View>
+
+                            <View style={[styles.addRow, { borderColor: border, backgroundColor: 'rgba(0,0,0,0.04)' }]}>
+                                <TextInput
+                                    style={[styles.addInput, { color: textColor }]}
+                                    placeholder="Type custom amenity (e.g. Sauna)..."
+                                    placeholderTextColor={secondaryText}
+                                    value={amenityInput}
+                                    onChangeText={setAmenityInput}
+                                    onSubmitEditing={() => handleAddAmenity()}
+                                    blurOnSubmit={false}
+                                />
+                                <TouchableOpacity
+                                    onPress={() => handleAddAmenity()}
+                                    style={[styles.addBtn, { backgroundColor: primaryColor }]}
+                                >
+                                    <IconSymbol name="plus" size={16} color={backgroundColor} />
+                                </TouchableOpacity>
+                            </View>
+
+                            <ThemedText style={styles.suggestLabel}>Current Amenities ({amenities.length})</ThemedText>
+                            <ScrollView style={{ maxHeight: 150 }} showsVerticalScrollIndicator={false}>
+                                <View style={styles.pillGrid}>
+                                    {amenities.map((a: any, i: number) => {
+                                        const name = typeof a === 'string' ? a : a.name;
+                                        return (
+                                            <View
+                                                key={a.id || i}
+                                                style={[
+                                                    styles.pill,
+                                                    { backgroundColor: 'rgba(255,255,255,0.06)', borderColor: border },
+                                                ]}
+                                            >
+                                                <ThemedText style={styles.pillText}>{name}</ThemedText>
+                                                <TouchableOpacity
+                                                    onPress={() => handleRemoveAmenity(a.id)}
+                                                    style={styles.deleteBadge}
+                                                >
+                                                    <IconSymbol name="xmark" size={10} color="#FFF" />
+                                                </TouchableOpacity>
+                                            </View>
+                                        );
+                                    })}
+                                </View>
+                            </ScrollView>
+
+                            <ThemedText style={styles.suggestLabel}>Quick Add Suggestions</ThemedText>
+                            <ScrollView style={{ maxHeight: 120 }} showsVerticalScrollIndicator={false}>
+                                <View style={styles.suggestRow}>
+                                    {AMENITIES_LIST.filter(
+                                        x => !amenities.some((a: any) => (typeof a === 'string' ? a : a.name).trim().toLowerCase() === x.trim().toLowerCase())
+                                    ).map(item => (
+                                        <TouchableOpacity
+                                            key={item}
+                                            onPress={() => handleAddAmenity(item)}
+                                            style={[styles.suggestChip, { borderColor: border }]}
+                                        >
+                                            <IconSymbol name="plus" size={10} color={secondaryText} />
+                                            <ThemedText style={{ color: secondaryText, fontSize: 12 }}>{item}</ThemedText>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                            </ScrollView>
+                        </Pressable>
+                    </Pressable>
+                </Modal>
+            )}
+
+            {/* MODAL 2: MANAGE EQUIPMENT */}
+            {isOwner && showEquipmentModal && (
+                <Modal visible={showEquipmentModal} transparent animationType="fade">
+                    <Pressable
+                        style={styles.modalOverlay}
+                        onPress={() => setShowEquipmentModal(false)}
+                    >
+                        <Pressable
+                            style={[styles.modalCard, { backgroundColor: cardBg, borderColor: border }]}
+                            onPress={e => e.stopPropagation()}
+                        >
+                            <View style={styles.modalHeaderRow}>
+                                <ThemedText style={styles.modalTitle}>Manage Equipment</ThemedText>
+                                <TouchableOpacity onPress={() => setShowEquipmentModal(false)}>
+                                    <IconSymbol name="xmark" size={18} color={secondaryText} />
+                                </TouchableOpacity>
+                            </View>
+
+                            <View style={[styles.addRow, { borderColor: border, backgroundColor: 'rgba(0,0,0,0.04)' }]}>
+                                <TextInput
+                                    style={[styles.addInput, { color: textColor }]}
+                                    placeholder="Type custom equipment..."
+                                    placeholderTextColor={secondaryText}
+                                    value={equipmentInput}
+                                    onChangeText={setEquipmentInput}
+                                    onSubmitEditing={() => handleAddEquipment()}
+                                    blurOnSubmit={false}
+                                />
+                                <TouchableOpacity
+                                    onPress={() => handleAddEquipment()}
+                                    style={[styles.addBtn, { backgroundColor: primaryColor }]}
+                                >
+                                    <IconSymbol name="plus" size={16} color={backgroundColor} />
+                                </TouchableOpacity>
+                            </View>
+
+                            <ThemedText style={styles.suggestLabel}>Current Equipment ({equipment.length})</ThemedText>
+                            <ScrollView style={{ maxHeight: 150 }} showsVerticalScrollIndicator={false}>
+                                <View style={styles.pillGrid}>
+                                    {equipment.map((e: string, i: number) => (
+                                        <View
+                                            key={i}
+                                            style={[
+                                                styles.pill,
+                                                { backgroundColor: 'rgba(255,255,255,0.06)', borderColor: border },
+                                            ]}
+                                        >
+                                            <ThemedText style={styles.pillText}>{e}</ThemedText>
+                                            <TouchableOpacity
+                                                onPress={() => handleRemoveEquipment(e)}
+                                                style={styles.deleteBadge}
+                                            >
+                                                <IconSymbol name="xmark" size={10} color="#FFF" />
+                                            </TouchableOpacity>
+                                        </View>
+                                    ))}
+                                </View>
+                            </ScrollView>
+
+                            <ThemedText style={styles.suggestLabel}>Quick Add Suggestions</ThemedText>
+                            <ScrollView style={{ maxHeight: 120 }} showsVerticalScrollIndicator={false}>
+                                <View style={styles.suggestRow}>
+                                    {EQUIPMENT_LIST.filter(
+                                        x => !equipment.some(e => e.trim().toLowerCase() === x.trim().toLowerCase())
+                                    ).map(item => (
+                                        <TouchableOpacity
+                                            key={item}
+                                            onPress={() => handleAddEquipment(item)}
+                                            style={[styles.suggestChip, { borderColor: border }]}
+                                        >
+                                            <IconSymbol name="plus" size={10} color={secondaryText} />
+                                            <ThemedText style={{ color: secondaryText, fontSize: 12 }}>{item}</ThemedText>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                            </ScrollView>
+                        </Pressable>
+                    </Pressable>
+                </Modal>
+            )}
         </View>
     );
 }
 
 const styles = StyleSheet.create({
     tabContent: {
-        paddingTop: 24,
-        minHeight: 250,
-        marginHorizontal: 12,
+        paddingHorizontal: 16,
+        paddingBottom: 32,
+    },
+    sectionCard: {
+        borderRadius: 16,
+        borderWidth: 1,
+        padding: 16,
+        gap: 12,
     },
     headerRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    titleWithIcon: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    categoryTitle: {
+        fontSize: 15,
+        fontWeight: '700',
+    },
+    actionPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 20,
+    },
+    actionPillText: {
+        fontSize: 11,
+        fontWeight: '700',
+    },
+    pillGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+    },
+    pill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 10,
+        borderWidth: 1,
+    },
+    pillText: {
+        fontSize: 13,
+        fontWeight: '600',
+    },
+    emptyNote: {
+        fontSize: 13,
+        fontStyle: 'italic',
+    },
+    deleteBadge: {
+        width: 16,
+        height: 16,
+        borderRadius: 8,
+        backgroundColor: '#FF453A',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginLeft: 4,
+    },
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.65)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 20,
+    },
+    modalCard: {
+        width: '100%',
+        maxWidth: 420,
+        borderRadius: 20,
+        borderWidth: 1,
+        padding: 20,
+        gap: 14,
+    },
+    modalHeaderRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
     },
-    categoryTitle: {
-        fontSize: 14,
-        fontWeight: 'bold',
-        marginBottom: 12,
-        color: '#667085',
+    modalTitle: {
+        fontSize: 17,
+        fontWeight: '700',
     },
-    pill: {
-        paddingVertical: 8,
-        paddingHorizontal: 14,
-        borderRadius: 20,
-        borderWidth: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    pillText: { fontSize: 13 },
-    pillGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     addRow: {
         flexDirection: 'row',
         alignItems: 'center',
         borderWidth: 1,
         borderRadius: 12,
-        overflow: 'hidden',
+        paddingHorizontal: 8,
+        height: 46,
     },
     addInput: {
         flex: 1,
-        paddingVertical: 10,
-        paddingHorizontal: 12,
         fontSize: 14,
+        paddingHorizontal: 8,
     },
     addBtn: {
-        width: 40,
-        height: 40,
+        width: 32,
+        height: 32,
+        borderRadius: 8,
         alignItems: 'center',
         justifyContent: 'center',
+    },
+    suggestLabel: {
+        fontSize: 12,
+        fontWeight: '700',
+        marginTop: 4,
     },
     suggestRow: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        gap: 8,
-        marginTop: 8,
-    },
-    suggestChip: {
-        borderWidth: 1,
-        borderRadius: 20,
-        paddingHorizontal: 10,
+        gap: 6,
         paddingVertical: 4,
     },
-    itemRow: {
+    suggestChip: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: 12,
-        borderRadius: 12,
+        gap: 4,
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 8,
         borderWidth: 1,
-    },
-    miniForm: {
-        padding: 16,
-        borderRadius: 16,
-        borderWidth: 1,
-        marginTop: 12,
-        gap: 10,
-    },
-    miniFormTitle: {
-        fontSize: 15,
-        fontWeight: '700',
-        marginBottom: 4,
-    },
-    miniInput: {
-        borderWidth: 1,
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-        fontSize: 14,
     },
 });

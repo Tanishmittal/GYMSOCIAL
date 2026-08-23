@@ -4,28 +4,61 @@ import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { AppShell } from '@/layouts/AppShell';
 import { GymProfileContent } from '@/widgets/gym-profile/gym-profile-content';
+import * as Haptics from 'expo-haptics';
 import React, { useEffect } from 'react';
-import { ActivityIndicator, BackHandler, Image, LayoutAnimation, Platform, ScrollView, StyleSheet, TextInput, TouchableOpacity, UIManager, View } from 'react-native';
+import {
+    ActivityIndicator,
+    BackHandler,
+    Image,
+    KeyboardAvoidingView,
+    LayoutAnimation,
+    Platform,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    TextInput,
+    TouchableOpacity,
+    UIManager,
+    View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { STEP_TITLES, STEPS, useCreateGymPage } from './useCreateGymPage';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
     UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
+const POPULAR_AMENITIES = [
+    '24/7 Access',
+    'Sauna',
+    'CrossFit',
+    'Swimming Pool',
+    'Personal Training',
+    'Showers',
+    'Free Weights',
+    'Cardio Deck',
+    'Juice Bar',
+    'Lockers',
+    'WiFi',
+    'Free Parking',
+];
+
 export function CreateGymPage() {
+    const insets = useSafeAreaInsets();
     const {
         currentStepIndex,
         isPreviewing,
         setIsPreviewing,
         formData,
+        errors,
         currentStep,
         isLastStep,
         handleNext,
         handleBack,
         handleSubmit,
         updateField,
+        toggleSelection,
         getPreviewData,
-        isEditMode,
         isLoading,
     } = useCreateGymPage();
 
@@ -59,7 +92,7 @@ export function CreateGymPage() {
             <AppShell hideHeaderOnMobile>
                 <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
                     <ActivityIndicator size="large" color={primaryColor} />
-                    <ThemedText style={{ marginTop: 12 }}>Loading Profile...</ThemedText>
+                    <ThemedText style={{ marginTop: 12, fontWeight: '600' }}>Publishing Gym...</ThemedText>
                 </View>
             </AppShell>
         );
@@ -67,11 +100,11 @@ export function CreateGymPage() {
 
     const pickImage = async (field: 'logoUrl' | 'headerUrl' | 'gallery') => {
         const { launchImageLibraryAsync, MediaTypeOptions } = await import('expo-image-picker');
-        let result = await launchImageLibraryAsync({
+        const result = await launchImageLibraryAsync({
             mediaTypes: MediaTypeOptions.Images,
             allowsEditing: true,
             aspect: field === 'logoUrl' ? [1, 1] : [16, 9],
-            quality: 0.8,
+            quality: 0.85,
         });
         if (!result.canceled) {
             const uri = result.assets[0].uri;
@@ -83,68 +116,79 @@ export function CreateGymPage() {
         }
     };
 
-    const renderInput = (label: string, field: keyof typeof formData, placeholder: string, multiline = false, keyboardType: any = 'default') => (
-        <View style={{ marginBottom: 16 }}>
-            <ThemedText style={styles.inputLabel}>{label}</ThemedText>
-            <TextInput
-                style={[styles.input, multiline && styles.textArea, { color: textColor, borderColor, backgroundColor: cardColor }]}
-                placeholder={placeholder}
-                placeholderTextColor={placeholderColor}
-                value={formData[field] as string}
-                onChangeText={t => updateField(field, t)}
-                multiline={multiline}
-                numberOfLines={multiline ? 3 : 1}
-                keyboardType={keyboardType}
-            />
-        </View>
-    );
+    const handleAmenityPress = (amenity: string) => {
+        if (Platform.OS !== 'web') {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
+        }
+        toggleSelection('amenities', amenity);
+    };
 
-    const MediaUploader = ({ label, value, type }: { label: string, value: string | string[], type: 'single' | 'gallery' }) => {
-        const isGallery = type === 'gallery';
-        const hasValue = isGallery ? (value as string[]).length > 0 : !!value;
-        const fieldName = label.toLowerCase().includes('logo') ? 'logoUrl' : label.toLowerCase().includes('cover') ? 'headerUrl' : 'gallery';
-
+    const renderInput = (
+        label: string,
+        field: keyof typeof formData,
+        placeholder: string,
+        iconName?: string,
+        multiline = false,
+        keyboardType: any = 'default',
+        isRequired = false
+    ) => {
+        const error = errors[field];
         return (
-            <View style={{ marginBottom: 20 }}>
-                <ThemedText style={styles.inputLabel}>{label}</ThemedText>
-                {!hasValue && (
-                    <TouchableOpacity onPress={() => pickImage(fieldName as any)} style={[styles.uploadPlaceholder, { borderColor, borderStyle: 'dashed', backgroundColor: cardColor }]}>
-                        <IconSymbol name="camera.fill" size={28} color={placeholderColor} />
-                        <ThemedText style={{ color: placeholderColor, marginTop: 8, fontSize: 13 }}>{isGallery ? 'Add Photos' : 'Upload Image'}</ThemedText>
-                    </TouchableOpacity>
-                )}
-                {hasValue && !isGallery && (
-                    <TouchableOpacity onPress={() => pickImage(fieldName as any)} style={{ borderRadius: 12, overflow: 'hidden', height: 200, borderWidth: 1, borderColor }}>
-                        <Image source={{ uri: value as string }} style={{ width: '100%', height: '100%', resizeMode: 'cover' }} />
-                        <View style={{ position: 'absolute', bottom: 12, right: 12, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 20, padding: 8 }}>
-                            <IconSymbol name="pencil" size={16} color="#fff" />
-                        </View>
-                    </TouchableOpacity>
-                )}
-                {isGallery && hasValue && (
-                    <View>
-                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-                            {(value as string[]).map((uri, idx) => (
-                                <View key={idx} style={{ width: 100, height: 100, borderRadius: 8, overflow: 'hidden', backgroundColor: cardColor, borderWidth: 1, borderColor }}>
-                                    <Image source={{ uri }} style={{ width: '100%', height: '100%', resizeMode: 'cover' }} />
-                                    <TouchableOpacity
-                                        style={{ position: 'absolute', top: 4, right: 4, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 10, width: 20, height: 20, alignItems: 'center', justifyContent: 'center' }}
-                                        onPress={() => updateField('gallery', (value as string[]).filter((_, i) => i !== idx))}
-                                    >
-                                        <IconSymbol name="xmark" size={12} color="#fff" />
-                                    </TouchableOpacity>
-                                </View>
-                            ))}
-                        </View>
-                        <TouchableOpacity onPress={() => pickImage('gallery')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                            <IconSymbol name="plus.circle.fill" size={20} color={primaryColor} />
-                            <ThemedText style={{ color: primaryColor, fontWeight: '600' }}>Add More</ThemedText>
-                        </TouchableOpacity>
-                    </View>
-                )}
+            <View style={styles.inputGroup}>
+                <View style={styles.labelRow}>
+                    {iconName && (
+                        <IconSymbol name={iconName as any} size={14} color={secondaryText} />
+                    )}
+                    <ThemedText style={styles.inputLabel}>{label}</ThemedText>
+                    {isRequired && <ThemedText style={styles.requiredAsterisk}>*</ThemedText>}
+                </View>
+                <TextInput
+                    style={[
+                        styles.input,
+                        multiline && styles.textArea,
+                        {
+                            color: textColor,
+                            borderColor: error ? '#FF3B30' : borderColor,
+                            backgroundColor: cardColor,
+                        },
+                    ]}
+                    placeholder={placeholder}
+                    placeholderTextColor={placeholderColor}
+                    value={formData[field] as string}
+                    onChangeText={t => updateField(field, t)}
+                    multiline={multiline}
+                    numberOfLines={multiline ? 3 : 1}
+                    keyboardType={keyboardType}
+                />
+                {error ? (
+                    <ThemedText style={styles.errorText}>{error}</ThemedText>
+                ) : null}
             </View>
         );
     };
+
+    const renderProgressBar = () => (
+        <View style={styles.progressContainer}>
+            <View style={styles.progressHeader}>
+                <ThemedText style={styles.progressStepTitle}>
+                    {`Step ${currentStepIndex + 1} of ${STEPS.length}: ${STEP_TITLES[currentStep]}`}
+                </ThemedText>
+            </View>
+            <View style={styles.progressBarTrack}>
+                {STEPS.map((step, idx) => (
+                    <View
+                        key={step}
+                        style={[
+                            styles.progressBarSegment,
+                            {
+                                backgroundColor: idx <= currentStepIndex ? primaryColor : 'rgba(255,255,255,0.12)',
+                            },
+                        ]}
+                    />
+                ))}
+            </View>
+        </View>
+    );
 
     const renderStepContent = () => {
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -152,32 +196,190 @@ export function CreateGymPage() {
             case 'info':
                 return (
                     <View style={styles.formSection}>
-                        <ThemedText style={styles.title}>Essentials</ThemedText>
-                        {renderInput('Gym Name', 'name', 'e.g. Iron Peak Fitness')}
-                        {renderInput('Location', 'location', 'e.g. Los Angeles, CA')}
-                        {renderInput('Operating Hours', 'hours', 'e.g. 24/7 or 6AM - 10PM')}
-                        {renderInput('About (Bio)', 'about', 'Tell us about your gym...', true)}
-                        <ThemedText style={styles.divider}>Contact</ThemedText>
-                        <View style={styles.rowInputs}>
-                            <View style={styles.halfInput}>{renderInput('Phone', 'contactPhone', '(555) 123-4567', false, 'phone-pad')}</View>
-                            <View style={styles.halfInput}>{renderInput('Email', 'contactEmail', 'gym@email.com', false, 'email-address')}</View>
+                        {/* Group 1: Basic Information */}
+                        <View style={[styles.cardGroup, { backgroundColor: cardColor, borderColor }]}>
+                            <View style={styles.groupHeader}>
+                                <IconSymbol name="dumbbell.fill" size={16} color={primaryColor} />
+                                <ThemedText style={styles.groupTitle}>Basic Information</ThemedText>
+                            </View>
+                            {renderInput('Gym Name', 'name', 'e.g. Iron Peak Athletics', 'dumbbell.fill', false, 'default', true)}
+                            {renderInput('Location / Address', 'location', 'e.g. 124 Main St, Downtown', 'location.fill', false, 'default', true)}
+                            {renderInput('Operating Hours', 'hours', 'e.g. 24/7 or 6:00 AM – 10:00 PM', 'timer')}
+                            {renderInput('About Gym (Bio)', 'about', 'Describe your equipment, community, and vibe...', 'doc.text.fill', true)}
                         </View>
-                        {renderInput('Website', 'website', 'https://...')}
-                        <ThemedText style={{ color: secondaryText, fontSize: 13, marginTop: 8 }}>
-                            Amenities, classes, plans, trainers & FAQ can be added from your gym profile after publishing.
-                        </ThemedText>
+
+                        {/* Group 2: Amenities Selector */}
+                        <View style={[styles.cardGroup, { backgroundColor: cardColor, borderColor }]}>
+                            <View style={styles.groupHeader}>
+                                <IconSymbol name="sparkles" size={16} color={primaryColor} />
+                                <View style={{ flex: 1 }}>
+                                    <ThemedText style={styles.groupTitle}>Amenities & Features</ThemedText>
+                                    <ThemedText style={styles.groupSubtitle}>Select all that apply to highlight on your card</ThemedText>
+                                </View>
+                            </View>
+                            <View style={styles.amenitiesGrid}>
+                                {POPULAR_AMENITIES.map((amenity) => {
+                                    const isSelected = formData.amenities?.includes(amenity);
+                                    return (
+                                        <Pressable
+                                            key={amenity}
+                                            onPress={() => handleAmenityPress(amenity)}
+                                            style={[
+                                                styles.amenityChip,
+                                                {
+                                                    backgroundColor: isSelected ? 'rgba(255,94,58,0.15)' : 'rgba(255,255,255,0.03)',
+                                                    borderColor: isSelected ? primaryColor : borderColor,
+                                                },
+                                            ]}
+                                        >
+                                            <IconSymbol
+                                                name={isSelected ? 'checkmark.circle.fill' : 'plus.circle.fill'}
+                                                size={14}
+                                                color={isSelected ? primaryColor : secondaryText}
+                                            />
+                                            <ThemedText
+                                                style={[
+                                                    styles.amenityText,
+                                                    {
+                                                        color: isSelected ? primaryColor : textColor,
+                                                        fontWeight: isSelected ? '700' : '500',
+                                                    },
+                                                ]}
+                                            >
+                                                {amenity}
+                                            </ThemedText>
+                                        </Pressable>
+                                    );
+                                })}
+                            </View>
+                        </View>
+
+                        {/* Group 3: Contact & Links */}
+                        <View style={[styles.cardGroup, { backgroundColor: cardColor, borderColor }]}>
+                            <View style={styles.groupHeader}>
+                                <IconSymbol name="envelope.fill" size={16} color={primaryColor} />
+                                <ThemedText style={styles.groupTitle}>Contact & Online Presence</ThemedText>
+                            </View>
+                            <View style={styles.rowInputs}>
+                                <View style={styles.halfInput}>
+                                    {renderInput('Phone', 'contactPhone', '(555) 019-2831', 'phone.fill', false, 'phone-pad')}
+                                </View>
+                                <View style={styles.halfInput}>
+                                    {renderInput('Email', 'contactEmail', 'info@gym.com', 'envelope.fill', false, 'email-address')}
+                                </View>
+                            </View>
+                            {renderInput('Website', 'website', 'https://yourgym.com', 'link')}
+                            {renderInput('Instagram Handle', 'instagram', '@yourgym', 'camera.fill')}
+                        </View>
                     </View>
                 );
+
             case 'media':
                 return (
                     <View style={styles.formSection}>
-                        <ThemedText style={styles.title}>Visual Identity</ThemedText>
-                        <MediaUploader label="Logo" value={formData.logoUrl} type="single" />
-                        <MediaUploader label="Cover Image" value={formData.headerUrl} type="single" />
-                        <MediaUploader label="Gallery" value={formData.gallery} type="gallery" />
+                        {/* Logo Upload Card */}
+                        <View style={[styles.cardGroup, { backgroundColor: cardColor, borderColor }]}>
+                            <View style={styles.groupHeader}>
+                                <IconSymbol name="photo.fill" size={16} color={primaryColor} />
+                                <View style={{ flex: 1 }}>
+                                    <ThemedText style={styles.groupTitle}>Gym Logo</ThemedText>
+                                    <ThemedText style={styles.groupSubtitle}>Square 1:1 format recommended</ThemedText>
+                                </View>
+                            </View>
+                            {formData.logoUrl ? (
+                                <View style={styles.uploadedLogoWrapper}>
+                                    <Image source={{ uri: formData.logoUrl }} style={styles.uploadedLogo} />
+                                    <TouchableOpacity
+                                        style={styles.changeMediaButton}
+                                        onPress={() => pickImage('logoUrl')}
+                                    >
+                                        <IconSymbol name="pencil" size={14} color="#FFF" />
+                                        <ThemedText style={styles.changeMediaText}>Change Logo</ThemedText>
+                                    </TouchableOpacity>
+                                </View>
+                            ) : (
+                                <TouchableOpacity
+                                    onPress={() => pickImage('logoUrl')}
+                                    style={[styles.uploadBox, { borderColor, backgroundColor: 'rgba(255,255,255,0.02)' }]}
+                                >
+                                    <IconSymbol name="camera.fill" size={26} color={placeholderColor} />
+                                    <ThemedText style={styles.uploadBoxTitle}>Upload Logo</ThemedText>
+                                    <ThemedText style={styles.uploadBoxSubtitle}>PNG or JPG up to 5MB</ThemedText>
+                                </TouchableOpacity>
+                            )}
+                        </View>
+
+                        {/* Cover Image Upload Card */}
+                        <View style={[styles.cardGroup, { backgroundColor: cardColor, borderColor }]}>
+                            <View style={styles.groupHeader}>
+                                <IconSymbol name="photo.fill" size={16} color={primaryColor} />
+                                <View style={{ flex: 1 }}>
+                                    <ThemedText style={styles.groupTitle}>Cover Banner</ThemedText>
+                                    <ThemedText style={styles.groupSubtitle}>Landscape 16:9 banner image</ThemedText>
+                                </View>
+                            </View>
+                            {formData.headerUrl ? (
+                                <View style={styles.uploadedBannerWrapper}>
+                                    <Image source={{ uri: formData.headerUrl }} style={styles.uploadedBanner} />
+                                    <TouchableOpacity
+                                        style={styles.changeBannerButton}
+                                        onPress={() => pickImage('headerUrl')}
+                                    >
+                                        <IconSymbol name="pencil" size={14} color="#FFF" />
+                                        <ThemedText style={styles.changeMediaText}>Change Cover</ThemedText>
+                                    </TouchableOpacity>
+                                </View>
+                            ) : (
+                                <TouchableOpacity
+                                    onPress={() => pickImage('headerUrl')}
+                                    style={[styles.uploadBannerBox, { borderColor, backgroundColor: 'rgba(255,255,255,0.02)' }]}
+                                >
+                                    <IconSymbol name="photo.fill" size={30} color={placeholderColor} />
+                                    <ThemedText style={styles.uploadBoxTitle}>Upload Cover Banner</ThemedText>
+                                    <ThemedText style={styles.uploadBoxSubtitle}>Featured at the top of your gym profile</ThemedText>
+                                </TouchableOpacity>
+                            )}
+                        </View>
+
+                        {/* Gallery Upload Card */}
+                        <View style={[styles.cardGroup, { backgroundColor: cardColor, borderColor }]}>
+                            <View style={styles.groupHeader}>
+                                <IconSymbol name="photo" size={16} color={primaryColor} />
+                                <View style={{ flex: 1 }}>
+                                    <ThemedText style={styles.groupTitle}>Photo Gallery</ThemedText>
+                                    <ThemedText style={styles.groupSubtitle}>Showcase your facility, equipment, and classes</ThemedText>
+                                </View>
+                            </View>
+                            {formData.gallery && formData.gallery.length > 0 && (
+                                <View style={styles.galleryGrid}>
+                                    {formData.gallery.map((uri, idx) => (
+                                        <View key={idx} style={[styles.galleryThumbWrapper, { borderColor }]}>
+                                            <Image source={{ uri }} style={styles.galleryThumb} />
+                                            <TouchableOpacity
+                                                style={styles.galleryDeleteButton}
+                                                onPress={() => updateField('gallery', formData.gallery.filter((_, i) => i !== idx))}
+                                            >
+                                                <IconSymbol name="xmark" size={10} color="#FFF" />
+                                            </TouchableOpacity>
+                                        </View>
+                                    ))}
+                                </View>
+                            )}
+                            <TouchableOpacity
+                                onPress={() => pickImage('gallery')}
+                                style={[styles.addPhotosButton, { borderColor }]}
+                            >
+                                <IconSymbol name="plus.circle.fill" size={18} color={primaryColor} />
+                                <ThemedText style={[styles.addPhotosText, { color: primaryColor }]}>
+                                    {formData.gallery?.length > 0 ? 'Add More Photos' : 'Add Gallery Photos'}
+                                </ThemedText>
+                            </TouchableOpacity>
+                        </View>
                     </View>
                 );
-            default: return null;
+
+            default:
+                return null;
         }
     };
 
@@ -187,12 +389,29 @@ export function CreateGymPage() {
                 <ThemedView style={styles.container}>
                     <View style={[styles.header, { borderBottomColor: borderColor }]}>
                         <TouchableOpacity onPress={() => setIsPreviewing(false)} style={styles.backButton}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center' }}><IconSymbol name="chevron.left" size={24} color={textColor} /><ThemedText>Edit</ThemedText></View>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                                <IconSymbol name="chevron.left" size={20} color={textColor} />
+                                <ThemedText style={{ fontWeight: '700' }}>Edit</ThemedText>
+                            </View>
                         </TouchableOpacity>
                         <ThemedText style={styles.headerTitle}>Preview Profile</ThemedText>
-                        <TouchableOpacity onPress={handleSubmit}><ThemedText style={{ color: primaryColor, fontWeight: 'bold' }}>{isLastStep ? 'Publish' : 'Save'}</ThemedText></TouchableOpacity>
+                        <TouchableOpacity
+                            onPress={handleSubmit}
+                            style={[styles.publishHeaderButton, { backgroundColor: primaryColor }]}
+                        >
+                            <ThemedText style={[styles.publishHeaderButtonText, { color: backgroundColor }]}>
+                                Publish Gym
+                            </ThemedText>
+                        </TouchableOpacity>
                     </View>
-                    <GymProfileContent data={{ ...getPreviewData(), imageUrl: getPreviewData().headerUrl || '', distance: '0 mi', tags: ['Gym'], equipment: (getPreviewData().equipment || []).map((e: any) => typeof e === 'string' ? e : e.name || '') }} />
+                    <GymProfileContent
+                        data={{
+                            ...getPreviewData(),
+                            imageUrl: getPreviewData().headerUrl || '',
+                            distance: '0 mi',
+                            tags: ['Gym'],
+                        } as any}
+                    />
                 </ThemedView>
             </AppShell>
         );
@@ -200,57 +419,346 @@ export function CreateGymPage() {
 
     return (
         <AppShell hideHeaderOnMobile>
-            <ThemedView style={styles.container}>
-                <View style={[styles.header, { borderBottomColor: borderColor }]}>
-                    <TouchableOpacity onPress={handleBack} style={styles.backButton}><IconSymbol name="chevron.left" size={24} color={textColor} /></TouchableOpacity>
-                    <ThemedText style={styles.headerTitle}>{isEditMode ? 'Edit Gym' : 'Create Gym'}</ThemedText>
-                    {isEditMode ? (
-                        <TouchableOpacity onPress={handleSubmit}>
-                            <ThemedText style={{ color: primaryColor, fontWeight: 'bold' }}>Save</ThemedText>
+            <KeyboardAvoidingView
+                style={styles.container}
+                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            >
+                <ThemedView style={styles.container}>
+                    {/* Top Header */}
+                    <View style={[styles.header, { borderBottomColor: borderColor }]}>
+                        <TouchableOpacity onPress={handleBack} style={styles.backButton}>
+                            <IconSymbol name="chevron.left" size={22} color={textColor} />
                         </TouchableOpacity>
-                    ) : (
-                        <View style={{ width: 24 }} />
-                    )}
-                </View>
-                <View style={{ paddingHorizontal: 20, paddingTop: 16 }}>
-                    <View style={{ flexDirection: 'row', gap: 4, marginBottom: 8 }}>{STEPS.map((_, i) => (<View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i <= currentStepIndex ? primaryColor : borderColor }} />))}</View>
-                    <ThemedText style={{ color: primaryColor, fontWeight: '600', fontSize: 12 }}>Step {currentStepIndex + 1}: {STEP_TITLES[currentStep]}</ThemedText>
-                </View>
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>{renderStepContent()}</ScrollView>
-                <View style={[styles.footer, { borderTopColor: borderColor, backgroundColor: cardColor }]}>
-                    <TouchableOpacity onPress={handleBack} style={styles.footerButton}><ThemedText>Back</ThemedText></TouchableOpacity>
-                    <TouchableOpacity onPress={handleNext} style={[styles.footerButton, styles.nextButton, { backgroundColor: primaryColor }]}><ThemedText style={styles.nextButtonText}>{isLastStep ? 'Preview' : 'Next'}</ThemedText></TouchableOpacity>
-                </View>
-            </ThemedView>
+                        <ThemedText style={styles.headerTitle}>
+                            Register Your Gym
+                        </ThemedText>
+                        <View style={{ width: 32 }} />
+                    </View>
+
+                    {/* Progress Indicator */}
+                    {renderProgressBar()}
+
+                    {/* Content ScrollView */}
+                    <ScrollView
+                        contentContainerStyle={[styles.content, { paddingBottom: 110 + insets.bottom }]}
+                        keyboardShouldPersistTaps="handled"
+                        showsVerticalScrollIndicator={false}
+                    >
+                        {renderStepContent()}
+                    </ScrollView>
+
+                    {/* Fixed Footer CTA */}
+                    <View
+                        style={[
+                            styles.footer,
+                            {
+                                borderTopColor: borderColor,
+                                backgroundColor,
+                                paddingBottom: Math.max(16, insets.bottom + 8),
+                            },
+                        ]}
+                    >
+                        <TouchableOpacity
+                            style={[styles.nextButton, { backgroundColor: primaryColor }]}
+                            activeOpacity={0.88}
+                            onPress={handleNext}
+                        >
+                            <ThemedText style={[styles.nextButtonText, { color: backgroundColor }]}>
+                                {isLastStep ? 'Preview & Publish' : 'Continue'}
+                            </ThemedText>
+                            <IconSymbol name="chevron.right" size={16} color={backgroundColor} />
+                        </TouchableOpacity>
+                    </View>
+                </ThemedView>
+            </KeyboardAvoidingView>
         </AppShell>
     );
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1 },
-    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 16, borderBottomWidth: 1 },
-    headerTitle: { fontSize: 16, fontWeight: 'bold' },
-    backButton: { padding: 4 },
-    scrollContent: { padding: 20, paddingBottom: 120 },
-    formSection: { gap: 16 },
-    title: { fontSize: 22, fontWeight: 'bold', marginBottom: 12 },
-    divider: { fontSize: 18, fontWeight: 'bold', marginTop: 12, marginBottom: 4 },
-    sectionHeader: { fontSize: 16, fontWeight: '600', marginTop: 12, marginBottom: 8 },
-    inputContainer: { marginBottom: 16 },
-    inputLabel: { fontSize: 14, fontWeight: '500', marginBottom: 6, marginLeft: 2 },
-    input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, fontSize: 16 },
-    textArea: { minHeight: 80, textAlignVertical: 'top' },
-    rowInputs: { flexDirection: 'row', gap: 12 },
-    halfInput: { flex: 1 },
-    footer: { flexDirection: 'row', justifyContent: 'space-between', padding: 16, paddingBottom: 42, borderTopWidth: 1, position: 'absolute', bottom: 0, left: 0, right: 0 },
-    footerButton: { paddingVertical: 16, paddingHorizontal: 24, borderRadius: 8, minWidth: 80, alignItems: 'center' },
-    nextButton: { minWidth: 120 },
-    nextButtonText: { color: '#fff', fontWeight: 'bold' },
-    uploadPlaceholder: { borderWidth: 1, borderRadius: 12, padding: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-    uploadPreview: { flexDirection: 'row', alignItems: 'center', flex: 1 },
-    chipContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    chip: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 20, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
-    emptyState: { borderWidth: 1, borderRadius: 12, padding: 16, alignItems: 'center', justifyContent: 'center' },
-    listItem: { padding: 12, borderRadius: 12, borderWidth: 1, marginBottom: 8 },
-    miniForm: { padding: 16, borderRadius: 12, borderWidth: 1, marginBottom: 16 }
+    container: {
+        flex: 1,
+    },
+    header: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        borderBottomWidth: 1,
+    },
+    backButton: {
+        padding: 4,
+    },
+    headerTitle: {
+        fontSize: 17,
+        fontWeight: '800',
+    },
+    publishHeaderButton: {
+        paddingHorizontal: 14,
+        paddingVertical: 6,
+        borderRadius: 12,
+    },
+    publishHeaderButtonText: {
+        color: '#ffffffff',
+        fontSize: 13,
+        fontWeight: '800',
+    },
+    progressContainer: {
+        paddingHorizontal: 16,
+        paddingTop: 12,
+        paddingBottom: 8,
+    },
+    progressHeader: {
+        marginBottom: 8,
+    },
+    progressStepTitle: {
+        fontSize: 12,
+        fontWeight: '700',
+        letterSpacing: 0.4,
+        textTransform: 'uppercase',
+        opacity: 0.7,
+    },
+    progressBarTrack: {
+        flexDirection: 'row',
+        gap: 8,
+    },
+    progressBarSegment: {
+        flex: 1,
+        height: 4,
+        borderRadius: 2,
+    },
+    content: {
+        padding: 16,
+    },
+    formSection: {
+        gap: 16,
+    },
+    cardGroup: {
+        borderRadius: 18,
+        borderWidth: 1,
+        padding: 16,
+        gap: 12,
+    },
+    groupHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        marginBottom: 4,
+    },
+    groupTitle: {
+        fontSize: 16,
+        fontWeight: '800',
+    },
+    groupSubtitle: {
+        fontSize: 12,
+        opacity: 0.65,
+        marginTop: 2,
+    },
+    inputGroup: {
+        marginBottom: 4,
+    },
+    labelRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        marginBottom: 6,
+    },
+    inputLabel: {
+        fontSize: 13,
+        fontWeight: '700',
+    },
+    requiredAsterisk: {
+        color: '#FF3B30',
+        fontSize: 13,
+        fontWeight: '800',
+    },
+    errorText: {
+        color: '#FF3B30',
+        fontSize: 11,
+        fontWeight: '600',
+        marginTop: 4,
+        marginLeft: 2,
+    },
+    input: {
+        borderWidth: 1,
+        borderRadius: 12,
+        paddingHorizontal: 14,
+        paddingVertical: 11,
+        fontSize: 14,
+    },
+    textArea: {
+        height: 85,
+        textAlignVertical: 'top',
+    },
+    rowInputs: {
+        flexDirection: 'row',
+        gap: 10,
+    },
+    halfInput: {
+        flex: 1,
+    },
+    amenitiesGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+    },
+    amenityChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 12,
+        borderWidth: 1,
+    },
+    amenityText: {
+        fontSize: 12,
+    },
+    uploadBox: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 16,
+        borderWidth: 1.5,
+        borderStyle: 'dashed',
+        paddingVertical: 24,
+        gap: 6,
+    },
+    uploadBoxTitle: {
+        fontSize: 14,
+        fontWeight: '700',
+        marginTop: 4,
+    },
+    uploadBoxSubtitle: {
+        fontSize: 11,
+        opacity: 0.6,
+    },
+    uploadedLogoWrapper: {
+        alignItems: 'center',
+        gap: 10,
+    },
+    uploadedLogo: {
+        width: 100,
+        height: 100,
+        borderRadius: 50,
+        borderWidth: 2,
+        borderColor: 'rgba(255,255,255,0.2)',
+    },
+    changeMediaButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: 'rgba(255,255,255,0.1)',
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 10,
+    },
+    changeMediaText: {
+        color: '#FFF',
+        fontSize: 12,
+        fontWeight: '600',
+    },
+    uploadBannerBox: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 16,
+        borderWidth: 1.5,
+        borderStyle: 'dashed',
+        height: 140,
+        gap: 6,
+    },
+    uploadedBannerWrapper: {
+        borderRadius: 14,
+        overflow: 'hidden',
+        position: 'relative',
+        height: 150,
+    },
+    uploadedBanner: {
+        width: '100%',
+        height: '100%',
+        resizeMode: 'cover',
+    },
+    changeBannerButton: {
+        position: 'absolute',
+        bottom: 10,
+        right: 10,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: 'rgba(0,0,0,0.65)',
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 10,
+    },
+    galleryGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+    },
+    galleryThumbWrapper: {
+        width: 80,
+        height: 80,
+        borderRadius: 10,
+        overflow: 'hidden',
+        borderWidth: 1,
+        position: 'relative',
+    },
+    galleryThumb: {
+        width: '100%',
+        height: '100%',
+        resizeMode: 'cover',
+    },
+    galleryDeleteButton: {
+        position: 'absolute',
+        top: 4,
+        right: 4,
+        backgroundColor: 'rgba(0,0,0,0.7)',
+        width: 18,
+        height: 18,
+        borderRadius: 9,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    addPhotosButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+        paddingVertical: 12,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderStyle: 'dashed',
+        marginTop: 4,
+    },
+    addPhotosText: {
+        fontSize: 13,
+        fontWeight: '700',
+    },
+    footer: {
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        paddingHorizontal: 16,
+        paddingTop: 12,
+        borderTopWidth: 1,
+    },
+    nextButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 14,
+        borderRadius: 16,
+        gap: 6,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.15,
+        shadowRadius: 8,
+        elevation: 4,
+    },
+    nextButtonText: {
+        color: '#ffffffff',
+        fontSize: 15,
+        fontWeight: '800',
+    },
 });

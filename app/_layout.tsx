@@ -50,8 +50,13 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     if (loading || isProfileChecking) return;
 
     const inAuthGroup = segments[0] === '(auth)';
-    // Root '/' has 0 segments. 'gym' and 'auth' callback are public.
-    const isPublicRoute = (segments as any).length === 0 || segments[0] === 'gym' || (segments[0] as string) === 'auth';
+    // Root '/' has 0 segments. 'auth' callback and the exact gym profile view
+    // (/gym/:id) are public. Sub-routes like /gym/:id/edit and /gym/:id/review
+    // require login.
+    const isPublicRoute =
+      (segments as any).length === 0 ||
+      segments[0] === 'auth' ||
+      (segments[0] === 'gym' && (segments as any).length === 2);
 
     if (!user) {
       // Not logged in
@@ -67,7 +72,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
         // For now, simple guard:
         router.replace('/(auth)/login');
       }
-    } else if (isProfileComplete === false) {
+    } else if (isProfileComplete === false && !isPublicRoute) {
       // Logged in but profile incomplete -> force onboarding
       if (segments[1] !== 'onboarding') {
         router.replace('/(auth)/onboarding');

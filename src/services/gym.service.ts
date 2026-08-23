@@ -9,15 +9,26 @@ export const GymService = {
                 *,
                 amenities:gym_amenities(*),
                 plans:gym_plans(*),
-                classes:gym_classes(*),
+                classes:gym_classes(*, instructor:profiles!instructor_id(full_name, avatar_url)),
                 reviews:gym_reviews(*, user:profiles(full_name, avatar_url))
             `)
             .eq('id', gymId)
+            .order('created_at', { referencedTable: 'gym_reviews', ascending: false })
+            .limit(50, { referencedTable: 'gym_reviews' })
             .single();
 
         return { data, error };
     },
 
+    async getNearbyGyms(limit = 10) {
+        const { data, error } = await supabase
+            .from('gyms')
+            .select('*')
+            .order('rating', { ascending: false })
+            .limit(limit);
+
+        return { data: data || [], error };
+    },
     async searchGyms(query: string) {
         if (query.length > 100) {
             return { data: [], error: new Error('Query too long') };
@@ -102,16 +113,6 @@ export const GymService = {
             .single();
 
         return { booking: data, error };
-    },
-
-    async getNearbyGyms(limit = 10) {
-        const { data, error } = await supabase
-            .from('gyms')
-            .select('*')
-            .order('rating', { ascending: false }) // Fallback to rating if geoloc not implemented
-            .limit(limit);
-
-        return { data, error };
     },
 
     async getMyGyms() {
@@ -213,12 +214,12 @@ export const GymService = {
                     logoUrl: formData.logoUrl || existingConfig.logoUrl || '',
                     followers: formData.followers || existingConfig.followers || '0',
                     access: formData.hours || existingConfig.access || '24/7',
-                    gallery: formData.gallery?.length ? formData.gallery : existingConfig.gallery || [],
-                    trainers: formData.trainers?.length ? formData.trainers : existingConfig.trainers || [],
-                    equipment: formData.equipment?.length ? formData.equipment : existingConfig.equipment || [],
-                    classes: formData.classes?.length ? formData.classes : existingConfig.classes || [],
-                    faqs: formData.faqs?.length ? formData.faqs : existingConfig.faqs || [],
-                    events: formData.events?.length ? formData.events : existingConfig.events || [],
+                    gallery: formData.gallery !== undefined ? formData.gallery : existingConfig.gallery || [],
+                    trainers: formData.trainers !== undefined ? formData.trainers : existingConfig.trainers || [],
+                    equipment: formData.equipment !== undefined ? formData.equipment : existingConfig.equipment || [],
+                    classes: formData.classes !== undefined ? formData.classes : existingConfig.classes || [],
+                    faqs: formData.faqs !== undefined ? formData.faqs : existingConfig.faqs || [],
+                    events: formData.events !== undefined ? formData.events : existingConfig.events || [],
                     contact: {
                         phone: formData.contactPhone,
                         email: formData.contactEmail,
@@ -234,28 +235,53 @@ export const GymService = {
 
         if (gymError) return { error: gymError };
 
-        // 2. Refresh amenities (only when the wizard provided them)
-        if (formData.amenities?.length) {
-            await supabase.from('gym_amenities').delete().eq('gym_id', gymId);
-            await supabase.from('gym_amenities').insert(
-                formData.amenities.map((a: string) => ({
-                    gym_id: gymId,
-                    name: a
-                }))
-            );
+        // 2. Refresh amenities (whenever the field was provided, including empty
+        //    arrays so removing all amenities actually persists)
+        if (formData.amenities !== undefined) {
+            const { error: deleteError } = await supabase
+                .from('gym_amenities')
+                .delete()
+                .eq('gym_id', gymId);
+            if (deleteError) console.error('Error clearing amenities:', deleteError);
+
+            if (formData.amenities.length > 0) {
+                const { error: insertError } = await supabase.from('gym_amenities').insert(
+                    formData.amenities.map((a: string) => ({
+                        gym_id: gymId,
+                        name: a
+                    }))
+                );
+                if (insertError) {
+                    console.error('Error saving amenities:', insertError);
+                    return { data: gym, error: insertError };
+                }
+            }
+            if (deleteError) return { data: gym, error: deleteError };
         }
 
-        // 3. Refresh plans (only when the wizard provided them)
-        if (formData.pricing?.length) {
-            await supabase.from('gym_plans').delete().eq('gym_id', gymId);
-            const plans = formData.pricing.map(p => ({
-                gym_id: gymId,
-                name: p.name,
-                price: parseFloat(String(p.price).replace('$', '')) || 0,
-                features: p.period || 'month'
-            }));
-            const { error: plansError } = await supabase.from('gym_plans').insert(plans);
-            if (plansError) console.error('Error updating plans:', plansError);
+        // 3. Refresh plans (whenever the field was provided, including empty
+        //    arrays so removing all plans actually persists)
+        if (formData.pricing !== undefined) {
+            const { error: deleteError } = await supabase
+                .from('gym_plans')
+                .delete()
+                .eq('gym_id', gymId);
+            if (deleteError) console.error('Error clearing plans:', deleteError);
+
+            if (formData.pricing.length > 0) {
+                const plans = formData.pricing.map(p => ({
+                    gym_id: gymId,
+                    name: p.name,
+                    price: parseFloat(String(p.price).replace('$', '')) || 0,
+                    features: p.period || 'month'
+                }));
+                const { error: plansError } = await supabase.from('gym_plans').insert(plans);
+                if (plansError) {
+                    console.error('Error updating plans:', plansError);
+                    return { data: gym, error: plansError };
+                }
+            }
+            if (deleteError) return { data: gym, error: deleteError };
         }
 
         return { data: gym, error: null };
@@ -265,39 +291,19 @@ export const GymService = {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return { error: new Error('User not authenticated') };
 
-        // 1. Insert the review
-        const { data: review, error: reviewError } = await supabase
+        // Upsert: one review per user per gym (re-submitting updates it).
+        // gyms.rating is recalculated by the trg_recalc_gym_rating DB trigger,
+        // so no client-side update is needed here.
+        const { data: review, error } = await supabase
             .from('gym_reviews')
-            .insert({
-                gym_id: gymId,
-                user_id: user.id,
-                rating,
-                content
-            })
+            .upsert(
+                { gym_id: gymId, user_id: user.id, rating, content },
+                { onConflict: 'gym_id,user_id' }
+            )
             .select()
             .single();
 
-        if (reviewError) return { error: reviewError };
-
-        // 2. Recalculate average rating for the gym
-        const { data: reviews } = await supabase
-            .from('gym_reviews')
-            .select('rating')
-            .eq('gym_id', gymId);
-
-        if (reviews && reviews.length > 0) {
-            const avg = reviews.reduce((acc, r) => acc + (r.rating || 0), 0) / reviews.length;
-
-            // 3. Update the gyms table with the new average
-            const { error: updateError } = await supabase
-                .from('gyms')
-                .update({ rating: Number(avg.toFixed(1)) })
-                .eq('id', gymId);
-
-            if (updateError) return { error: updateError };
-        }
-
-        return { data: review, error: null };
+        return { data: review, error };
     },
 
     async deleteGym(gymId: string) {
@@ -386,19 +392,26 @@ export const GymService = {
     },
 
     async updateConfig(gymId: string, partial: Record<string, any>) {
-        const { data: existing } = await supabase
-            .from('gyms')
-            .select('config')
-            .eq('id', gymId)
-            .maybeSingle();
+        try {
+            const { data: existing, error: fetchError } = await supabase
+                .from('gyms')
+                .select('config')
+                .eq('id', gymId)
+                .maybeSingle();
 
-        const { data, error } = await supabase
-            .from('gyms')
-            .update({ config: { ...(existing?.config || {}), ...partial } })
-            .eq('id', gymId)
-            .select()
-            .single();
-        return { data, error };
+            if (fetchError) return { data: null, error: fetchError };
+
+            const merged = { ...(existing?.config || {}), ...partial };
+            const { data, error } = await supabase
+                .from('gyms')
+                .update({ config: merged })
+                .eq('id', gymId)
+                .select()
+                .single();
+            return { data, error };
+        } catch (err: any) {
+            return { data: null, error: err };
+        }
     },
 
     // ========== FOLLOW METHODS ==========
@@ -408,7 +421,7 @@ export const GymService = {
 
         const { error } = await supabase
             .from('gym_followers')
-            .insert({ gym_id: gymId, user_id: user.id });
+            .upsert({ gym_id: gymId, user_id: user.id });
 
         return { error };
     },
@@ -456,7 +469,10 @@ export const GymService = {
 
         const { data, error } = await supabase
             .from('gym_members')
-            .insert({ gym_id: gymId, user_id: user.id, status: 'pending', role: 'member' })
+            .upsert(
+                { gym_id: gymId, user_id: user.id, status: 'pending', role: 'member' },
+                { onConflict: 'gym_id,user_id' }
+            )
             .select()
             .single();
 
@@ -538,9 +554,14 @@ export const GymService = {
     },
 
     // ========== OWNERSHIP CHECK ==========
-    async isGymOwner(gymId: string) {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return { isOwner: false };
+    async isGymOwner(gymId: string, knownOwnerId?: string) {
+        const { data: { session } } = await supabase.auth.getSession();
+        const currentUserId = session?.user?.id;
+        if (!currentUserId) return { isOwner: false };
+
+        if (knownOwnerId !== undefined) {
+            return { isOwner: knownOwnerId === currentUserId };
+        }
 
         const { data } = await supabase
             .from('gyms')
@@ -548,6 +569,6 @@ export const GymService = {
             .eq('id', gymId)
             .single();
 
-        return { isOwner: data?.owner_id === user.id };
+        return { isOwner: data?.owner_id === currentUserId };
     }
 };
