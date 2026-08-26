@@ -1,4 +1,5 @@
 import { supabase } from '@/services/client';
+import { FitnessService } from '@/services/fitness.service';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert } from 'react-native';
@@ -26,18 +27,17 @@ export function useLogWorkoutPage() {
 
     const [title, setTitle] = useState('');
     const [type, setType] = useState('Strength Training');
-    const [duration, setDuration] = useState('');
-    const [calories, setCalories] = useState('');
+    const [duration, setDuration] = useState('45');
+    const [calories, setCalories] = useState('300');
     const [notes, setNotes] = useState('');
     const [exercises, setExercises] = useState<ExerciseSummary[]>([INITIAL_EXERCISE]);
-    const [isSaving, setIsSaving] = useState(false);
+    const [loading, setLoading] = useState(false);
 
     const handleAddExercise = () => {
-        setExercises([...exercises, {
-            ...INITIAL_EXERCISE,
-            id: Date.now().toString(),
-            unit: 'lbs'
-        }]);
+        setExercises(prev => [
+            ...prev,
+            { id: Date.now().toString(), name: '', sets: '', reps: '', weight: '', unit: 'lbs' }
+        ]);
     };
 
     const updateExercise = (id: string, field: keyof ExerciseSummary, value: string) => {
@@ -51,79 +51,73 @@ export function useLogWorkoutPage() {
     };
 
     const handleSave = async () => {
-        if (isSaving) return;
+        if (loading) return;
+        setLoading(true);
+
         try {
-            setIsSaving(true);
             const { data: { user } } = await supabase.auth.getUser();
             if (!user) {
-                Alert.alert("Authentication Required", "Please log in to save your workout.");
+                Alert.alert('Error', 'User not authenticated');
                 return;
             }
 
             const validExercises = exercises.filter(e => e.name.trim().length > 0);
-            if (validExercises.length === 0 && !title.trim()) {
-                Alert.alert("Incomplete Workout", "Please add at least a title or one exercise.");
+            if (validExercises.length === 0) {
+                Alert.alert('No Exercises', 'Please add at least one exercise.');
                 return;
             }
 
-            const workoutTitle = title.trim() || type || 'Workout';
+            const workoutTitle = title.trim() || 'Workout Session';
             const durationMins = parseInt(duration) || 45;
+            const caloriesBurned = parseFloat(calories) || 0;
 
-            // 1. Insert workout_sessions
-            const { data: session, error: sessionError } = await supabase
-                .from('workout_sessions')
-                .insert({
-                    user_id: user.id,
-                    title: workoutTitle,
-                    started_at: new Date(Date.now() - durationMins * 60 * 1000).toISOString(),
-                    ended_at: new Date().toISOString()
-                })
-                .select()
-                .single();
+            // 1. Start session via FitnessService
+            const { session, error: sessionError } = await FitnessService.startSession(
+                user.id,
+                workoutTitle,
+                undefined,
+                caloriesBurned,
+                'Strength'
+            );
 
-            if (sessionError) throw sessionError;
+            if (sessionError || !session?.id) throw sessionError || new Error('Failed to create session');
 
-            // 2. Insert exercise logs and sets
+            // 2. Insert exercises & sets via FitnessService
             for (const ex of validExercises) {
-                const { data: exLog, error: exLogError } = await supabase
-                    .from('exercise_logs')
-                    .insert({
-                        session_id: session.id,
-                        exercise_name: ex.name.trim()
-                    })
-                    .select()
-                    .single();
+                const { log, error: exLogError } = await FitnessService.logExercise(
+                    session.id,
+                    ex.name.trim()
+                );
 
-                if (exLogError) {
+                if (exLogError || !log?.id) {
                     console.error('Failed to log exercise:', exLogError);
                     continue;
                 }
 
                 const numSets = parseInt(ex.sets) || 3;
                 const repsCount = parseInt(ex.reps) || 10;
-                const weightKg = ex.unit === 'lbs'
-                    ? (parseFloat(ex.weight) || 0) * 0.453592
-                    : (parseFloat(ex.weight) || 0);
+                let weightVal = parseFloat(ex.weight) || 0;
+                if (ex.unit === 'lbs') {
+                    weightVal = Math.round(weightVal * 0.453592 * 10) / 10;
+                }
 
                 const setsToInsert = [];
                 for (let s = 1; s <= numSets; s++) {
                     setsToInsert.push({
-                        exercise_log_id: exLog.id,
-                        set_number: s,
+                        weight: weightVal,
                         reps: repsCount,
-                        weight_kg: weightKg,
-                        is_pr: false
                     });
                 }
 
                 if (setsToInsert.length > 0) {
-                    await supabase.from('sets').insert(setsToInsert);
+                    await FitnessService.saveSets(log.id, setsToInsert);
                 }
             }
 
+            await FitnessService.finishSession(session.id, `${durationMins} mins`);
+
             // 3. Update calories in daily_metrics if provided
-            const burned = parseFloat(calories);
-            if (!isNaN(burned) && burned > 0) {
+            if (caloriesBurned > 0) {
                 const today = new Date().toISOString().split('T')[0];
                 const { data: existingMetric } = await supabase
                     .from('daily_metrics')
@@ -135,7 +129,7 @@ export function useLogWorkoutPage() {
                 await supabase.from('daily_metrics').upsert({
                     user_id: user.id,
                     log_date: today,
-                    calories_burned: (existingMetric?.calories_burned || 0) + burned
+                    calories_burned: (existingMetric?.calories_burned || 0) + caloriesBurned
                 }, { onConflict: 'user_id,log_date' });
             }
 
@@ -146,7 +140,7 @@ export function useLogWorkoutPage() {
             console.error('Save workout error:', err);
             Alert.alert("Error", err.message || "Failed to save workout");
         } finally {
-            setIsSaving(false);
+            setLoading(false);
         }
     };
 
@@ -162,7 +156,8 @@ export function useLogWorkoutPage() {
         notes,
         setNotes,
         exercises,
-        isSaving,
+        loading,
+        isSaving: loading,
         handleAddExercise,
         updateExercise,
         removeExercise,

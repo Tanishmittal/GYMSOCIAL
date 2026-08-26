@@ -15,6 +15,7 @@ interface Set {
 interface Exercise {
     id: string;
     name: string;
+    restSeconds?: number;
     sets: Set[];
 }
 
@@ -62,9 +63,12 @@ export function useWorkoutPlayerPage() {
                                 });
                             }
 
+                            const restSecs = re.rest_seconds || re.exercise?.rest_seconds || 60;
+
                             return {
                                 id: re.exercise_id || `re-${idx}`,
                                 name: re.exercise?.name || `Exercise ${idx + 1}`,
+                                restSeconds: restSecs,
                                 sets: setsArray
                             };
                         });
@@ -143,12 +147,53 @@ export function useWorkoutPlayerPage() {
                     const willComplete = !s.isCompleted;
                     if (willComplete) {
                         setIsResting(true);
-                        setRestSeconds(60);
+                        setRestSeconds((ex as any).restSeconds || 60);
                     }
                     return { ...s, isCompleted: willComplete };
                 })
             };
         }));
+    };
+
+    const updateSetWeight = (exerciseId: string, setId: string, weight: string) => {
+        setExercises(prev => prev.map(ex => ex.id === exerciseId ? {
+            ...ex,
+            sets: ex.sets.map(s => s.id === setId ? { ...s, weight } : s)
+        } : ex));
+    };
+
+    const updateSetReps = (exerciseId: string, setId: string, reps: string) => {
+        setExercises(prev => prev.map(ex => ex.id === exerciseId ? {
+            ...ex,
+            sets: ex.sets.map(s => s.id === setId ? { ...s, reps } : s)
+        } : ex));
+    };
+
+    const addSet = (exerciseId: string) => {
+        setExercises(prev => prev.map(ex => {
+            if (ex.id !== exerciseId) return ex;
+            const lastSet = ex.sets[ex.sets.length - 1];
+            const newSet: Set = {
+                id: `${exerciseId}-${Date.now()}`,
+                weight: lastSet ? lastSet.weight : '50',
+                reps: lastSet ? lastSet.reps : '10',
+                isCompleted: false
+            };
+            return { ...ex, sets: [...ex.sets, newSet] };
+        }));
+    };
+
+    const addExercise = (name: string = 'New Exercise') => {
+        const newEx: Exercise = {
+            id: `custom-${Date.now()}`,
+            name,
+            sets: [
+                { id: `c-${Date.now()}-1`, weight: '50', reps: '10', isCompleted: false },
+                { id: `c-${Date.now()}-2`, weight: '50', reps: '10', isCompleted: false },
+                { id: `c-${Date.now()}-3`, weight: '50', reps: '10', isCompleted: false },
+            ]
+        };
+        setExercises(prev => [...prev, newEx]);
     };
 
     const handleFinish = () => {
@@ -189,7 +234,6 @@ export function useWorkoutPlayerPage() {
                                                     completedSets.map(s => ({
                                                         weight: parseFloat(s.weight) || 0,
                                                         reps: parseInt(s.reps) || 0,
-                                                        isPR: false
                                                     }))
                                                 );
                                             }
@@ -210,6 +254,33 @@ export function useWorkoutPlayerPage() {
         );
     };
 
+    const handlePause = () => {
+        Alert.alert(
+            "Pause Session",
+            "What would you like to do with your active workout session?",
+            [
+                { text: "Resume Workout", style: "cancel" },
+                {
+                    text: "Finish & Save",
+                    onPress: () => {
+                        // Call finish logic directly
+                        const completedSetsCount = exercises.reduce((acc, ex) => acc + ex.sets.filter(s => s.isCompleted).length, 0);
+                        if (completedSetsCount === 0) {
+                            Alert.alert("No Completed Sets", "Complete at least one set to finish and save.");
+                            return;
+                        }
+                        handleFinish();
+                    }
+                },
+                {
+                    text: "Discard Workout",
+                    style: "destructive",
+                    onPress: () => router.back()
+                }
+            ]
+        );
+    };
+
     return {
         title,
         seconds,
@@ -218,7 +289,12 @@ export function useWorkoutPlayerPage() {
         setIsResting,
         restSeconds,
         toggleSet,
+        updateSetWeight,
+        updateSetReps,
+        addSet,
+        addExercise,
         handleFinish,
-        handleBack: () => router.back(),
+        handlePause,
+        handleBack: handlePause,
     };
 }

@@ -22,6 +22,10 @@ export function WorkoutPlayerPage() {
         setIsResting,
         restSeconds,
         toggleSet,
+        updateSetWeight,
+        updateSetReps,
+        addSet,
+        addExercise,
         handleFinish,
         handleBack,
     } = useWorkoutPlayerPage();
@@ -48,18 +52,20 @@ export function WorkoutPlayerPage() {
                 </TouchableOpacity>
             </View>
 
+            {/* Rest Timer Banner */}
             {isResting && (
-                <View style={[styles.restOverlay, { backgroundColor: 'rgba(46, 144, 250, 0.1)' }]}>
-                    <IconSymbol name="timer" size={20} color={accentColor} />
-                    <ThemedText style={[styles.restText, { color: accentColor }]}>
+                <View style={[styles.restOverlay, { backgroundColor: 'rgba(18, 183, 106, 0.1)' }]}>
+                    <IconSymbol name="timer" size={16} color={successColor} />
+                    <ThemedText style={[styles.restText, { color: successColor }]}>
                         Rest Timer: {formatTime(restSeconds)}
                     </ThemedText>
                     <TouchableOpacity onPress={() => setIsResting(false)}>
-                        <ThemedText style={[styles.skipRest, { color: secondaryColor }]}>Skip</ThemedText>
+                        <ThemedText style={[styles.skipRest, { color: successColor }]}>Skip</ThemedText>
                     </TouchableOpacity>
                 </View>
             )}
 
+            {/* Exercise List */}
             <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
                 {exercises.map((exercise) => (
                     <View key={exercise.id} style={styles.exerciseSection}>
@@ -68,7 +74,7 @@ export function WorkoutPlayerPage() {
                         <View style={styles.setContainer}>
                             <View style={styles.setLabels}>
                                 <ThemedText style={[styles.label, { color: secondaryColor }]}>SET</ThemedText>
-                                <ThemedText style={[styles.label, { color: secondaryColor, flex: 1, textAlign: 'center' }]}>LBS</ThemedText>
+                                <ThemedText style={[styles.label, { color: secondaryColor, flex: 1, textAlign: 'center' }]}>KG</ThemedText>
                                 <ThemedText style={[styles.label, { color: secondaryColor, flex: 1, textAlign: 'center' }]}>REPS</ThemedText>
                                 <View style={{ width: 44 }} />
                             </View>
@@ -85,11 +91,13 @@ export function WorkoutPlayerPage() {
                                     <TextInput
                                         style={[styles.setInput, { color: secondaryColor }]}
                                         value={set.weight}
+                                        onChangeText={(val) => updateSetWeight(exercise.id, set.id, val)}
                                         keyboardType="numeric"
                                     />
                                     <TextInput
                                         style={[styles.setInput, { color: secondaryColor }]}
                                         value={set.reps}
+                                        onChangeText={(val) => updateSetReps(exercise.id, set.id, val)}
                                         keyboardType="numeric"
                                     />
                                     <TouchableOpacity
@@ -108,7 +116,7 @@ export function WorkoutPlayerPage() {
                                 </View>
                             ))}
 
-                            <TouchableOpacity style={styles.addSetButton}>
+                            <TouchableOpacity style={styles.addSetButton} onPress={() => addSet(exercise.id)}>
                                 <IconSymbol name="plus" size={16} color={accentColor} />
                                 <ThemedText style={[styles.addSetText, { color: accentColor }]}>Add Set</ThemedText>
                             </TouchableOpacity>
@@ -118,7 +126,7 @@ export function WorkoutPlayerPage() {
             </ScrollView>
 
             <View style={[styles.footer, { paddingBottom: insets.bottom + 20, borderTopColor: borderColor }]}>
-                <TouchableOpacity style={styles.footerAction}>
+                <TouchableOpacity style={styles.footerAction} onPress={() => addExercise('New Exercise')}>
                     <IconSymbol name="plus.circle.fill" size={24} color={accentColor} />
                     <ThemedText style={styles.footerLabel}>Add Exercise</ThemedText>
                 </TouchableOpacity>

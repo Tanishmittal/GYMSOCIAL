@@ -36,7 +36,9 @@ export function LogNutritionPage() {
         setWaterGlasses,
         meals,
         stats,
+        macroTargets,
         remainingCals,
+        handleDeleteMeal,
         handleDone,
         refreshMeals,
     } = useLogNutritionPage();
@@ -73,9 +75,9 @@ export function LogNutritionPage() {
                         </View>
 
                         <View style={styles.macrosList}>
-                            <MacroItem label="Protein" value={stats.protein.toString()} target={NUTRITION_DEFAULTS.targetProtein.toString()} unit="g" color="#F04438" />
-                            <MacroItem label="Carbs" value={stats.carbs.toString()} target={NUTRITION_DEFAULTS.targetCarbs.toString()} unit="g" color="#12B76A" />
-                            <MacroItem label="Fats" value={stats.fats.toString()} target={NUTRITION_DEFAULTS.targetFats.toString()} unit="g" color="#FDB022" />
+                            <MacroItem label="Protein" value={stats.protein.toString()} target={(macroTargets?.protein || 150).toString()} unit="g" color="#F04438" />
+                            <MacroItem label="Carbs" value={stats.carbs.toString()} target={(macroTargets?.carbs || 200).toString()} unit="g" color="#12B76A" />
+                            <MacroItem label="Fats" value={stats.fats.toString()} target={(macroTargets?.fats || 60).toString()} unit="g" color="#FDB022" />
                         </View>
                     </View>
                 </View>
@@ -117,11 +119,19 @@ export function LogNutritionPage() {
                                 {mealItems.length > 0 ? (
                                     mealItems.map((item) => (
                                         <View key={item.id} style={[styles.mealItem, { borderBottomColor: borderColor }]}>
-                                            <View>
+                                            <View style={{ flex: 1 }}>
                                                 <ThemedText style={styles.mealName}>{item.name}</ThemedText>
                                                 <ThemedText style={styles.mealMeta}>{item.protein}g Protein</ThemedText>
                                             </View>
-                                            <ThemedText style={styles.mealCals}>{item.calories} kcal</ThemedText>
+                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                                                <ThemedText style={styles.mealCals}>{item.calories} kcal</ThemedText>
+                                                <TouchableOpacity
+                                                    onPress={() => handleDeleteMeal(item.id)}
+                                                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                                >
+                                                    <IconSymbol name="xmark" size={16} color="#F04438" />
+                                                </TouchableOpacity>
+                                            </View>
                                         </View>
                                     ))
                                 ) : (

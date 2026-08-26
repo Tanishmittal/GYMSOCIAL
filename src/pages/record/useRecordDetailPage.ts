@@ -1,5 +1,6 @@
 import { useAuth } from '@/services/auth-context';
 import { supabase } from '@/services/client';
+import { FitnessService } from '@/services/fitness.service';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 
@@ -18,6 +19,21 @@ export function useRecordDetailPage() {
             try {
                 const exerciseName = typeof name === 'string' ? name : 'Bench Press';
 
+                if (exerciseName.toLowerCase().includes('weight') || exerciseName.toLowerCase().includes('body')) {
+                    const { data: weightLogs } = await FitnessService.getBodyWeightHistory(user.id);
+                    if (weightLogs && weightLogs.length > 0) {
+                        const formattedWeight = weightLogs.map((w: any) => ({
+                            date: new Date(w.logged_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+                            weightVal: Math.round(w.weight_kg * 2.20462),
+                            weight: `${Math.round(w.weight_kg * 2.20462)} lbs (${w.weight_kg} kg)`,
+                            volume: `Weigh-in`,
+                            pr: false
+                        })).reverse();
+                        setHistory(formattedWeight);
+                        return;
+                    }
+                }
+
                 const { data } = await supabase
                     .from('exercise_logs')
                     .select(`
@@ -25,7 +41,7 @@ export function useRecordDetailPage() {
                         exercise_name,
                         created_at,
                         session:workout_sessions!session_id(user_id, started_at),
-                        sets(weight_kg, reps, is_pr)
+                        sets(weight, reps, is_pr)
                     `)
                     .ilike('exercise_name', `%${exerciseName}%`)
                     .order('created_at', { ascending: false });
@@ -39,7 +55,7 @@ export function useRecordDetailPage() {
                     const sets = log.sets || [];
                     // Convert kg to lbs for display
                     const setsLbs = sets.map((s: any) => ({
-                        weight: Math.round((s.weight_kg || 0) * 2.20462),
+                        weight: Math.round((s.weight || 0) * 2.20462),
                         reps: s.reps || 0,
                         is_pr: s.is_pr || false
                     }));

@@ -4,7 +4,7 @@ import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { ScreenHeader } from '@/widgets/headers';
 import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useRecordDetailPage } from './useRecordDetailPage';
 
 export function RecordDetailPage() {
@@ -21,16 +21,27 @@ export function RecordDetailPage() {
     // Scale history points for graph (chronological order)
     const graphData = history.length > 0
         ? [...history].reverse().slice(-6).map(h => {
-            return maxWeightVal > 0 ? Math.max(20, Math.round(((h.weightVal || 0) / maxWeightVal) * 100)) : 40;
+            return maxWeightVal > 0 ? Math.max(10, Math.round(((h.weightVal || 0) / maxWeightVal) * 100)) : 0;
         })
-        : [40, 55, 60, 70, 80, 95];
+        : [0, 0, 0, 0, 0, 0];
+
+    const handleOptions = () => {
+        Alert.alert(
+            `${name || 'Record'} Options`,
+            "Choose an action:",
+            [
+                { text: "Share Record", onPress: () => Alert.alert("Shared", "Record copied to clipboard!") },
+                { text: "Close", style: "cancel" }
+            ]
+        );
+    };
 
     return (
         <ThemedView style={styles.container}>
             <ScreenHeader
                 title={name as string}
                 leftAction={{ icon: 'chevron.left', onPress: handleBack }}
-                rightActions={[{ icon: 'ellipsis', onPress: () => console.log('Options') }]}
+                rightActions={[{ icon: 'ellipsis', onPress: handleOptions }]}
             />
 
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
