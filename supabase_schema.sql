@@ -337,8 +337,10 @@ create trigger on_auth_user_created
 create table public.user_goals (
     id uuid default uuid_generate_v4() primary key,
     user_id uuid references public.profiles(id) not null,
+    title text,
     goal_type text not null, -- 'strength', 'weight', 'muscle'
     exercise_name text, -- for strength goals
+    start_value float default 0,
     target_value float not null,
     current_value float default 0,
     unit text, -- 'lbs', 'kg', '%', etc.
