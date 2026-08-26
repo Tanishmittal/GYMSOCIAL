@@ -3,7 +3,7 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { FitnessService } from '@/services/fitness.service';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, TextInput, TouchableOpacity, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, StyleSheet, TextInput, TouchableOpacity, useColorScheme, View } from 'react-native';
 
 interface GoalUpdateModalProps {
     visible: boolean;
@@ -34,11 +34,16 @@ export function GoalUpdateModal({ visible, goal, onClose, onUpdate }: GoalUpdate
     const handleUpdate = async () => {
         if (!goal) return;
         const numValue = parseFloat(value);
-        if (isNaN(numValue)) return;
+        if (isNaN(numValue)) {
+            Alert.alert('Invalid Input', 'Please enter a valid numeric value.');
+            return;
+        }
 
         setLoading(true);
         const { error } = await FitnessService.updateGoalProgress(goal.id, numValue);
-        if (!error) {
+        if (error) {
+            Alert.alert('Error', error.message || 'Failed to update goal progress');
+        } else {
             onUpdate();
             onClose();
         }

@@ -2,6 +2,7 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { FitnessService } from '@/services/fitness.service';
 import { ProfileService } from '@/services/profile.service';
 import React, { useEffect, useState } from 'react';
 import {
@@ -10,6 +11,7 @@ import {
     Modal,
     Platform,
     Pressable,
+    ScrollView,
     StyleSheet,
     TextInput,
     TouchableOpacity,
@@ -64,12 +66,18 @@ export function VitalSignCard({
     const [weight, setWeight] = useState('');
     const [height, setHeight] = useState('');
     const [age, setAge] = useState('');
+    const [gender, setGender] = useState<'male' | 'female'>('male');
+    const [activityLevel, setActivityLevel] = useState<string>('moderate');
+    const [fitnessGoal, setFitnessGoal] = useState<string>('maintenance');
 
     useEffect(() => {
         if (profile) {
             setWeight(profile.weight ? String(profile.weight) : '');
             setHeight(profile.height ? String(profile.height) : '');
             setAge(profile.age ? String(profile.age) : '');
+            setGender(profile.gender || 'male');
+            setActivityLevel(profile.activityLevel || 'moderate');
+            setFitnessGoal(profile.fitnessGoal || 'maintenance');
         }
     }, [profile]);
 
@@ -114,13 +122,20 @@ export function VitalSignCard({
         if (!profile?.id) return;
         setSaving(true);
         try {
+            const newWeight = parseFloat(weight);
             const updates = {
-                weight: parseFloat(weight) || profile.weight,
+                weight: newWeight || profile.weight,
                 height: parseFloat(height) || profile.height,
                 age: parseInt(age) || profile.age,
+                gender,
+                activityLevel,
+                fitnessGoal,
             };
             const { error } = await ProfileService.updateProfile(profile.id, updates as any);
             if (!error) {
+                if (newWeight && newWeight > 0) {
+                    await FitnessService.addBodyWeightLog(profile.id, newWeight);
+                }
                 setModalVisible(false);
                 if (onUpdate) onUpdate();
             }
@@ -275,7 +290,7 @@ export function VitalSignCard({
                             >
                                 <IconSymbol name="minus" size={10} color={waterMl <= 0 ? secondaryText : '#F04438'} />
                                 <ThemedText style={[styles.waterActionText, { color: waterMl <= 0 ? secondaryText : '#F04438' }]}>
-                                    -250ml
+                                    250ml
                                 </ThemedText>
                             </TouchableOpacity>
                         )}
@@ -291,7 +306,7 @@ export function VitalSignCard({
                             >
                                 <IconSymbol name="plus" size={10} color="#2E90FA" />
                                 <ThemedText style={[styles.waterActionText, { color: '#2E90FA' }]}>
-                                    +250ml
+                                    250ml
                                 </ThemedText>
                             </TouchableOpacity>
                         )}
@@ -338,7 +353,7 @@ export function VitalSignCard({
                         </View>
 
                         {/* Form Inputs */}
-                        <View style={styles.formContainer}>
+                        <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }} contentContainerStyle={styles.formContainer}>
                             {/* Weight */}
                             <View style={styles.inputGroup}>
                                 <ThemedText style={styles.inputLabel}>BODY WEIGHT</ThemedText>
@@ -390,6 +405,83 @@ export function VitalSignCard({
                                 </View>
                             </View>
 
+                            {/* Gender */}
+                            <View style={styles.inputGroup}>
+                                <ThemedText style={styles.inputLabel}>GENDER</ThemedText>
+                                <View style={{ flexDirection: 'row', gap: 8 }}>
+                                    {(['male', 'female'] as const).map((g) => (
+                                        <TouchableOpacity
+                                            key={g}
+                                            style={[
+                                                styles.chipOption,
+                                                { flex: 1, backgroundColor: isDark ? '#1C1C1E' : '#F9FAFB', borderColor },
+                                                gender === g && { borderColor: primaryColor, backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)' }
+                                            ]}
+                                            onPress={() => setGender(g)}
+                                        >
+                                            <ThemedText style={[styles.chipText, gender === g && { color: primaryColor, fontWeight: '700' }]}>
+                                                {g.toUpperCase()}
+                                            </ThemedText>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                            </View>
+
+                            {/* Activity Level */}
+                            <View style={styles.inputGroup}>
+                                <ThemedText style={styles.inputLabel}>ACTIVITY LEVEL</ThemedText>
+                                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                                    {[
+                                        { id: 'sedentary', label: 'Sedentary' },
+                                        { id: 'light', label: 'Light' },
+                                        { id: 'moderate', label: 'Moderate' },
+                                        { id: 'active', label: 'Active' },
+                                        { id: 'very_active', label: 'Very Active' },
+                                    ].map((item) => (
+                                        <TouchableOpacity
+                                            key={item.id}
+                                            style={[
+                                                styles.chipOption,
+                                                { backgroundColor: isDark ? '#1C1C1E' : '#F9FAFB', borderColor },
+                                                activityLevel === item.id && { borderColor: primaryColor, backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)' }
+                                            ]}
+                                            onPress={() => setActivityLevel(item.id)}
+                                        >
+                                            <ThemedText style={[styles.chipText, activityLevel === item.id && { color: primaryColor, fontWeight: '700' }]}>
+                                                {item.label}
+                                            </ThemedText>
+                                        </TouchableOpacity>
+                                    ))}
+                                </ScrollView>
+                            </View>
+
+                            {/* Fitness Goal */}
+                            <View style={styles.inputGroup}>
+                                <ThemedText style={styles.inputLabel}>FITNESS GOAL</ThemedText>
+                                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                                    {[
+                                        { id: 'fat_loss', label: 'Fat Loss' },
+                                        { id: 'muscle_gain', label: 'Muscle Gain' },
+                                        { id: 'strength', label: 'Strength' },
+                                        { id: 'maintenance', label: 'Maintenance' },
+                                    ].map((item) => (
+                                        <TouchableOpacity
+                                            key={item.id}
+                                            style={[
+                                                styles.chipOption,
+                                                { backgroundColor: isDark ? '#1C1C1E' : '#F9FAFB', borderColor },
+                                                fitnessGoal === item.id && { borderColor: primaryColor, backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)' }
+                                            ]}
+                                            onPress={() => setFitnessGoal(item.id)}
+                                        >
+                                            <ThemedText style={[styles.chipText, fitnessGoal === item.id && { color: primaryColor, fontWeight: '700' }]}>
+                                                {item.label}
+                                            </ThemedText>
+                                        </TouchableOpacity>
+                                    ))}
+                                </ScrollView>
+                            </View>
+
                             {/* Live BMI Preview Card */}
                             <View style={[styles.bmiPreviewCard, { backgroundColor: isDark ? '#1C1C1E' : '#F2F4F7' }]}>
                                 <ThemedText style={{ fontSize: 13, fontWeight: '700' }}>Calculated BMI</ThemedText>
@@ -413,7 +505,7 @@ export function VitalSignCard({
                                     </ThemedText>
                                 )}
                             </TouchableOpacity>
-                        </View>
+                        </ScrollView>
                     </View>
                 </KeyboardAvoidingView>
             </Modal>
@@ -738,5 +830,17 @@ const styles = StyleSheet.create({
     saveBtnText: {
         fontSize: 15,
         fontWeight: '800',
+    },
+    chipOption: {
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 12,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    chipText: {
+        fontSize: 12,
+        fontWeight: '600',
     },
 });

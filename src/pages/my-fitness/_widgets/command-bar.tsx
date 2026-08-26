@@ -11,6 +11,7 @@ interface CommandBarProps {
     onCreateRoutine: () => void;
     onExerciseLibrary: () => void;
     onCreateGoal: () => void;
+    onHistory?: () => void;
 }
 
 export function CommandBar({
@@ -19,15 +20,16 @@ export function CommandBar({
     onStartWorkout,
     onCreateRoutine,
     onExerciseLibrary,
-    onCreateGoal
+    onCreateGoal,
+    onHistory,
 }: CommandBarProps) {
     const cardColor = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
 
     const row1Actions = [
-        { label: 'Log Water', icon: 'drop.fill', onPress: onAddWater, color: '#3FB9FC' },
         { label: 'Log Meal', icon: 'fork.knife', onPress: onNewMeal, color: '#F04438' },
         { label: 'Log Workout', icon: 'play.fill', onPress: onStartWorkout, color: '#12B76A' },
+        { label: 'History', icon: 'clock.fill', onPress: onHistory || (() => {}), color: '#8B5CF6' },
     ];
 
     const row2Actions = [

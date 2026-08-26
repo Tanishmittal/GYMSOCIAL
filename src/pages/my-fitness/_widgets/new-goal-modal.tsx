@@ -3,7 +3,7 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { FitnessService } from '@/services/fitness.service';
 import React, { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput, TouchableOpacity, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, TextInput, TouchableOpacity, useColorScheme, View } from 'react-native';
 
 interface NewGoalModalProps {
     visible: boolean;
@@ -52,24 +52,38 @@ export function NewGoalModal({ visible, userId, onClose, onCreated }: NewGoalMod
     };
 
     const handleCreate = async () => {
+        if (!title.trim()) {
+            Alert.alert('Missing Title', 'Please enter a title for your goal.');
+            return;
+        }
         const parsedTarget = parseFloat(target);
-        if (!title.trim() || isNaN(parsedTarget)) return;
+        if (isNaN(parsedTarget)) {
+            Alert.alert('Invalid Target', 'Please enter a valid target number.');
+            return;
+        }
 
         setLoading(true);
+
+        const startVal = parseFloat(start) || 0;
+        // Direction check: e.g. weight loss target < start value
+        const isDecreasingGoal = parsedTarget < startVal;
+        const isCompleted = isDecreasingGoal ? startVal <= parsedTarget : startVal >= parsedTarget;
 
         const goalData = {
             title: title.trim(),
             goal_type: type,
             exercise_name: type === 'strength' ? (exercise.trim() || null) : null,
-            start_value: parseFloat(start) || 0,
+            start_value: startVal,
             target_value: parsedTarget,
             unit: unit.trim() || 'kg',
-            current_value: parseFloat(start) || 0,
-            is_completed: false
+            current_value: startVal,
+            is_completed: isCompleted
         };
 
         const { error } = await FitnessService.createGoal(userId, goalData);
-        if (!error) {
+        if (error) {
+            Alert.alert('Error', error.message || 'Failed to create goal');
+        } else {
             onCreated();
             handleClose();
         }

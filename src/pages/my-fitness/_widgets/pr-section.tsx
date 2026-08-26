@@ -3,14 +3,16 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { ProfileService } from '@/services/profile.service';
 import { UserPR } from '@/types';
+import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 interface PrSectionProps {
     userId?: string;
 }
 
 export function PrSection({ userId }: PrSectionProps) {
+    const router = useRouter();
     const [records, setRecords] = useState<UserPR[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -53,12 +55,13 @@ export function PrSection({ userId }: PrSectionProps) {
                     </View>
                 ) : (
                     records.map((pr, index) => (
-                        <View
+                        <TouchableOpacity
                             key={pr.id || index}
                             style={[
                                 styles.item,
                                 index !== records.length - 1 && { borderBottomWidth: 1, borderBottomColor: borderColor }
                             ]}
+                            onPress={() => router.push({ pathname: '/record/[id]', params: { id: pr.id || '1', name: pr.exercise } })}
                         >
                             <View style={styles.left}>
                                 <ThemedText style={styles.exerciseName}>{pr.exercise}</ThemedText>
@@ -74,7 +77,7 @@ export function PrSection({ userId }: PrSectionProps) {
                                     <ThemedText style={[styles.changeText, { color: successColor }]}>{(pr as any).change || 'PR'}</ThemedText>
                                 </View>
                             </View>
-                        </View>
+                        </TouchableOpacity>
                     ))
                 )}
             </View>

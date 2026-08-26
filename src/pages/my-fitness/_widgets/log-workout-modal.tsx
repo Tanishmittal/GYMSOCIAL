@@ -1,7 +1,10 @@
+import exerciseCatalog from '@/constants/exercise-catalog.json';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { supabase } from '@/services/client';
+import { FitnessService } from '@/services/fitness.service';
+import { Image } from 'expo-image';
 import React, { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
@@ -17,6 +20,37 @@ import {
     useColorScheme,
     View,
 } from 'react-native';
+
+function getExerciseGifByName(name: string): string | undefined {
+    if (!name) return undefined;
+    const clean = name.replace(/\s*\(\d+x[^)]+\)/gi, '').trim().toLowerCase();
+    let match = (exerciseCatalog as any[]).find((e) => {
+        const catalogName = (e.name || '').toLowerCase();
+        return catalogName === clean || clean.includes(catalogName) || catalogName.includes(clean);
+    });
+
+    if (!match) {
+        const tokens = clean.split(/\s+/).filter((t) => t.length > 2);
+        let bestScore = 0;
+        let bestMatch: any = null;
+        for (const e of (exerciseCatalog as any[])) {
+            const catalogName = (e.name || '').toLowerCase();
+            let score = 0;
+            for (const token of tokens) {
+                if (catalogName.includes(token)) score++;
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                bestMatch = e;
+            }
+        }
+        if (bestScore >= Math.min(2, tokens.length)) {
+            match = bestMatch;
+        }
+    }
+
+    return match?.gifUrl || match?.mediaUrl || match?.gif_url || match?.media_url;
+}
 
 interface ExerciseItem {
     id: string;
@@ -59,6 +93,9 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
     const [title, setTitle] = useState('');
     const [duration, setDuration] = useState('45');
     const [calories, setCalories] = useState('300');
+    const [notes, setNotes] = useState('');
+    const [workoutType, setWorkoutType] = useState('Strength');
+    const [unit, setUnit] = useState<'kg' | 'lbs'>('kg');
     const [exercises, setExercises] = useState<ExerciseItem[]>([INITIAL_EXERCISE]);
     const [saving, setSaving] = useState(false);
 
@@ -108,6 +145,9 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
         setTitle('');
         setDuration('45');
         setCalories('300');
+        setNotes('');
+        setWorkoutType('Strength');
+        setUnit('kg');
         setExercises([INITIAL_EXERCISE]);
     };
 
@@ -122,55 +162,62 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
             }
 
             const validExercises = exercises.filter(e => e.name.trim().length > 0);
+            if (validExercises.length === 0) {
+                Alert.alert("No Exercises", "Please enter at least one exercise name.");
+                return;
+            }
+
             const workoutTitle = title.trim() || 'Workout Session';
             const durationMins = parseInt(duration) || 45;
+            const caloriesBurned = parseFloat(calories) || 0;
 
-            // 1. Insert workout session
-            const { data: session, error: sessionError } = await supabase
-                .from('workout_sessions')
-                .insert({
-                    user_id: user.id,
-                    title: workoutTitle,
-                    started_at: new Date(Date.now() - durationMins * 60 * 1000).toISOString(),
-                    ended_at: new Date().toISOString(),
-                })
-                .select()
-                .single();
+            // 1. Start workout session via FitnessService
+            const { session, error: sessionError } = await FitnessService.startSession(
+                user.id,
+                workoutTitle,
+                notes,
+                caloriesBurned,
+                workoutType
+            );
 
             if (sessionError) throw sessionError;
 
-            // 2. Insert exercise logs & sets
+            // 2. Insert exercise logs & sets via FitnessService
             for (const ex of validExercises) {
-                const { data: exLog, error: exLogError } = await supabase
-                    .from('exercise_logs')
-                    .insert({
-                        session_id: session.id,
-                        exercise_name: ex.name.trim()
-                    })
-                    .select()
-                    .single();
+                const { log, error: exLogError } = await FitnessService.logExercise(
+                    session.id,
+                    ex.name.trim()
+                );
 
-                if (exLogError) continue;
+                if (exLogError || !log?.id) {
+                    console.error('Error logging exercise:', exLogError);
+                    continue;
+                }
 
                 const numSets = parseInt(ex.sets) || 3;
                 const repsCount = parseInt(ex.reps) || 10;
-                const weightVal = parseFloat(ex.weight) || 0;
+                let weightVal = parseFloat(ex.weight) || 0;
+                if (unit === 'lbs') {
+                    weightVal = Math.round(weightVal * 0.453592 * 10) / 10; // convert lbs to kg
+                }
 
                 const setsToInsert = [];
                 for (let s = 1; s <= numSets; s++) {
                     setsToInsert.push({
-                        exercise_log_id: exLog.id,
-                        set_number: s,
+                        weight: weightVal,
                         reps: repsCount,
-                        weight_kg: weightVal,
-                        is_pr: false
                     });
                 }
 
                 if (setsToInsert.length > 0) {
-                    await supabase.from('sets').insert(setsToInsert);
+                    const { error: setsError } = await FitnessService.saveSets(log.id, setsToInsert);
+                    if (setsError) {
+                        console.error('Error saving sets:', setsError);
+                    }
                 }
             }
+
+            await FitnessService.finishSession(session.id, `${durationMins} mins`);
 
             resetForm();
             onClose();
@@ -273,9 +320,50 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
                             </View>
                         </View>
 
+                        {/* Workout Type & Unit Row */}
+                        <View style={styles.inputGroup}>
+                            <ThemedText style={styles.inputLabel}>WORKOUT TYPE & UNIT</ThemedText>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }}>
+                                    {['Strength', 'Hypertrophy', 'Cardio', 'HIIT', 'Mobility'].map((type) => (
+                                        <TouchableOpacity
+                                            key={type}
+                                            style={{
+                                                paddingHorizontal: 12,
+                                                paddingVertical: 8,
+                                                borderRadius: 8,
+                                                backgroundColor: workoutType === type ? primaryColor : (isDark ? '#1C1C1E' : '#F2F4F7'),
+                                                marginRight: 6
+                                            }}
+                                            onPress={() => setWorkoutType(type)}
+                                        >
+                                            <ThemedText style={{ fontSize: 12, fontWeight: '600', color: workoutType === type ? '#FFF' : textColor }}>
+                                                {type}
+                                            </ThemedText>
+                                        </TouchableOpacity>
+                                    ))}
+                                </ScrollView>
+                                <TouchableOpacity
+                                    style={{
+                                        paddingHorizontal: 12,
+                                        paddingVertical: 8,
+                                        borderRadius: 8,
+                                        backgroundColor: primaryColor + '20',
+                                        borderColor: primaryColor,
+                                        borderWidth: 1
+                                    }}
+                                    onPress={() => setUnit(prev => prev === 'kg' ? 'lbs' : 'kg')}
+                                >
+                                    <ThemedText style={{ fontSize: 12, fontWeight: '700', color: primaryColor }}>
+                                        {unit.toUpperCase()}
+                                    </ThemedText>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+
                         {/* Exercises List Header */}
                         <View style={styles.exerciseSectionHeader}>
-                            <ThemedText style={styles.exerciseSectionTitle}>EXERCISES</ThemedText>
+                            <ThemedText style={styles.exerciseSectionTitle}>EXERCISES ({unit})</ThemedText>
                             <TouchableOpacity
                                 style={[styles.addExerciseBtn, { backgroundColor: isDark ? '#262626' : '#EAECF0' }]}
                                 onPress={handleAddExercise}
@@ -307,16 +395,37 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
                                     )}
                                 </View>
 
-                                <TextInput
-                                    style={[
-                                        styles.exerciseNameInput,
-                                        { backgroundColor: isDark ? '#262626' : '#FFFFFF', borderColor, color: textColor }
-                                    ]}
-                                    placeholder="e.g. Bench Press"
-                                    placeholderTextColor={secondaryText}
-                                    value={ex.name}
-                                    onChangeText={(v) => updateExercise(ex.id, 'name', v)}
-                                />
+                                {(() => {
+                                    const gifUrl = getExerciseGifByName(ex.name);
+                                    return (
+                                        <View style={styles.nameWithGifRow}>
+                                            {gifUrl ? (
+                                                <View style={styles.gifThumbWrapper}>
+                                                    <Image
+                                                        source={{ uri: gifUrl }}
+                                                        style={styles.gifThumb}
+                                                        contentFit="cover"
+                                                        transition={200}
+                                                    />
+                                                </View>
+                                            ) : (
+                                                <View style={[styles.gifThumbWrapper, { backgroundColor: primaryColor + '15', justifyContent: 'center', alignItems: 'center' }]}>
+                                                    <IconSymbol name="dumbbell.fill" size={16} color={primaryColor} />
+                                                </View>
+                                            )}
+                                            <TextInput
+                                                style={[
+                                                    styles.exerciseNameInput,
+                                                    { backgroundColor: isDark ? '#262626' : '#FFFFFF', borderColor, color: textColor, flex: 1 }
+                                                ]}
+                                                placeholder="e.g. Bench Press"
+                                                placeholderTextColor={secondaryText}
+                                                value={ex.name}
+                                                onChangeText={(v) => updateExercise(ex.id, 'name', v)}
+                                            />
+                                        </View>
+                                    );
+                                })()}
 
                                 <View style={styles.exerciseStatsRow}>
                                     <View style={[styles.miniStatBox, { flex: 1 }]}>
@@ -357,6 +466,21 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
                                 </View>
                             </View>
                         ))}
+
+                        {/* Session Notes */}
+                        <View style={[styles.inputGroup, { marginTop: 12 }]}>
+                            <ThemedText style={styles.inputLabel}>SESSION NOTES</ThemedText>
+                            <View style={[styles.inputBox, { backgroundColor: isDark ? '#1C1C1E' : '#F9FAFB', borderColor, height: 60, alignItems: 'flex-start', paddingTop: 8 }]}>
+                                <TextInput
+                                    style={[styles.textInput, { color: textColor, flex: 1 }]}
+                                    placeholder="e.g. Felt great, hit PR on 3rd set!"
+                                    placeholderTextColor={secondaryText}
+                                    multiline
+                                    value={notes}
+                                    onChangeText={setNotes}
+                                />
+                            </View>
+                        </View>
                     </ScrollView>
 
                     {/* Save Button */}
@@ -496,6 +620,24 @@ const styles = StyleSheet.create({
         fontWeight: '900',
         letterSpacing: 0.5,
         opacity: 0.5,
+    },
+    nameWithGifRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+    },
+    gifThumbWrapper: {
+        width: 44,
+        height: 44,
+        borderRadius: 10,
+        overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: '#00E67630',
+        backgroundColor: '#121212',
+    },
+    gifThumb: {
+        width: '100%',
+        height: '100%',
     },
     exerciseNameInput: {
         borderWidth: 1,

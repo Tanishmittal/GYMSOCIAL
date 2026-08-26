@@ -107,9 +107,7 @@ export function useMyFitnessPage() {
                 setReadiness(Math.round(avgRecovery || 100));
             }
 
-            if (goalsRes.data) {
-                setGoals(goalsRes.data as UserGoal[]);
-            }
+            setGoals(goalsRes.data || []);
 
             if (heatmapRes?.data) {
                 setHeatmap(heatmapRes.data as HeatmapDay[]);
@@ -156,6 +154,7 @@ export function useMyFitnessPage() {
         nutritionStats,
         fatigue,
         goals,
+        setGoals,
         readiness,
         calorieTarget,
         macroTargets,
