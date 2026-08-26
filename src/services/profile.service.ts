@@ -285,8 +285,9 @@ export const ProfileService = {
             id: item.id || `${item.exercise_log?.exercise_name || 'pr'}-${item.created_at}`,
             exercise: item.exercise_log?.exercise_name || 'Exercise',
             value: String(item.weight || item.reps),
-            unit: item.weight ? 'lbs' : 'reps', // Defaulting to lbs for now
-            date: new Date(item.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }).toUpperCase()
+            unit: item.weight ? 'kg' : 'reps',
+            date: new Date(item.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }).toUpperCase(),
+            created_at: item.created_at,
         }));
 
         return { data: prs, error: null };

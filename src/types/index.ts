@@ -49,6 +49,7 @@ export interface UserPR {
     value: string;
     unit: string;
     date: string;
+    created_at?: string;
 }
 
 // Deprecated: Moving towards unified Profile

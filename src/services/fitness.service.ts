@@ -9,12 +9,21 @@ export interface SetData {
 }
 
 export const FitnessService = {
-    async startSession(userId: string, title: string = 'Workout') {
+    async startSession(
+        userId: string, 
+        title: string = 'Workout', 
+        notes?: string, 
+        caloriesBurned?: number, 
+        workoutType: string = 'Strength'
+    ) {
         const { data, error } = await supabase
             .from('workout_sessions')
             .insert({
                 user_id: userId,
                 title,
+                notes: notes?.trim() || null,
+                calories_burned: caloriesBurned || 0,
+                workout_type: workoutType,
                 started_at: new Date().toISOString()
             })
             .select()
@@ -71,23 +80,39 @@ export const FitnessService = {
         return { set: data, error };
     },
 
+    async getMaxWeightForExercise(userId: string, exerciseName: string): Promise<number> {
+        try {
+            const { data } = await supabase
+                .from('exercise_logs')
+                .select(`
+                    id,
+                    session:workout_sessions!inner(user_id),
+                    sets(weight)
+                `)
+                .eq('session.user_id', userId)
+                .ilike('exercise_name', exerciseName.trim());
+
+            if (!data || data.length === 0) return 0;
+            let maxWeight = 0;
+            data.forEach((log: any) => {
+                log.sets?.forEach((s: any) => {
+                    if (s.weight && s.weight > maxWeight) maxWeight = s.weight;
+                });
+            });
+            return maxWeight;
+        } catch {
+            return 0;
+        }
+    },
+
     async saveSets(logId: string, setsData: SetData[]) {
         if (!setsData.length) return { sets: [], error: null };
-        const rows = setsData.map(s => ({
-            log_id: logId,
-            weight: s.weight,
-            reps: s.reps,
-            rpe: s.rpe,
-            is_pr: s.isPR ?? false
-        }));
 
-        const { data, error } = await supabase
-            .from('sets')
-            .insert(rows)
-            .select();
+        let exerciseName = '';
+        let userId = '';
+        let maxWeightBefore = 0;
 
-        const prSet = setsData.find(s => s.isPR);
-        if (!error && prSet) {
+        try {
             const { data: logData } = await supabase
                 .from('exercise_logs')
                 .select('exercise_name, session:workout_sessions(user_id)')
@@ -96,12 +121,39 @@ export const FitnessService = {
 
             if (logData && logData.session) {
                 const sessionObj: any = Array.isArray(logData.session) ? logData.session[0] : logData.session;
-                const userId = sessionObj?.user_id;
-                const exerciseName = logData.exercise_name;
+                userId = sessionObj?.user_id || '';
+                exerciseName = logData.exercise_name || '';
                 if (userId && exerciseName) {
-                    this.syncGoalsWithLogs(userId, exerciseName, prSet.weight);
+                    maxWeightBefore = await this.getMaxWeightForExercise(userId, exerciseName);
                 }
             }
+        } catch (e) {
+            console.warn('Error fetching prior max weight:', e);
+        }
+
+        let maxNewWeight = 0;
+        setsData.forEach(s => {
+            if (s.weight > maxNewWeight) maxNewWeight = s.weight;
+        });
+
+        const isNewPR = maxNewWeight > 0 && maxNewWeight > maxWeightBefore;
+
+        const rows = setsData.map((s, idx) => ({
+            log_id: logId,
+            set_number: idx + 1,
+            weight: s.weight,
+            reps: s.reps,
+            rpe: s.rpe,
+            is_pr: s.isPR ?? (isNewPR && s.weight === maxNewWeight)
+        }));
+
+        const { data, error } = await supabase
+            .from('sets')
+            .insert(rows)
+            .select();
+
+        if (!error && isNewPR && userId && exerciseName) {
+            this.syncGoalsWithLogs(userId, exerciseName, maxNewWeight);
         }
 
         return { sets: data, error };
@@ -121,14 +173,14 @@ export const FitnessService = {
         return { session: data, error };
     },
 
-    async getHistory(userId: string, limit = 5) {
+    async getHistory(userId: string, limit = 10) {
         const { data, error } = await supabase
             .from('workout_sessions')
             .select(`
                 *,
                 exercises:exercise_logs(
                     *,
-                    sets(count)
+                    sets(*)
                 )
             `)
             .eq('user_id', userId)
@@ -138,8 +190,38 @@ export const FitnessService = {
         return { data, error };
     },
 
+    async addBodyWeightLog(userId: string, weightKg: number) {
+        const { data, error } = await supabase
+            .from('body_weight_logs')
+            .insert({
+                user_id: userId,
+                weight_kg: weightKg,
+                logged_at: new Date().toISOString()
+            })
+            .select()
+            .single();
+
+        if (!error) {
+            await supabase
+                .from('profiles')
+                .update({ weight_kg: weightKg })
+                .eq('id', userId);
+        }
+
+        return { data, error };
+    },
+
+    async getBodyWeightHistory(userId: string) {
+        const { data, error } = await supabase
+            .from('body_weight_logs')
+            .select('*')
+            .eq('user_id', userId)
+            .order('logged_at', { ascending: true });
+
+        return { data, error };
+    },
+
     async getWorkoutStats(userId: string) {
-        // Fetch all sessions for stats
         const { data, error } = await supabase
             .from('workout_sessions')
             .select(`
@@ -151,23 +233,23 @@ export const FitnessService = {
             `)
             .eq('user_id', userId);
 
-        if (error) return { error };
+        if (error || !data) return { data: { workouts: 0, volume: 0, hours: 0 }, error };
 
         let totalVolume = 0;
         let totalWorkouts = data.length;
         let totalMinutes = 0;
 
-        (data as unknown as WorkoutSession[]).forEach(session => {
-            // Volume calculation
-            session.exercise_logs?.forEach((log) => {
-                log.sets?.forEach((set) => {
+        (data as any[]).forEach(session => {
+            const logs = session.exercise_logs || session.exercises || [];
+            logs.forEach((log: any) => {
+                log.sets?.forEach((set: any) => {
                     totalVolume += (set.weight || 0) * (set.reps || 0);
                 });
             });
 
-            // Duration calculation (Postgres interval text like '1 hour 30 mins')
             if (session.duration) {
-                const match = String(session.duration).match(/(\d+)\s*(hour|minute|min)/g);
+                const durStr = String(session.duration);
+                const match = durStr.match(/(\d+)\s*(hour|minute|min)/g);
                 if (match) {
                     match.forEach(part => {
                         const [value, unit] = part.split(/\s+/);
@@ -175,15 +257,22 @@ export const FitnessService = {
                         if (unit.startsWith('hour')) totalMinutes += num * 60;
                         else totalMinutes += num;
                     });
+                } else {
+                    const parsedNum = parseInt(durStr, 10);
+                    totalMinutes += !isNaN(parsedNum) && parsedNum > 0 ? parsedNum : 45;
                 }
+            } else {
+                totalMinutes += 45;
             }
         });
+
+        const hours = parseFloat((totalMinutes / 60).toFixed(1));
 
         return {
             data: {
                 workouts: totalWorkouts,
-                volume: totalVolume,
-                hours: Math.round(totalMinutes / 60)
+                volume: Math.round(totalVolume),
+                hours,
             },
             error: null
         };
@@ -257,6 +346,10 @@ export const FitnessService = {
     },
 
     async updateGoalProgress(goalId: string, newValue: number) {
+        if (typeof newValue !== 'number' || isNaN(newValue) || newValue < 0) {
+            return { error: new Error('Progress value must be a valid non-negative number') };
+        }
+
         // Fetch current goal to update history
         const { data: goal } = await supabase
             .from('user_goals')
@@ -269,7 +362,11 @@ export const FitnessService = {
         const history = goal.history || [];
         history.push({ date: new Date().toISOString(), value: newValue });
 
-        const isCompleted = newValue >= goal.target_value;
+        // Calculate direction-aware completion (e.g. weight loss target < start)
+        const isDecreasingGoal = typeof goal.start_value === 'number' && goal.target_value < goal.start_value;
+        const isCompleted = isDecreasingGoal 
+            ? newValue <= goal.target_value 
+            : newValue >= goal.target_value;
 
         const { data, error } = await supabase
             .from('user_goals')
@@ -286,13 +383,17 @@ export const FitnessService = {
     },
 
     async createGoal(userId: string, goal: any) {
+        const goalPayload = {
+            user_id: userId,
+            title: goal.title || goal.goal_type || 'Fitness Goal',
+            start_value: typeof goal.start_value === 'number' ? goal.start_value : 0,
+            ...goal,
+            current_value: typeof goal.current_value === 'number' ? goal.current_value : (goal.start_value || 0)
+        };
+
         const { data, error } = await supabase
             .from('user_goals')
-            .insert({
-                user_id: userId,
-                ...goal,
-                current_value: goal.start_value || 0
-            })
+            .insert(goalPayload)
             .select()
             .single();
 
@@ -300,6 +401,7 @@ export const FitnessService = {
     },
 
     async deleteGoal(goalId: string) {
+        if (!goalId) return { error: new Error('Invalid goal ID') };
         const { error } = await supabase
             .from('user_goals')
             .delete()
@@ -309,13 +411,15 @@ export const FitnessService = {
     },
 
     async syncGoalsWithLogs(userId: string, exerciseName: string, value: number) {
-        // Find matching active strength goals for this exercise
+        if (!exerciseName || !exerciseName.trim()) return;
+
+        // Find matching active strength goals for this exercise using case-insensitive ilike
         const { data: goals } = await supabase
             .from('user_goals')
             .select('*')
             .eq('user_id', userId)
             .eq('goal_type', 'strength')
-            .eq('exercise_name', exerciseName)
+            .ilike('exercise_name', exerciseName.trim())
             .eq('is_completed', false);
 
         if (!goals || goals.length === 0) return;

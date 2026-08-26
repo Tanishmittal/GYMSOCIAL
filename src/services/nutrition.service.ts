@@ -13,18 +13,22 @@ export interface MealLog {
 }
 
 export const NutritionService = {
-    async getDailyLogs(userId: string, date: string) {
-        const startOfDay = `${date}T00:00:00.000Z`;
-        const endOfDay = `${date}T23:59:59.999Z`;
-
-        const { data, error } = await supabase
+    async getDailyLogs(userId: string, date?: string) {
+        let query = supabase
             .from('nutrition_logs')
             .select('*')
             .eq('user_id', userId)
-            .gte('logged_at', startOfDay)
-            .lte('logged_at', endOfDay)
-            .order('logged_at', { ascending: true });
+            .order('logged_at', { ascending: false });
 
+        if (date && date !== 'all' && date.trim() !== '') {
+            const startOfDay = `${date}T00:00:00.000Z`;
+            const endOfDay = `${date}T23:59:59.999Z`;
+            query = query.gte('logged_at', startOfDay).lte('logged_at', endOfDay);
+        } else {
+            query = query.limit(50);
+        }
+
+        const { data, error } = await query;
         return { data: data as MealLog[] | null, error };
     },
 
@@ -55,7 +59,18 @@ export const NutritionService = {
         return { data: stats, error: null };
     },
 
-    async getDailyMetrics(userId: string, date: string) {
+    async getDailyMetrics(userId: string, date?: string) {
+        if (!date || date === 'all' || date.trim() === '') {
+            const { data, error } = await supabase
+                .from('daily_metrics')
+                .select('*')
+                .eq('user_id', userId)
+                .order('log_date', { ascending: false })
+                .limit(30);
+
+            return { data: data || [], error };
+        }
+
         const { data, error } = await supabase
             .from('daily_metrics')
             .select('*')
@@ -64,6 +79,26 @@ export const NutritionService = {
             .maybeSingle();
 
         return { data: data || { water_intake: 0, steps: 0, calories_burned: 0 }, error };
+    },
+
+    async getMetricsRange(userId: string, startDateIso: string) {
+        const { data, error } = await supabase
+            .from('daily_metrics')
+            .select('*')
+            .eq('user_id', userId)
+            .gte('log_date', startDateIso);
+
+        return { data, error };
+    },
+
+    async getNutritionLogsRange(userId: string, startDateIso: string) {
+        const { data, error } = await supabase
+            .from('nutrition_logs')
+            .select('*')
+            .eq('user_id', userId)
+            .gte('logged_at', startDateIso);
+
+        return { data: data as MealLog[] | null, error };
     },
 
     async updateWaterIntake(userId: string, date: string, amountMl: number) {

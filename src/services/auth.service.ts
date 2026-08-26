@@ -86,8 +86,7 @@ export const AuthService = {
             is_trainer?: boolean;
             age?: number;
             dob?: string;
-        },
-        goals?: string[]
+        }
     ) {
         const profileData: Record<string, any> = {
             id: userId,
@@ -107,17 +106,6 @@ export const AuthService = {
             .upsert(profileData);
 
         if (profileError) return { error: profileError };
-
-        if (goals && goals.length > 0) {
-            const goalRecords = goals.map(goalId => ({
-                user_id: userId,
-                goal_type: goalId,
-                target_value: 100,
-                current_value: 0,
-            }));
-            const { error: goalsError } = await supabase.from('user_goals').insert(goalRecords);
-            if (goalsError) return { error: goalsError };
-        }
 
         return { error: null };
     }
