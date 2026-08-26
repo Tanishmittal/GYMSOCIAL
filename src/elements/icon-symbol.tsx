@@ -123,10 +123,13 @@ const MAPPING = {
   'g.circle.fill': { family: 'FontAwesome6', name: 'google' },
   'apple.logo': { family: 'FontAwesome6', name: 'apple' },
   'fork.knife': { family: 'MaterialIcons', name: 'restaurant' },
-  'questionmark.circle.fill': { family: 'MaterialIcons', name: 'help' },
   'map': { family: 'MaterialIcons', name: 'map' },
   'map.fill': { family: 'MaterialIcons', name: 'map' },
   'checkmark.circle': { family: 'MaterialIcons', name: 'check-circle-outline' },
+  'questionmark.circle.fill': { family: 'MaterialIcons', name: 'help' },
+  'list.bullet.rectangle.fill': { family: 'MaterialIcons', name: 'format-list-bulleted' },
+  'arrow.clockwise': { family: 'MaterialIcons', name: 'refresh' },
+  'tray.fill': { family: 'MaterialIcons', name: 'inbox' },
 } as const;
 
 /**

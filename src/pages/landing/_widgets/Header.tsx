@@ -1,4 +1,4 @@
-import { IconSymbol } from '@/elements/icon-symbol';
+import { GymSocialLogo } from '@/elements';
 import { useAuth } from '@/services/auth-context';
 import { useRouter } from 'expo-router';
 import React from 'react';
@@ -27,11 +27,8 @@ export function Header({ onLoginClick }: { onLoginClick?: (mode?: 'login' | 'sig
         >
             <View style={[styles.content, { maxWidth: isDesktop ? 1200 : '100%' }]}>
                 {/* Logo */}
-                <TouchableOpacity style={styles.logoContainer} onPress={() => router.push('/')}>
-                    <View style={styles.logoIcon}>
-                        <IconSymbol name="dumbbell.fill" size={20} color="#FFF" />
-                    </View>
-                    <Text style={styles.logoText}>GymSocial</Text>
+                <TouchableOpacity style={styles.logoContainer} onPress={() => router.push('/')} activeOpacity={0.8}>
+                    <GymSocialLogo variant="horizontal" size="sm" color={LANDING_THEME.colors.text} />
                 </TouchableOpacity>
 
                 {/* Desktop Nav */}

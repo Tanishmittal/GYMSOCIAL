@@ -1,5 +1,5 @@
 import { LABELS } from '@/constants/labels';
-import { IconSymbol } from '@/elements/icon-symbol';
+import { GymSocialLogo, IconSymbol } from '@/elements';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useRouter } from 'expo-router';
 import React, { useEffect } from 'react';
@@ -116,6 +116,7 @@ export function LoginPage({ onClose, initialMode }: { onClose?: () => void, init
                     >
                         {/* Title Section */}
                         <View style={styles.headerTextSection}>
+                            <GymSocialLogo variant="icon" size={52} style={styles.brandLogo} />
                             <Text style={[styles.title, { color: textColor }]}>
                                 {isSignUp ? LABELS.AUTH.JOIN_CLUB : LABELS.AUTH.WELCOME_BACK}
                             </Text>
@@ -294,6 +295,10 @@ const styles = StyleSheet.create({
     },
     headerTextSection: {
         marginBottom: 32,
+    },
+    brandLogo: {
+        alignSelf: 'flex-start',
+        marginBottom: 16,
     },
     title: {
         fontSize: 34,
