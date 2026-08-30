@@ -1,28 +1,27 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GymSocial — Train Connected. Not Alone.</title>
-  <meta name="description" content="The first social network built exclusively for lifters. Share PRs, find spotters, and track workouts with GymSocial." />
+  <meta name="description" content="The social fitness network built exclusively for lifters. Share PRs, discover partner gyms, log workouts, and join community challenges." />
   <link rel="icon" href="./src/assets/images/favicon.png" type="image/png" />
-  
-  <!-- Modern Typography -->
+
+  <!-- Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800;900&display=swap" rel="stylesheet">
 
   <style>
     :root {
-      --bg: #090a0f;
-      --bg-card: rgba(18, 20, 29, 0.75);
-      --card-border: rgba(255, 255, 255, 0.08);
-      --primary: #ef4444;
-      --primary-glow: rgba(239, 68, 68, 0.35);
-      --accent: #f97316;
-      --text-main: #ffffff;
-      --text-muted: #94a3b8;
-      --green-live: #22c55e;
+      --bg: #FFFFFF;
+      --text-main: #0C111D;
+      --text-muted: #475467;
+      --text-dim: #98A2B3;
+      --border: #E4E7EC;
+      --accent-red: #EF4444;
+      --green-live: #12B76A;
     }
 
     * {
@@ -39,420 +38,349 @@
       min-height: 100vh;
       display: flex;
       flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      line-height: 1.5;
     }
 
-    /* Ambient Lighting */
-    .glow-blob {
+    /* Video Background */
+    .video-bg-wrap {
       position: absolute;
-      border-radius: 50%;
-      filter: blur(140px);
-      pointer-events: none;
+      inset: 0;
+      overflow: hidden;
       z-index: 0;
-    }
-    .blob-1 {
-      top: -100px;
-      left: 10%;
-      width: 450px;
-      height: 450px;
-      background: radial-gradient(circle, rgba(239, 68, 68, 0.18), transparent 70%);
-    }
-    .blob-2 {
-      top: 400px;
-      right: 5%;
-      width: 500px;
-      height: 500px;
-      background: radial-gradient(circle, rgba(249, 115, 22, 0.12), transparent 70%);
+      pointer-events: none;
     }
 
-    /* Header */
+    .video-bg-media {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .video-overlay {
+      position: absolute;
+      inset: 0;
+      background: 
+        linear-gradient(90deg, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.8) 45%, rgba(255,255,255,0.15) 80%, rgba(255,255,255,0.3) 100%),
+        linear-gradient(180deg, transparent 70%, rgba(255,255,255,0.85) 90%, #FFFFFF 100%);
+    }
+
+    /* Navigation Header */
     header {
       position: fixed;
       top: 0;
       left: 0;
       right: 0;
       z-index: 100;
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      background: rgba(9, 10, 15, 0.8);
-      border-bottom: 1px solid var(--card-border);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      background: rgba(255, 255, 255, 0.88);
+      border-bottom: 1px solid var(--border);
     }
+
     .header-inner {
       max-width: 1240px;
       margin: 0 auto;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 18px 24px;
+      padding: 16px 24px;
     }
-    .logo {
+
+    .logo-container {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       text-decoration: none;
+    }
+
+    .logo-text {
       font-size: 1.45rem;
-      font-weight: 800;
-      color: #ffffff;
+      font-weight: 900;
+      color: var(--text-main);
       letter-spacing: -0.5px;
     }
-    .logo-barbell {
-      font-size: 1.5rem;
+
+    .logo-text span {
+      color: var(--accent-red);
     }
-    .logo span {
-      color: var(--primary);
-    }
+
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 32px;
+      gap: 28px;
     }
+
     .nav-links a {
       color: var(--text-muted);
       text-decoration: none;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       font-weight: 600;
       transition: color 0.2s;
     }
+
     .nav-links a:hover {
-      color: #ffffff;
+      color: var(--text-main);
     }
+
     .btn-header-cta {
-      background: linear-gradient(135deg, var(--primary), var(--accent));
-      color: #ffffff !important;
+      background: #000000;
+      color: #FFFFFF !important;
       padding: 10px 22px;
       border-radius: 9999px;
       font-weight: 700;
-      font-size: 0.9rem;
-      box-shadow: 0 4px 15px var(--primary-glow);
+      font-size: 0.88rem;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
       transition: transform 0.2s, box-shadow 0.2s;
     }
+
     .btn-header-cta:hover {
       transform: translateY(-1px);
-      box-shadow: 0 6px 20px rgba(239, 68, 68, 0.5);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
     }
 
-    /* Main Hero Split */
-    main {
+    /* Hero Section */
+    .hero-section {
       flex: 1;
-      position: relative;
-      z-index: 1;
       max-width: 1240px;
+      width: 100%;
       margin: 0 auto;
-      padding: 140px 24px 80px;
+      padding: 160px 24px 60px;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 60px;
-      width: 100%;
+      position: relative;
+      z-index: 1;
     }
 
-    /* Left Content */
     .hero-left {
-      flex: 1.1;
-      max-width: 600px;
+      max-width: 650px;
     }
+
     .live-badge {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      background: rgba(34, 197, 94, 0.1);
-      border: 1px solid rgba(34, 197, 94, 0.25);
-      color: var(--green-live);
-      padding: 6px 14px;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      padding: 6px 16px;
       border-radius: 9999px;
-      font-size: 0.8rem;
-      font-weight: 700;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--text-main);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
       letter-spacing: 0.5px;
-      margin-bottom: 28px;
+      margin-bottom: 24px;
     }
+
     .live-dot {
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      background-color: var(--green-live);
-      box-shadow: 0 0 10px var(--green-live);
+      background: var(--green-live);
+      box-shadow: 0 0 8px var(--green-live);
       animation: pulse 2s infinite;
     }
+
     @keyframes pulse {
-      0% { opacity: 1; transform: scale(1); }
+      0%, 100% { opacity: 1; transform: scale(1); }
       50% { opacity: 0.4; transform: scale(0.85); }
-      100% { opacity: 1; transform: scale(1); }
     }
 
     .hero-headline {
-      font-size: 4rem;
+      font-size: 4.4rem;
       font-weight: 900;
-      line-height: 1.05;
+      line-height: 1.04;
       letter-spacing: -2px;
-      margin-bottom: 24px;
+      color: var(--text-main);
+      margin-bottom: 22px;
     }
+
     .headline-dim {
-      color: #94a3b8;
+      background: linear-gradient(135deg, #EF4444 0%, #EA580C 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: inline-block;
     }
 
     .hero-subhead {
       font-size: 1.25rem;
       line-height: 1.6;
       color: var(--text-muted);
-      margin-bottom: 40px;
+      margin-bottom: 36px;
+      font-weight: 500;
+      max-width: 560px;
     }
 
     .cta-row {
       display: flex;
       align-items: center;
-      gap: 28px;
+      gap: 20px;
       flex-wrap: wrap;
+      margin-bottom: 34px;
     }
+
     .btn-main {
       display: inline-flex;
       align-items: center;
-      gap: 12px;
-      background: #ffffff;
-      color: #000000;
+      gap: 10px;
+      background: #000000;
+      color: #FFFFFF;
       padding: 16px 36px;
       border-radius: 9999px;
       text-decoration: none;
       font-weight: 800;
-      font-size: 1rem;
+      font-size: 0.95rem;
       letter-spacing: 0.5px;
-      box-shadow: 0 10px 30px rgba(255, 255, 255, 0.15);
-      transition: transform 0.2s, background 0.2s;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+      transition: transform 0.2s, background 0.2s, box-shadow 0.2s;
     }
+
     .btn-main:hover {
       transform: translateY(-2px);
-      background: #f1f5f9;
+      background: #1e293b;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.22);
     }
 
     .stat-box {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
+      background: rgba(255, 255, 255, 0.85);
+      padding: 8px 16px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
     }
+
     .avatar-stack {
       display: flex;
     }
+
     .avatar-stack img {
-      width: 38px;
-      height: 38px;
+      width: 32px;
+      height: 32px;
       border-radius: 50%;
-      border: 2.5px solid var(--bg);
-      margin-left: -12px;
+      border: 2px solid #FFFFFF;
+      margin-left: -8px;
       object-fit: cover;
     }
+
     .avatar-stack img:first-child {
       margin-left: 0;
     }
+
     .stat-text {
       font-weight: 800;
-      font-size: 1.05rem;
-      color: #ffffff;
-      letter-spacing: -0.2px;
+      font-size: 0.92rem;
+      color: var(--text-main);
     }
 
-    /* Right Phone & Mockup */
-    .hero-right {
-      flex: 0.9;
-      display: flex;
-      justify-content: center;
-      position: relative;
-    }
-
-    .phone-wrapper {
-      position: relative;
-      width: 290px;
-      height: 590px;
-      background: #000000;
-      border-radius: 46px;
-      border: 4px solid rgba(255, 255, 255, 0.15);
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 0 40px rgba(239, 68, 68, 0.15);
-      overflow: hidden;
-      z-index: 2;
-    }
-    .phone-notch {
-      position: absolute;
-      top: 12px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 100px;
-      height: 20px;
-      background: #111;
-      border-radius: 10px;
-      z-index: 10;
-    }
-    .phone-screen {
-      width: 100%;
-      height: 100%;
-      padding-top: 44px;
-      overflow: hidden;
-      position: relative;
-      background: #0d0f17;
-    }
-
-    /* Scrolling Feed in Phone */
-    .feed-container {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      padding: 10px 14px;
-      animation: feedScroll 18s linear infinite;
-    }
-    @keyframes feedScroll {
-      0% { transform: translateY(0); }
-      100% { transform: translateY(-50%); }
-    }
-    .feed-card {
-      background: #181a24;
-      border: 1px solid rgba(255, 255, 255, 0.08);
+    .hero-metrics-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 20px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--border);
       border-radius: 16px;
-      overflow: hidden;
-    }
-    .feed-header {
-      padding: 10px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .feed-avatar {
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-    }
-    .feed-user {
-      font-size: 0.8rem;
+      padding: 12px 20px;
+      font-size: 0.84rem;
       font-weight: 700;
-      color: #fff;
-    }
-    .feed-img {
-      width: 100%;
-      height: 130px;
-      object-fit: cover;
-      display: block;
-    }
-    .feed-caption {
-      padding: 8px 10px;
-      font-size: 0.78rem;
-      color: #cbd5e1;
-      font-weight: 500;
-    }
-
-    /* Floating Badges */
-    .floating-card {
-      position: absolute;
-      z-index: 3;
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      background: rgba(22, 25, 36, 0.85);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      padding: 14px 18px;
-      border-radius: 18px;
-      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      animation: float 4s ease-in-out infinite;
-    }
-    .badge-left {
-      top: 60px;
-      left: -50px;
-      animation-delay: 0s;
-    }
-    .badge-right {
-      bottom: 80px;
-      right: -40px;
-      animation-delay: 2s;
-    }
-    @keyframes float {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-10px); }
-    }
-    .card-icon-wrap {
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.2rem;
-    }
-    .card-icon-wrap.gold {
-      background: rgba(245, 158, 11, 0.15);
-      border: 1px solid rgba(245, 158, 11, 0.3);
-    }
-    .card-icon-wrap.red {
-      background: rgba(239, 68, 68, 0.15);
-      border: 1px solid rgba(239, 68, 68, 0.3);
-    }
-    .card-info h4 {
-      font-size: 0.9rem;
-      font-weight: 800;
-      color: #fff;
-    }
-    .card-info p {
-      font-size: 0.75rem;
       color: var(--text-muted);
+      backdrop-filter: blur(16px);
+      box-shadow: 0 4px 20px rgba(12, 17, 29, 0.04);
     }
 
-    /* Footer */
+    .metric-item strong {
+      color: var(--text-main);
+      font-weight: 800;
+    }
+
+    /* Minimal Footer */
     footer {
-      border-top: 1px solid var(--card-border);
-      padding: 30px 24px;
-      text-align: center;
+      border-top: 1px solid var(--border);
+      padding: 24px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
       position: relative;
       z-index: 1;
-      background: rgba(9, 10, 15, 0.9);
     }
+
+    .footer-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
     .footer-links {
       display: flex;
-      justify-content: center;
-      gap: 28px;
-      margin-bottom: 12px;
+      gap: 24px;
+      flex-wrap: wrap;
     }
+
     .footer-links a {
       color: var(--text-muted);
       text-decoration: none;
-      font-size: 0.9rem;
-      font-weight: 500;
+      font-size: 0.85rem;
+      font-weight: 600;
       transition: color 0.2s;
     }
+
     .footer-links a:hover {
-      color: var(--primary);
+      color: var(--text-main);
     }
+
     .copyright {
-      font-size: 0.85rem;
-      color: #64748b;
+      font-size: 0.82rem;
+      color: var(--text-dim);
     }
 
     @media (max-width: 992px) {
-      main {
-        flex-direction: column;
-        text-align: center;
-        padding-top: 120px;
-        gap: 50px;
-      }
-      .hero-headline {
-        font-size: 3rem;
-      }
-      .cta-row {
-        justify-content: center;
-      }
-      .floating-card {
-        display: none;
-      }
-      .nav-links {
-        display: none;
-      }
+      .hero-section { padding-top: 120px; text-align: center; }
+      .hero-left { max-width: 100%; }
+      .hero-headline { font-size: 3.2rem; }
+      .hero-subhead { margin: 0 auto 30px; }
+      .cta-row { justify-content: center; }
+      .hero-metrics-pill { flex-direction: column; gap: 8px; }
+      .footer-inner { flex-direction: column; text-align: center; }
     }
   </style>
 </head>
+
 <body>
-  <div class="glow-blob blob-1"></div>
-  <div class="glow-blob blob-2"></div>
+  <!-- Background Video -->
+  <div class="video-bg-wrap">
+    <video class="video-bg-media" id="bgVideo" autoplay loop muted playsinline preload="auto">
+      <source src="./hero-video.mp4" type="video/mp4">
+    </video>
+    <div class="video-overlay"></div>
+  </div>
 
   <!-- Header Navigation -->
   <header>
     <div class="header-inner">
-      <a href="/" class="logo">
-        <span class="logo-barbell">🏋️</span> Gym<span>Social</span>
+      <a href="/" class="logo-container">
+        <!-- Official Barbell & Rings Emblem -->
+        <svg width="44" height="22" viewBox="0 0 100 50" fill="none">
+          <rect x="14" y="23.5" width="72" height="3" rx="1.5" fill="#101828" />
+          <circle cx="43" cy="25" r="15" stroke="#101828" stroke-width="3.2" fill="none" />
+          <circle cx="57" cy="25" r="15" stroke="#101828" stroke-width="3.2" fill="none" />
+          <rect x="15" y="22" width="3" height="6" rx="1" fill="#101828" />
+          <rect x="19" y="8" width="4.5" height="34" rx="2" fill="#101828" />
+          <rect x="25" y="12.5" width="4.5" height="25" rx="2" fill="#101828" />
+          <rect x="30.5" y="20.5" width="2.5" height="9" rx="1" fill="#101828" />
+          <rect x="67" y="20.5" width="2.5" height="9" rx="1" fill="#101828" />
+          <rect x="70.5" y="12.5" width="4.5" height="25" rx="2" fill="#101828" />
+          <rect x="76.5" y="8" width="4.5" height="34" rx="2" fill="#101828" />
+          <rect x="82" y="22" width="3" height="6" rx="1" fill="#101828" />
+        </svg>
+        <div class="logo-text">Gym<span>Social</span></div>
       </a>
+
       <div class="nav-links">
         <a href="privacy-policy.html">Privacy Policy</a>
         <a href="mailto:support@gymsocial.in">Support</a>
@@ -462,8 +390,7 @@
   </header>
 
   <!-- Hero Section -->
-  <main>
-    <!-- Left Typography Area -->
+  <section class="hero-section">
     <div class="hero-left">
       <div class="live-badge">
         <div class="live-dot"></div>
@@ -476,12 +403,12 @@
       </h1>
 
       <p class="hero-subhead">
-        The first social network built exclusively for lifters. Share PRs, find spotters, and climb the leaderboard.
+        The first social fitness platform built exclusively for lifters. Share PRs, discover partner gyms, log workouts with live timers, and join community challenges.
       </p>
 
       <div class="cta-row">
         <a href="https://play.google.com/store/apps/details?id=com.gymsocial.app" class="btn-main">
-          JOIN THE CLUB
+          ⚡ GET IT ON GOOGLE PLAY
         </a>
 
         <div class="stat-box">
@@ -493,92 +420,34 @@
           <span class="stat-text">+420k Members</span>
         </div>
       </div>
-    </div>
 
-    <!-- Right Phone Showcase -->
-    <div class="hero-right">
-      <!-- Floating Badge 1 -->
-      <div class="floating-card badge-left">
-        <div class="card-icon-wrap gold">🏆</div>
-        <div class="card-info">
-          <h4>New Squat PR</h4>
-          <p>405 lbs • Just now</p>
-        </div>
-      </div>
-
-      <!-- Center Phone Mockup with Auto-Scrolling Feed -->
-      <div class="phone-wrapper">
-        <div class="phone-notch"></div>
-        <div class="phone-screen">
-          <div class="feed-container">
-            <!-- Set 1 -->
-            <div class="feed-card">
-              <div class="feed-header">
-                <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=100" class="feed-avatar" />
-                <span class="feed-user">alex_strength</span>
-              </div>
-              <img src="https://images.unsplash.com/photo-1517838277536-f5f99be501cd?q=80&w=400" class="feed-img" />
-              <p class="feed-caption">New squat PR! 405lbs 🚀</p>
-            </div>
-
-            <div class="feed-card">
-              <div class="feed-header">
-                <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=100" class="feed-avatar" />
-                <span class="feed-user">sarah_lifts</span>
-              </div>
-              <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=80&w=400" class="feed-img" />
-              <p class="feed-caption">Morning crew checking in 🌅</p>
-            </div>
-
-            <div class="feed-card">
-              <div class="feed-header">
-                <img src="https://images.unsplash.com/photo-1517841905240-472988babdf9?q=80&w=100" class="feed-avatar" />
-                <span class="feed-user">power_duo</span>
-              </div>
-              <img src="https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=400" class="feed-img" />
-              <p class="feed-caption">Partner workout complete! 🔥</p>
-            </div>
-
-            <!-- Loop Duplicates for Continuous Scroll -->
-            <div class="feed-card">
-              <div class="feed-header">
-                <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=100" class="feed-avatar" />
-                <span class="feed-user">alex_strength</span>
-              </div>
-              <img src="https://images.unsplash.com/photo-1517838277536-f5f99be501cd?q=80&w=400" class="feed-img" />
-              <p class="feed-caption">New squat PR! 405lbs 🚀</p>
-            </div>
-
-            <div class="feed-card">
-              <div class="feed-header">
-                <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=100" class="feed-avatar" />
-                <span class="feed-user">sarah_lifts</span>
-              </div>
-              <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=80&w=400" class="feed-img" />
-              <p class="feed-caption">Morning crew checking in 🌅</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Floating Badge 2 -->
-      <div class="floating-card badge-right">
-        <div class="card-icon-wrap red">🔥</div>
-        <div class="card-info">
-          <h4>Trending Routine</h4>
-          <p>Leg Day Killer 🔥</p>
-        </div>
+      <div class="hero-metrics-pill">
+        <div class="metric-item">⚡ <strong>2.4M+</strong> Sets Logged</div>
+        <div class="metric-item">📍 <strong>500+</strong> Partner Gyms</div>
+        <div class="metric-item">🏆 <strong>#1</strong> Lifter Arena</div>
       </div>
     </div>
-  </main>
+  </section>
 
   <!-- Footer -->
   <footer>
-    <div class="footer-links">
-      <a href="privacy-policy.html">Privacy Policy</a>
-      <a href="mailto:support@gymsocial.in">Support (support@gymsocial.in)</a>
+    <div class="footer-inner">
+      <p class="copyright">© 2026 GymSocial (gymsocial.in). All rights reserved.</p>
+      <div class="footer-links">
+        <a href="privacy-policy.html">Privacy Policy</a>
+        <a href="mailto:support@gymsocial.in">support@gymsocial.in</a>
+        <a href="https://play.google.com/store/apps/details?id=com.gymsocial.app">Google Play</a>
+      </div>
     </div>
-    <p class="copyright">© 2026 GymSocial (gymsocial.in). All rights reserved.</p>
   </footer>
+
+  <script>
+    const video = document.getElementById('bgVideo');
+    if (video) {
+      video.muted = true;
+      video.play().catch(() => {});
+    }
+  </script>
 </body>
+
 </html>
