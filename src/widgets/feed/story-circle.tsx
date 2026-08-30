@@ -7,35 +7,58 @@ import { StyleSheet, TouchableOpacity, View } from 'react-native';
 
 interface StoryCircleProps {
     user?: {
-        name: string;
-        avatar: string;
+        name?: string;
+        avatar?: string;
     };
     isAddButton?: boolean;
+    hasActiveStory?: boolean;
     onPress?: () => void;
+    onAddPress?: () => void;
 }
 
-export function StoryCircle({ user, isAddButton = false, onPress }: StoryCircleProps) {
+export function StoryCircle({
+    user,
+    isAddButton = false,
+    hasActiveStory = false,
+    onPress,
+    onAddPress,
+}: StoryCircleProps) {
     const accentColor = useThemeColor({}, 'accent');
     const textColor = useThemeColor({}, 'secondary');
+    const cardBg = useThemeColor({}, 'background');
 
     if (!isAddButton && !user) return null;
 
+    const showRing = hasActiveStory || (!isAddButton && Boolean(user));
+
     return (
-        <TouchableOpacity style={styles.container} onPress={onPress}>
-            <View style={[
-                styles.avatarContainer,
-                !isAddButton && { borderColor: accentColor, borderWidth: 2 }
-            ]}>
-                {isAddButton ? (
-                    <View style={styles.addButton}>
-                        <IconSymbol name="plus.circle.fill" size={24} color={accentColor} />
+        <TouchableOpacity
+            style={styles.container}
+            onPress={onPress}
+            activeOpacity={0.8}
+        >
+            <View
+                style={[
+                    styles.avatarContainer,
+                    showRing ? { borderColor: accentColor, borderWidth: 2 } : { borderColor: 'transparent', borderWidth: 2 },
+                ]}
+            >
+                <Avatar
+                    source={user?.avatar}
+                    name={user?.name}
+                    size={56}
+                />
+
+                {isAddButton && (
+                    <View style={styles.centerOverlay} pointerEvents="none">
+                        <View style={[styles.centerPlusBadge, { backgroundColor: 'rgba(0, 0, 0, 0.5)' }]}>
+                            <IconSymbol name="plus" size={18} color="#FFFFFF" />
+                        </View>
                     </View>
-                ) : (
-                    <Avatar source={user!.avatar} size={56} />
                 )}
             </View>
             <ThemedText style={[styles.name, { color: textColor }]} numberOfLines={1}>
-                {isAddButton ? 'Your Story' : user!.name}
+                {isAddButton ? 'Your Story' : (user?.name || 'User')}
             </ThemedText>
         </TouchableOpacity>
     );
@@ -54,20 +77,29 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         marginBottom: 4,
         padding: 2,
+        position: 'relative',
     },
-    addButton: {
-        width: 56,
-        height: 56,
-        borderRadius: 28,
-        backgroundColor: '#F2F4F7',
+    centerOverlay: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
         justifyContent: 'center',
         alignItems: 'center',
-        borderStyle: 'dashed',
-        borderWidth: 1,
-        borderColor: '#D0D5DD',
+    },
+    centerPlusBadge: {
+        width: 28,
+        height: 28,
+        borderRadius: 14,
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderWidth: 1.5,
+        borderColor: '#FFFFFF',
     },
     name: {
         fontSize: 12,
         textAlign: 'center',
     },
 });
+

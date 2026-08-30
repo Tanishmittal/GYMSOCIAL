@@ -7,7 +7,7 @@ export interface ChatMessage {
     receiver_id: string;
     content: string;
     media_url?: string | null;
-    media_type?: 'image' | 'video' | null;
+    media_type?: 'image' | 'video' | 'story_reply' | null;
     is_read: boolean;
     created_at: string;
 }
@@ -29,20 +29,51 @@ export interface ConversationSummary {
 
 export type ConversationItem = ConversationSummary;
 
-function isMediaUrl(str?: string): boolean {
-    if (!str) return false;
-    return str.startsWith('http://') || str.startsWith('https://') || str.startsWith('data:image/');
+export function parseMessageMedia(msg: Partial<ChatMessage> & { content?: string; media_url?: string | null; media_type?: string | null }) {
+    let imageUrl = msg.media_url || null;
+    let text = (msg.content || '').trim();
+    let isStoryReply = msg.media_type === 'story_reply';
+
+    if (!imageUrl && text) {
+        const urlMatch = text.match(/(https?:\/\/[^\s]+|data:image\/[^\s]+|file:\/\/[^\s]+)/i);
+        if (urlMatch) {
+            const potentialUrl = urlMatch[0];
+            const isImageExtension = /\.(jpeg|jpg|gif|png|webp|bmp|svg)(\?.*)?$/i.test(potentialUrl);
+            const isStorageOrMedia = potentialUrl.includes('/storage/v1/object/public/') || potentialUrl.includes('chat_media') || potentialUrl.includes('/stories/') || potentialUrl.startsWith('data:image/');
+
+            if (isImageExtension || isStorageOrMedia) {
+                imageUrl = potentialUrl;
+                text = text.replace(potentialUrl, '').trim();
+            }
+        }
+    }
+
+    if (imageUrl && (imageUrl.includes('/stories/') || msg.media_type === 'story_reply')) {
+        isStoryReply = true;
+    }
+
+    if (text === '[image]' || text === '[story_reply]' || text === imageUrl) {
+        text = '';
+    }
+
+    return {
+        imageUrl,
+        text,
+        isStoryReply,
+        hasImage: !!imageUrl,
+        hasText: !!text,
+    };
 }
 
 function formatConversationPreview(msg: any): string {
-    const hasMedia = !!msg.media_url || isMediaUrl(msg.content);
-    if (hasMedia) {
-        if (msg.content && !isMediaUrl(msg.content) && msg.content !== '[image]') {
-            return `📷 ${msg.content}`;
-        }
-        return '📷 Photo';
+    const { imageUrl, text, isStoryReply } = parseMessageMedia(msg);
+    if (isStoryReply) {
+        return text ? `📖 Replied to story: ${text}` : '📖 Story Reply';
     }
-    return msg.content || '';
+    if (imageUrl) {
+        return text ? `📷 ${text}` : '📷 Photo';
+    }
+    return text || msg.content || '';
 }
 
 export const MessageService = {
@@ -135,23 +166,31 @@ export const MessageService = {
         }
     },
 
-    async sendMessage(senderId: string, receiverId: string, content?: string, mediaUrl?: string) {
+    async sendMessage(
+        senderId: string,
+        receiverId: string,
+        content?: string,
+        mediaUrl?: string,
+        mediaType: 'image' | 'video' | 'story_reply' | null = null
+    ) {
         const trimmedContent = content?.trim() || '';
         if (!trimmedContent && !mediaUrl) {
             return { data: null, error: new Error('Message content or media cannot be empty') };
         }
 
         try {
+            const detectedMediaType = mediaType || (mediaUrl?.includes('/stories/') ? 'story_reply' : (mediaUrl ? 'image' : null));
+
             const insertPayload: any = {
                 sender_id: senderId,
                 receiver_id: receiverId,
-                content: trimmedContent || mediaUrl || '[image]',
+                content: trimmedContent || mediaUrl || (detectedMediaType === 'story_reply' ? '[story_reply]' : '[image]'),
                 is_read: false,
             };
 
             if (mediaUrl) {
                 insertPayload.media_url = mediaUrl;
-                insertPayload.media_type = 'image';
+                insertPayload.media_type = detectedMediaType || 'image';
             }
 
             const { data, error } = await supabase

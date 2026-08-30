@@ -16,6 +16,9 @@ interface NavigationContextType {
     setChatOpen: (open: boolean) => void;
     activeConvoId: string | null;
     setActiveConvoId: (id: string | null) => void;
+    isHubOpen: boolean;
+    toggleHub: () => void;
+    setHubOpen: (open: boolean) => void;
 }
 
 const NavigationContext = createContext<NavigationContextType | undefined>(undefined);
@@ -25,6 +28,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     const [hideHeader, setHideHeader] = useState(false);
     const [isChatOpen, setChatOpen] = useState(false);
     const [activeConvoId, setActiveConvoId] = useState<string | null>(null);
+    const [isHubOpen, setHubOpen] = useState(false);
 
     const value = React.useMemo(() => ({
         isSidebarVisible,
@@ -35,8 +39,11 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
         isChatOpen,
         setChatOpen,
         activeConvoId,
-        setActiveConvoId
-    }), [isSidebarVisible, hideHeader, isChatOpen, activeConvoId]);
+        setActiveConvoId,
+        isHubOpen,
+        toggleHub: () => setHubOpen((prev) => !prev),
+        setHubOpen,
+    }), [isSidebarVisible, hideHeader, isChatOpen, activeConvoId, isHubOpen]);
 
     return (
         <NavigationContext.Provider value={value}>

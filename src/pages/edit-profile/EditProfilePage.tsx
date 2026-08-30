@@ -1,3 +1,4 @@
+import { Avatar } from '@/elements/avatar';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
@@ -6,7 +7,6 @@ import { ScreenHeader } from '@/widgets/headers';
 import React from 'react';
 import {
     ActivityIndicator,
-    Image,
     KeyboardAvoidingView,
     Platform,
     ScrollView,
@@ -70,9 +70,11 @@ export function EditProfilePage() {
                     {/* Avatar Selection */}
                     <View style={styles.avatarSection}>
                         <View style={styles.avatarWrapper}>
-                            <Image
-                                source={{ uri: avatarUrl || 'https://images.unsplash.com/photo-1599566150163-29194dcaad36?w=400' }}
-                                style={[styles.avatar, isUploading && { opacity: 0.6 }]}
+                            <Avatar
+                                uri={avatarUrl || undefined}
+                                name={name}
+                                size={100}
+                                style={isUploading ? { opacity: 0.6 } : undefined}
                             />
                             {isUploading && (
                                 <View style={styles.uploadOverlay}>
@@ -218,11 +220,6 @@ const styles = StyleSheet.create({
     },
     avatarWrapper: {
         position: 'relative',
-    },
-    avatar: {
-        width: 100,
-        height: 100,
-        borderRadius: 50,
     },
     uploadOverlay: {
         position: 'absolute',

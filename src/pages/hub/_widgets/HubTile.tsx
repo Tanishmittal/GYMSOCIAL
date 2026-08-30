@@ -2,30 +2,79 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import React from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 
-export function HubTile({ icon, title, subtitle, onPress, style }: any) {
+interface HubTileProps {
+    icon: string;
+    title: string;
+    subtitle: string;
+    onPress: () => void;
+    badge?: string;
+    badgeColor?: string;
+    iconColor?: string;
+    iconBg?: string;
+    style?: StyleProp<ViewStyle>;
+}
+
+export function HubTile({
+    icon,
+    title,
+    subtitle,
+    onPress,
+    badge,
+    badgeColor,
+    iconColor,
+    iconBg,
+    style
+}: HubTileProps) {
     const cardColor = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const primaryColor = useThemeColor({}, 'primary');
     const secondaryText = useThemeColor({}, 'secondary');
+    const textColor = useThemeColor({}, 'text');
+
+    const finalIconColor = iconColor || primaryColor;
+    const finalIconBg = iconBg || (cardColor === '#121212' ? '#1E1E1E' : '#F2F4F7');
 
     return (
-        <TouchableOpacity
-            style={[styles.tile, { backgroundColor: cardColor, borderColor }, style]}
+        <Pressable
             onPress={onPress}
+            style={({ pressed, hovered }: any) => [
+                styles.tile,
+                {
+                    backgroundColor: cardColor,
+                    borderColor: borderColor,
+                    opacity: pressed ? 0.85 : 1,
+                    transform: [{ scale: pressed ? 0.985 : 1 }],
+                },
+                hovered && styles.tileHovered,
+                style,
+            ]}
         >
-            <View style={styles.iconCircle}>
-                <IconSymbol name={icon} size={28} color={primaryColor} />
+            <View style={[styles.iconCircle, { backgroundColor: finalIconBg }]}>
+                <IconSymbol name={icon as any} size={22} color={finalIconColor} />
             </View>
+
             <View style={styles.textContainer}>
-                <ThemedText type="defaultSemiBold" style={styles.tileTitle}>{title}</ThemedText>
-                <ThemedText style={[styles.tileSubtitle, { color: secondaryText }]}>{subtitle}</ThemedText>
+                <View style={styles.titleRow}>
+                    <ThemedText style={[styles.tileTitle, { color: textColor }]} numberOfLines={1}>
+                        {title}
+                    </ThemedText>
+                    {badge ? (
+                        <View style={[styles.badge, badgeColor ? { backgroundColor: badgeColor } : null]}>
+                            <ThemedText style={styles.badgeText}>{badge}</ThemedText>
+                        </View>
+                    ) : null}
+                </View>
+                <ThemedText style={[styles.tileSubtitle, { color: secondaryText }]} numberOfLines={2}>
+                    {subtitle}
+                </ThemedText>
             </View>
+
             <View style={styles.arrowContainer}>
-                <IconSymbol name="chevron.right" size={20} color={secondaryText} />
+                <IconSymbol name="chevron.right" size={16} color={secondaryText} />
             </View>
-        </TouchableOpacity>
+        </Pressable>
     );
 }
 
@@ -33,30 +82,57 @@ const styles = StyleSheet.create({
     tile: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: 16,
-        borderRadius: 16,
+        padding: 12,
+        borderRadius: 14,
         borderWidth: 1,
-        gap: 16,
+        gap: 12,
+    },
+    tileHovered: {
+        borderColor: '#3B82F6',
     },
     iconCircle: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
-        backgroundColor: '#F2F4F7',
+        width: 40,
+        height: 40,
+        borderRadius: 10,
         alignItems: 'center',
         justifyContent: 'center',
+        flexShrink: 0,
     },
     textContainer: {
         flex: 1,
+        justifyContent: 'center',
+    },
+    titleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        marginBottom: 2,
     },
     tileTitle: {
-        fontSize: 16,
-        marginBottom: 4,
+        fontSize: 14,
+        fontWeight: '600',
     },
     tileSubtitle: {
-        fontSize: 13,
+        fontSize: 12,
+        lineHeight: 16,
+    },
+    badge: {
+        backgroundColor: '#2563EB',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 6,
+    },
+    badgeText: {
+        color: '#FFFFFF',
+        fontSize: 9,
+        fontWeight: '700',
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
     },
     arrowContainer: {
         justifyContent: 'center',
+        alignItems: 'center',
+        paddingLeft: 4,
     },
 });
+

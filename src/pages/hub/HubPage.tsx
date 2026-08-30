@@ -1,174 +1,372 @@
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import {
+    ActivityIndicator,
+    Alert,
+    Platform,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    TouchableOpacity,
+    View,
+    useWindowDimensions
+} from 'react-native';
+import Animated, { FadeIn, FadeOut, SlideInLeft, SlideOutLeft } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HubTile } from './_widgets/HubTile';
 import { useHubPage } from './useHubPage';
 
 export function HubPage() {
     const router = useRouter();
-    const { width, height } = useWindowDimensions();
+    const insets = useSafeAreaInsets();
+    const { width } = useWindowDimensions();
     const isDesktop = width >= 1024;
+
     const cardColor = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const primaryColor = useThemeColor({}, 'primary');
     const secondaryText = useThemeColor({}, 'secondary');
+    const textColor = useThemeColor({}, 'text');
 
-    const { hasGyms, gymCount, nextEventId, loading } = useHubPage();
+    const { hasGyms, gymCount, loading } = useHubPage();
+
+    const triggerHaptic = () => {
+        if (Platform.OS !== 'web') {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
+        }
+    };
+
+    const handleClose = () => {
+        triggerHaptic();
+        router.back();
+    };
+
+    const handleNavigate = (route: string) => {
+        triggerHaptic();
+        router.back();
+        setTimeout(() => {
+            router.push(route as any);
+        }, 80);
+    };
+
+    const sidebarWidth = isDesktop
+        ? 380
+        : Math.min(width - insets.left - insets.right - 20, 340);
 
     return (
         <View style={styles.overlay}>
-            <TouchableOpacity
+            {/* Backdrop click to dismiss */}
+            <Animated.View
+                entering={FadeIn.duration(200)}
+                exiting={FadeOut.duration(150)}
                 style={StyleSheet.absoluteFill}
-                onPress={() => router.back()}
-                activeOpacity={1}
-            />
+            >
+                <Pressable style={styles.backdrop} onPress={handleClose} />
+            </Animated.View>
 
-            <View style={[
-                styles.popupContainer,
-                { backgroundColor: cardColor, maxHeight: height * 0.85 },
-                isDesktop && { maxWidth: 600, alignSelf: 'center', borderRadius: 24, marginBottom: 'auto', marginTop: 'auto' }
-            ]}>
-                <View style={styles.header}>
-                    <View>
-                        <ThemedText type="title" style={styles.headerTitle}>Creator Hub</ThemedText>
-                        <ThemedText style={{ color: secondaryText }}>Explore more from GymSocial</ThemedText>
+            {/* Floating Sidebar Drawer */}
+            <Animated.View
+                entering={SlideInLeft.springify().damping(18).stiffness(140)}
+                exiting={SlideOutLeft.duration(200)}
+                style={[
+                    styles.floatingSidebar,
+                    {
+                        backgroundColor: cardColor,
+                        borderColor,
+                        width: sidebarWidth,
+                        top: insets.top + (isDesktop ? 20 : 10),
+                        bottom: insets.bottom + (isDesktop ? 20 : 10),
+                        left: insets.left + (isDesktop ? 24 : 10),
+                    }
+                ]}
+            >
+                {/* Floating Sidebar Header */}
+                <View style={[styles.header, { borderBottomColor: borderColor }]}>
+                    <View style={styles.headerTitleRow}>
+                        <View style={[styles.headerIconBadge, { backgroundColor: cardColor === '#121212' ? '#1E1E1E' : '#F2F4F7' }]}>
+                            <IconSymbol name="square.grid.2x2.fill" size={20} color={primaryColor} />
+                        </View>
+                        <View style={styles.headerTextGroup}>
+                            <View style={styles.titleWithBadge}>
+                                <ThemedText style={[styles.headerTitle, { color: textColor }]}>Creator Hub</ThemedText>
+                                <View style={styles.proPill}>
+                                    <ThemedText style={styles.proPillText}>PRO</ThemedText>
+                                </View>
+                            </View>
+                            <ThemedText style={[styles.headerSubtitle, { color: secondaryText }]}>
+                                Tools & services for creators
+                            </ThemedText>
+                        </View>
                     </View>
-                    <TouchableOpacity onPress={() => router.back()} style={styles.closeButton}>
-                        <IconSymbol name="xmark" size={24} color={secondaryText} />
+
+                    <TouchableOpacity
+                        onPress={handleClose}
+                        style={[styles.closeButton, { backgroundColor: cardColor === '#121212' ? '#1E1E1E' : '#F2F4F7' }]}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        accessibilityLabel="Close Creator Hub"
+                        accessibilityRole="button"
+                    >
+                        <IconSymbol name="xmark" size={18} color={secondaryText} />
                     </TouchableOpacity>
                 </View>
 
+                {/* Sidebar Scrollable Body */}
                 <ScrollView
-                    contentContainerStyle={styles.content}
+                    contentContainerStyle={styles.scrollContent}
                     showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
                 >
-                    <View style={[styles.grid, isDesktop && styles.gridDesktop]}>
-                        <ThemedText type="defaultSemiBold" style={styles.tileTitle}>Business & Gyms</ThemedText>
+                    {/* Section: Facilities & Business */}
+                    <View style={styles.section}>
+                        <ThemedText style={[styles.sectionHeading, { color: secondaryText }]}>
+                            FACILITIES & BUSINESS
+                        </ThemedText>
+
                         {loading ? (
-                            <View style={[styles.tile, { backgroundColor: cardColor, borderColor, opacity: 0.5 }]}>
+                            <View style={[styles.loadingCard, { borderColor, backgroundColor: cardColor }]}>
                                 <ActivityIndicator size="small" color={primaryColor} />
-                                <ThemedText style={{ color: secondaryText }}>Checking business status...</ThemedText>
+                                <ThemedText style={{ color: secondaryText, fontSize: 13 }}>
+                                    Checking business status...
+                                </ThemedText>
                             </View>
                         ) : (
                             <HubTile
                                 icon="building.2.fill"
                                 title={hasGyms ? "Manage Gym Profiles" : "List Your Gym"}
-                                subtitle={hasGyms ? `You manage ${gymCount} gym${gymCount === 1 ? '' : 's'}` : "Create a page for your facility"}
-                                onPress={() => {
-                                    router.back();
-                                    router.push(hasGyms ? '/my-gyms' : '/business/landing');
-                                }}
-                                style={isDesktop ? styles.desktopTile : null}
+                                subtitle={hasGyms ? `You manage ${gymCount} facility profile${gymCount === 1 ? '' : 's'}` : "Create a page for your gym facility"}
+                                badge={hasGyms ? `${gymCount} Active` : 'Grow'}
+                                badgeColor={hasGyms ? '#10B981' : '#2563EB'}
+                                iconColor="#2563EB"
+                                iconBg="rgba(37, 99, 235, 0.1)"
+                                onPress={() => handleNavigate(hasGyms ? '/my-gyms' : '/business/landing')}
                             />
                         )}
 
                         <HubTile
-                            icon="checkmark.circle.fill"
-                            title="Get Verified as Trainer"
-                            subtitle="Verify your trainer profile"
-                            onPress={() => {
-                                router.back();
-                                router.push('/business/trainer-landing');
-                            }}
-                            style={isDesktop ? styles.desktopTile : null}
+                            icon="checkmark.seal.fill"
+                            title="Trainer Verification"
+                            subtitle="Verify your credentials & publish coaching routines"
+                            badge="VERIFY"
+                            badgeColor="#8B5CF6"
+                            iconColor="#8B5CF6"
+                            iconBg="rgba(139, 92, 246, 0.1)"
+                            onPress={() => handleNavigate('/business/trainer-landing')}
                         />
-                        <ThemedText type="defaultSemiBold" style={styles.tileTitle}>More</ThemedText>
-                        <HubTile
-                            icon="book.fill"
-                            title="Learn"
-                            subtitle="Guides, Tips & Wiki"
-                            onPress={() => {
-                                router.back();
-                                router.push('/(tabs)/my-fitness');
-                            }}
-                            style={isDesktop ? styles.desktopTile : null}
-                        />
+                    </View>
+
+                    {/* Section: Fitness & Programs */}
+                    <View style={styles.section}>
+                        <ThemedText style={[styles.sectionHeading, { color: secondaryText }]}>
+                            PROGRAMS & WORKOUTS
+                        </ThemedText>
 
                         <HubTile
-                            icon="bag.fill"
-                            title="Marketplace"
-                            subtitle="Gear, Supplements & More"
-                            onPress={() => {
-                                Alert.alert('Marketplace', 'GymSocial Marketplace is launching soon!');
-                            }}
-                            style={isDesktop ? styles.desktopTile : null}
+                            icon="dumbbell.fill"
+                            title="Workout & Routine Builder"
+                            subtitle="Log sessions and design workout templates"
+                            badge="BUILDER"
+                            badgeColor="#F59E0B"
+                            iconColor="#F59E0B"
+                            iconBg="rgba(245, 158, 11, 0.1)"
+                            onPress={() => handleNavigate('/log-workout')}
                         />
 
                         <HubTile
                             icon="trophy.fill"
-                            title="Arena"
-                            subtitle="Challenges, Competitions & Meets"
-                            onPress={() => {
-                                router.back();
-                                router.push('/(tabs)/arena');
-                            }}
-                            style={isDesktop ? styles.desktopTile : null}
+                            title="Arena Competitions"
+                            subtitle="Challenges, leaderboards & community meets"
+                            badge="COMPETE"
+                            badgeColor="#EF4444"
+                            iconColor="#EF4444"
+                            iconBg="rgba(239, 68, 68, 0.1)"
+                            onPress={() => handleNavigate('/(tabs)/arena')}
+                        />
+
+                        <HubTile
+                            icon="book.fill"
+                            title="Learn & Guides"
+                            subtitle="Exercise catalog, tips & fitness wiki"
+                            badge="WIKI"
+                            badgeColor="#06B6D4"
+                            iconColor="#06B6D4"
+                            iconBg="rgba(6, 182, 212, 0.1)"
+                            onPress={() => handleNavigate('/(tabs)/my-fitness')}
                         />
                     </View>
+
+                    {/* Section: Commerce & Creator Tools */}
+                    <View style={styles.section}>
+                        <ThemedText style={[styles.sectionHeading, { color: secondaryText }]}>
+                            SERVICES & COMMERCE
+                        </ThemedText>
+
+                        <HubTile
+                            icon="bag.fill"
+                            title="Marketplace"
+                            subtitle="Sell merchandise, programs & fitness gear"
+                            badge="SOON"
+                            badgeColor="#EC4899"
+                            iconColor="#EC4899"
+                            iconBg="rgba(236, 72, 153, 0.1)"
+                            onPress={() => {
+                                Alert.alert('Marketplace', 'GymSocial Creator Marketplace is coming soon! You will be able to sell merchandise, routines, and products directly.');
+                            }}
+                        />
+                    </View>
+
+                    {/* Section: Quick Shortcuts */}
+                    <View style={styles.section}>
+                        <ThemedText style={[styles.sectionHeading, { color: secondaryText }]}>
+                            QUICK SHORTCUTS
+                        </ThemedText>
+
+                        <HubTile
+                            icon="plus.circle.fill"
+                            title="Create Post / Story"
+                            subtitle="Share updates with your fitness community"
+                            onPress={() => handleNavigate('/(tabs)/post')}
+                        />
+
+                        <HubTile
+                            icon="gearshape"
+                            title="Settings & Privacy"
+                            subtitle="Account preferences, notifications and security"
+                            onPress={() => handleNavigate('/settings')}
+                        />
+                    </View>
+
+                    {/* Footer Branding Banner */}
+                    <View style={[styles.footerBanner, { borderColor }]}>
+                        <IconSymbol name="sparkles" size={16} color={primaryColor} />
+                        <ThemedText style={[styles.footerText, { color: secondaryText }]}>
+                            GymSocial Creator Network
+                        </ThemedText>
+                    </View>
                 </ScrollView>
-            </View>
+            </Animated.View>
         </View>
     );
 }
+
 const styles = StyleSheet.create({
     overlay: {
-        flex: 1,
-        justifyContent: 'flex-end',
-        backgroundColor: 'rgba(0,0,0,0.4)',
+        ...StyleSheet.absoluteFillObject,
+        zIndex: 9999,
     },
-    popupContainer: {
-        width: '100%',
-        borderTopLeftRadius: 24,
-        borderTopRightRadius: 24,
+    backdrop: {
+        ...StyleSheet.absoluteFillObject,
+        backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    },
+    floatingSidebar: {
+        position: 'absolute',
+        borderRadius: 22,
+        borderWidth: 1,
         overflow: 'hidden',
-        paddingBottom: 20,
+        shadowColor: '#000',
+        shadowOffset: { width: 4, height: 8 },
+        shadowOpacity: 0.35,
+        shadowRadius: 24,
+        elevation: 20,
+        zIndex: 10000,
     },
     header: {
-        paddingHorizontal: 20,
-        paddingTop: 20,
-        marginBottom: 20,
         flexDirection: 'row',
+        alignItems: 'center',
         justifyContent: 'space-between',
-        alignItems: 'flex-start',
-    },
-    closeButton: {
-        padding: 8,
-        marginRight: -8,
-        marginTop: -4,
-    },
-    headerTitle: {
-        fontSize: 32,
-        fontWeight: '900',
-    },
-    content: {
-        paddingBottom: 40,
-    },
-    grid: {
-        gap: 12,
         paddingHorizontal: 16,
+        paddingVertical: 14,
+        borderBottomWidth: 1,
     },
-    gridDesktop: {
+    headerTitleRow: {
         flexDirection: 'row',
-        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 12,
+        flex: 1,
     },
-    desktopTile: {
-        width: '48%',
-    },
-    tile: {
-        padding: 16,
-        borderRadius: 16,
-        borderWidth: 1,
+    headerIconBadge: {
+        width: 36,
+        height: 36,
+        borderRadius: 10,
         alignItems: 'center',
         justifyContent: 'center',
+    },
+    headerTextGroup: {
+        flex: 1,
+    },
+    titleWithBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    headerTitle: {
+        fontSize: 17,
+        fontWeight: '800',
+        letterSpacing: 0.2,
+    },
+    proPill: {
+        backgroundColor: '#F59E0B',
+        paddingHorizontal: 5,
+        paddingVertical: 1.5,
+        borderRadius: 5,
+    },
+    proPillText: {
+        color: '#000000',
+        fontSize: 9,
+        fontWeight: '900',
+        letterSpacing: 0.5,
+    },
+    headerSubtitle: {
+        fontSize: 11,
+        marginTop: 1,
+    },
+    closeButton: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    scrollContent: {
+        paddingHorizontal: 14,
+        paddingTop: 14,
+        paddingBottom: 24,
+        gap: 16,
+    },
+    section: {
         gap: 8,
     },
-    tileTitle: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        marginTop: 12,
-        marginBottom: 4,
-    }
+    sectionHeading: {
+        fontSize: 11,
+        fontWeight: '700',
+        letterSpacing: 0.8,
+        paddingHorizontal: 4,
+        marginBottom: 2,
+    },
+    loadingCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        padding: 14,
+        borderRadius: 14,
+        borderWidth: 1,
+        gap: 10,
+        opacity: 0.7,
+    },
+    footerBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+        paddingVertical: 12,
+        marginTop: 6,
+        borderTopWidth: 1,
+    },
+    footerText: {
+        fontSize: 11,
+        fontWeight: '600',
+    },
 });
+

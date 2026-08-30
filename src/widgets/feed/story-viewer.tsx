@@ -1,9 +1,26 @@
 import { Avatar } from '@/elements/avatar';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
+import { useAuth } from '@/services/auth-context';
+import { MessageService } from '@/services/message.service';
 import { Story } from '@/types';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Dimensions, GestureResponderEvent, Image, Modal, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
+import {
+    ActivityIndicator,
+    Animated,
+    Dimensions,
+    GestureResponderEvent,
+    Image,
+    Keyboard,
+    KeyboardAvoidingView,
+    Modal,
+    Platform,
+    Pressable,
+    StyleSheet,
+    TextInput,
+    TouchableOpacity,
+    View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const { width, height } = Dimensions.get('window');
@@ -18,35 +35,66 @@ interface StoryViewerProps {
 
 export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0 }: StoryViewerProps) {
     const insets = useSafeAreaInsets();
+    const { user } = useAuth();
     const [currentIndex, setCurrentIndex] = useState(initialIndex);
+    const [messageText, setMessageText] = useState('');
+    const [sending, setSending] = useState(false);
+    const [sentFeedback, setSentFeedback] = useState(false);
+
     const progress = useRef(new Animated.Value(0)).current;
+    const isTypingRef = useRef(false);
+    const pausedProgressRef = useRef(0);
+    const animRef = useRef<Animated.CompositeAnimation | null>(null);
 
-    useEffect(() => {
-        if (isVisible) {
-            setCurrentIndex(initialIndex);
-            startProgress();
-        } else {
-            progress.setValue(0);
-        }
-    }, [isVisible, initialIndex]);
-
-    const startProgress = () => {
-        progress.setValue(0);
-        Animated.timing(progress, {
+    const runProgress = (fromValue: number = 0) => {
+        progress.setValue(fromValue);
+        const remainingDuration = Math.max(500, STORY_DURATION * (1 - fromValue));
+        animRef.current = Animated.timing(progress, {
             toValue: 1,
-            duration: STORY_DURATION,
+            duration: remainingDuration,
             useNativeDriver: false,
-        }).start(({ finished }) => {
-            if (finished) {
+        });
+        animRef.current.start(({ finished }) => {
+            if (finished && !isTypingRef.current) {
                 handleNext();
             }
         });
     };
 
+    const pauseStory = () => {
+        isTypingRef.current = true;
+        if (animRef.current) {
+            progress.stopAnimation((val) => {
+                pausedProgressRef.current = val;
+            });
+        }
+    };
+
+    const resumeStory = () => {
+        isTypingRef.current = false;
+        runProgress(pausedProgressRef.current);
+    };
+
+    useEffect(() => {
+        if (isVisible) {
+            setCurrentIndex(initialIndex);
+            pausedProgressRef.current = 0;
+            isTypingRef.current = false;
+            setMessageText('');
+            setSentFeedback(false);
+            runProgress(0);
+        } else {
+            progress.stopAnimation();
+            progress.setValue(0);
+        }
+    }, [isVisible, initialIndex]);
+
     const handleNext = () => {
         if (currentIndex < stories.length - 1) {
-            setCurrentIndex(currentIndex + 1);
-            startProgress();
+            setCurrentIndex((prev) => prev + 1);
+            pausedProgressRef.current = 0;
+            setMessageText('');
+            runProgress(0);
         } else {
             onClose();
         }
@@ -54,14 +102,21 @@ export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0 }: S
 
     const handlePrev = () => {
         if (currentIndex > 0) {
-            setCurrentIndex(currentIndex - 1);
-            startProgress();
+            setCurrentIndex((prev) => prev - 1);
+            pausedProgressRef.current = 0;
+            setMessageText('');
+            runProgress(0);
         } else {
             onClose();
         }
     };
 
     const handlePress = (e: GestureResponderEvent) => {
+        if (isTypingRef.current) {
+            Keyboard.dismiss();
+            resumeStory();
+            return;
+        }
         const x = e.nativeEvent.locationX;
         if (x < width / 3) {
             handlePrev();
@@ -70,9 +125,43 @@ export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0 }: S
         }
     };
 
+    const handleSendMessage = async () => {
+        const trimmed = messageText.trim();
+        const currentStory = stories[currentIndex];
+        if (!trimmed || sending || !user || !currentStory?.user?.id) return;
+
+        setSending(true);
+        try {
+            const { error } = await MessageService.sendMessage(
+                user.id,
+                currentStory.user.id,
+                trimmed,
+                currentStory.imageUrl,
+                'story_reply'
+            );
+
+            if (!error) {
+                setMessageText('');
+                Keyboard.dismiss();
+                setSentFeedback(true);
+                setTimeout(() => {
+                    setSentFeedback(false);
+                }, 2500);
+                resumeStory();
+            } else {
+                console.error('Failed to send story reply message:', error);
+            }
+        } catch (err) {
+            console.error('Error sending story reply:', err);
+        } finally {
+            setSending(false);
+        }
+    };
+
     if (!isVisible || stories.length === 0) return null;
 
     const currentStory = stories[currentIndex];
+    const isOwnStory = Boolean(user && (currentStory.userId === user.id || currentStory.user.id === user.id));
 
     return (
         <Modal
@@ -90,6 +179,14 @@ export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0 }: S
                     />
                 ) : (
                     <View style={[styles.storyImage, styles.storyPlaceholder]} />
+                )}
+
+                {/* Toast message sent feedback */}
+                {sentFeedback && (
+                    <View style={[styles.toastContainer, { top: insets.top + 70 }]}>
+                        <IconSymbol name="checkmark.circle.fill" size={18} color="#12B76A" />
+                        <ThemedText style={styles.toastText}>Message sent!</ThemedText>
+                    </View>
                 )}
 
                 {/* Overlays */}
@@ -130,15 +227,44 @@ export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0 }: S
                     </View>
                 </View>
 
-                {/* Bottom Bar (Optional: Reply text input could go here) */}
-                <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 20 }]}>
-                    <TouchableOpacity style={styles.replyButton}>
-                        <ThemedText style={styles.replyText}>Send a message...</ThemedText>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.heartButton}>
-                        <IconSymbol name="heart" size={24} color="#FFF" />
-                    </TouchableOpacity>
-                </View>
+                {/* Bottom Bar: Working message box */}
+                {!isOwnStory && (
+                    <KeyboardAvoidingView
+                        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                        style={styles.bottomBarContainer}
+                    >
+                        <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 12) + 8 }]}>
+                            <View style={styles.inputWrapper}>
+                                <TextInput
+                                    value={messageText}
+                                    onChangeText={setMessageText}
+                                    placeholder={`Send a message to ${currentStory.user.name.split(' ')[0]}...`}
+                                    placeholderTextColor="rgba(255, 255, 255, 0.6)"
+                                    style={styles.textInput}
+                                    onFocus={pauseStory}
+                                    onBlur={() => {
+                                        if (!sending) resumeStory();
+                                    }}
+                                    returnKeyType="send"
+                                    onSubmitEditing={handleSendMessage}
+                                />
+                                {messageText.trim().length > 0 && (
+                                    <TouchableOpacity
+                                        style={styles.sendButton}
+                                        onPress={handleSendMessage}
+                                        disabled={sending}
+                                    >
+                                        {sending ? (
+                                            <ActivityIndicator size="small" color="#FFF" />
+                                        ) : (
+                                            <IconSymbol name="paperplane.fill" size={18} color="#FFF" />
+                                        )}
+                                    </TouchableOpacity>
+                                )}
+                            </View>
+                        </View>
+                    </KeyboardAvoidingView>
+                )}
             </Pressable>
         </Modal>
     );
@@ -155,6 +281,25 @@ const styles = StyleSheet.create({
     },
     storyPlaceholder: {
         backgroundColor: '#1a1a1a',
+    },
+    toastContainer: {
+        position: 'absolute',
+        alignSelf: 'center',
+        zIndex: 99,
+        backgroundColor: 'rgba(0, 0, 0, 0.85)',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        borderRadius: 20,
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.2)',
+    },
+    toastText: {
+        color: '#FFF',
+        fontSize: 14,
+        fontWeight: '600',
     },
     overlay: {
         position: 'absolute',
@@ -203,30 +348,35 @@ const styles = StyleSheet.create({
     closeButton: {
         padding: 8,
     },
-    bottomBar: {
+    bottomBarContainer: {
         position: 'absolute',
         bottom: 0,
         left: 0,
         right: 0,
+    },
+    bottomBar: {
+        paddingHorizontal: 16,
+        paddingTop: 8,
+    },
+    inputWrapper: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 16,
-        gap: 16,
-    },
-    replyButton: {
-        flex: 1,
-        height: 48,
-        borderRadius: 24,
+        backgroundColor: 'rgba(0, 0, 0, 0.55)',
         borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.5)',
-        justifyContent: 'center',
-        paddingHorizontal: 20,
+        borderColor: 'rgba(255, 255, 255, 0.35)',
+        borderRadius: 24,
+        paddingHorizontal: 16,
+        paddingVertical: Platform.OS === 'ios' ? 10 : 4,
     },
-    replyText: {
+    textInput: {
+        flex: 1,
         color: '#FFF',
         fontSize: 14,
+        paddingRight: 8,
     },
-    heartButton: {
-        padding: 8,
-    }
+    sendButton: {
+        padding: 6,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
 });

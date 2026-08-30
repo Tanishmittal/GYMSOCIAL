@@ -2,16 +2,24 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
-import 'react-native-reanimated';
+import { ActivityIndicator, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import Animated, {
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { GlobalErrorBoundaryComponent } from '@/components/ErrorBoundary';
+import { ThemedText } from '@/elements/themed-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useThemeColor } from '@/hooks/use-theme-color';
 import { AuthProvider, useAuth } from '@/services/auth-context';
 import { AuthService } from '@/services/auth.service';
-import { NavigationProvider } from '@/ui-state/navigation-context';
+import { NavigationProvider, useNavigation } from '@/ui-state/navigation-context';
 import { FloatingChat } from '@/widgets/chat/floating-chat';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { CreatorHubSidebar } from '@/widgets/hub/CreatorHubSidebar';
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -50,42 +58,24 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     if (loading || isProfileChecking) return;
 
     const inAuthGroup = segments[0] === '(auth)';
-    // Root '/' has 0 segments. 'auth' callback and the exact gym profile view
-    // (/gym/:id) are public. Sub-routes like /gym/:id/edit and /gym/:id/review
-    // require login.
     const isPublicRoute =
       (segments as any).length === 0 ||
       segments[0] === 'auth' ||
       (segments[0] === 'gym' && (segments as any).length === 2);
 
     if (!user) {
-      // Not logged in
       if (!inAuthGroup && !isPublicRoute) {
-        // If not in auth group AND not on a public route, redirect to login
-        // But since we have a landing page at root, we actually want to redirect to root maybe?
-        // Or specific protected routes should be guarded? 
-        // For now, let's say anything NOT (auth) and NOT public needs login.
-        // Actually, if they try to access /profile and not logged in -> redirect login.
-        // If they access / (root) -> allow.
-
-        // Let's simplified: If we are deep linking to a protected route, save it? 
-        // For now, simple guard:
         router.replace('/(auth)/login');
       }
     } else if (isProfileComplete === false && !isPublicRoute) {
-      // Logged in but profile incomplete -> force onboarding
       if (segments[1] !== 'onboarding') {
         router.replace('/(auth)/onboarding');
       }
     } else if (inAuthGroup) {
-      // Logged in and profile complete -> redirect to tabs (feed)
+      router.replace('/(tabs)');
+    } else if (user && (segments as any).length === 0) {
       router.replace('/(tabs)');
     }
-    // If user is logged in and on root '/', we might want to redirect to tabs?
-    else if (user && (segments as any).length === 0) {
-      router.replace('/(tabs)');
-    }
-
   }, [user, loading, segments, isProfileComplete, isProfileChecking]);
 
   if (loading || isProfileChecking) {
@@ -99,6 +89,129 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function AppLayoutContent() {
+  const { isHubOpen, setHubOpen } = useNavigation();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 1024;
+  const progress = useSharedValue(0);
+
+  const backgroundColor = useThemeColor({}, 'background');
+  const borderColor = useThemeColor({}, 'border');
+
+  const pushDistance = isDesktop ? 380 : Math.min(width * 0.80, 340);
+
+  useEffect(() => {
+    progress.value = withSpring(isHubOpen ? 1 : 0, {
+      damping: 18,
+      stiffness: 140,
+      mass: 0.8,
+    });
+  }, [isHubOpen]);
+
+  const mainScreenAnimatedStyle = useAnimatedStyle(() => {
+    const translateX = interpolate(
+      progress.value,
+      [0, 1],
+      [0, pushDistance]
+    );
+    const scale = interpolate(
+      progress.value,
+      [0, 1],
+      [1, 1]
+    );
+    const rotateY = `${interpolate(progress.value, [0, 1], [0, -15])}deg`;
+    const borderRadius = interpolate(progress.value, [0, 1], [0, 24]);
+    const borderWidth = interpolate(progress.value, [0, 1], [0, 1]);
+
+    return {
+      flex: 1,
+      transform: [
+        { perspective: 750 },
+        { translateX },
+        { scale },
+        { rotateY }
+      ],
+      borderRadius,
+      borderWidth,
+      borderColor,
+      overflow: 'hidden',
+    };
+  });
+
+  return (
+    <View style={{ flex: 1, backgroundColor }}>
+      <CreatorHubSidebar />
+
+      <Animated.View
+        style={[
+          mainScreenAnimatedStyle,
+          isHubOpen && {
+          },
+        ]}
+      >
+        <Stack
+          screenOptions={{
+            headerShown: false,
+          }}
+        >
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="(auth)"
+            options={{
+              headerShown: false,
+              presentation: 'card', // Standard page navigation
+              animation: 'slide_from_right',
+            }}
+          />
+          <Stack.Screen name="gym/[id]" options={{ headerShown: false, presentation: 'card' }} />
+          <Stack.Screen name="create-gym" options={{ presentation: 'modal', headerShown: false }} />
+          <Stack.Screen name="book-gym" options={{ presentation: 'modal', headerShown: false }} />
+          <Stack.Screen name="log-workout" options={{ presentation: 'modal', headerShown: false }} />
+          <Stack.Screen name="log-nutrition" options={{ presentation: 'modal', headerShown: false }} />
+          <Stack.Screen name="edit-profile" options={{ presentation: 'modal', headerShown: false }} />
+          <Stack.Screen name="hub" options={{ presentation: 'transparentModal', animation: 'fade', headerShown: false }} />
+          <Stack.Screen name="settings" options={{ title: 'Settings', headerShown: false }} />
+          <Stack.Screen name="notifications" options={{ title: 'Notifications', headerShown: false }} />
+          <Stack.Screen name="messages/index" options={{ presentation: 'modal', title: 'Messages', headerShown: false }} />
+          <Stack.Screen name="messages/[id]" options={{ title: 'Chat', headerShown: false }} />
+        </Stack>
+
+        {isHubOpen && (
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={0.92}
+            onPress={() => setHubOpen(false)}
+          >
+            <View style={{ flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.40)', justifyContent: 'center', paddingLeft: 14 }}>
+              <View style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                backgroundColor: 'rgba(255, 255, 255, 0.20)',
+                paddingVertical: 8,
+                paddingHorizontal: 12,
+                borderRadius: 20,
+                alignSelf: 'flex-start',
+                borderWidth: 1,
+                borderColor: 'rgba(255, 255, 255, 0.35)',
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.2,
+                shadowRadius: 6,
+              }}>
+                <ThemedText style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>‹</ThemedText>
+                <ThemedText style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700', letterSpacing: 0.3 }}>Return</ThemedText>
+              </View>
+            </View>
+          </TouchableOpacity>
+        )}
+      </Animated.View>
+
+      <AuthenticatedChat />
+    </View>
+  );
+}
+
 export default function RootLayout() {
   const colorScheme = useColorScheme();
 
@@ -109,36 +222,7 @@ export default function RootLayout() {
           <NavigationProvider>
             <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
               <GlobalErrorBoundaryComponent>
-                <View style={{ flex: 1 }}>
-                  <Stack
-                    screenOptions={{
-                      headerShown: false,
-                    }}
-                  >
-                    <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                    <Stack.Screen
-                      name="(auth)"
-                      options={{
-                        headerShown: false,
-                        presentation: 'card', // Standard page navigation
-                        animation: 'slide_from_right',
-                      }}
-                    />
-                    <Stack.Screen name="gym/[id]" options={{ headerShown: false, presentation: 'card' }} />
-                    <Stack.Screen name="create-gym" options={{ presentation: 'modal', headerShown: false }} />
-                    <Stack.Screen name="book-gym" options={{ presentation: 'modal', headerShown: false }} />
-                    <Stack.Screen name="log-workout" options={{ presentation: 'modal', headerShown: false }} />
-                    <Stack.Screen name="log-nutrition" options={{ presentation: 'modal', headerShown: false }} />
-                    <Stack.Screen name="edit-profile" options={{ presentation: 'modal', headerShown: false }} />
-                    <Stack.Screen name="hub" options={{ presentation: 'transparentModal', animation: 'fade', headerShown: false }} />
-                    <Stack.Screen name="settings" options={{ title: 'Settings', headerShown: false }} />
-                    <Stack.Screen name="notifications" options={{ title: 'Notifications', headerShown: false }} />
-                    <Stack.Screen name="messages/index" options={{ presentation: 'modal', title: 'Messages', headerShown: false }} />
-                    <Stack.Screen name="messages/[id]" options={{ title: 'Chat', headerShown: false }} />
-                  </Stack>
-
-                  <AuthenticatedChat />
-                </View>
+                <AppLayoutContent />
               </GlobalErrorBoundaryComponent>
               <StatusBar style="auto" />
             </ThemeProvider>

@@ -31,7 +31,7 @@ function DesktopHeader() {
     const borderColor = useThemeColor({}, 'border');
     const iconColor = useThemeColor({}, 'icon');
     const { user } = useAuth();
-    const { setChatOpen } = useNavigation();
+    const { setChatOpen, toggleHub } = useNavigation();
     const { unreadCount } = useUnreadNotifications();
     const { unreadCount: unreadMessagesCount } = useUnreadMessages();
     const placeholderColor = '#8E8E93';
@@ -43,6 +43,14 @@ function DesktopHeader() {
     return (
         <View style={[styles.desktopContainer, { backgroundColor, borderBottomColor: borderColor }]}>
             <View style={styles.leftSection}>
+                <TouchableOpacity
+                    style={[styles.iconButton, { marginRight: 8 }]}
+                    onPress={toggleHub}
+                    accessibilityLabel="Creator Hub"
+                    accessibilityRole="button"
+                >
+                    <IconSymbol name="square.grid.2x2.fill" size={20} color={iconColor} />
+                </TouchableOpacity>
                 <ThemedText style={styles.brandText}>GYMSOCIAL</ThemedText>
             </View>
 
@@ -116,7 +124,7 @@ function MobileHeader() {
     const iconColor = useThemeColor({}, 'text');
     const backgroundColor = useThemeColor({}, 'background');
     const borderColor = useThemeColor({}, 'border');
-    const { toggleSidebar } = useNavigation();
+    const { toggleSidebar, toggleHub } = useNavigation();
     const { unreadCount } = useUnreadNotifications();
     const { unreadCount: unreadMessagesCount } = useUnreadMessages();
     const router = useRouter();
@@ -149,7 +157,7 @@ function MobileHeader() {
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     onPress={() => {
                         triggerHaptic();
-                        router.push('/hub');
+                        toggleHub();
                     }}
                     accessibilityLabel="Hub"
                     accessibilityRole="button"

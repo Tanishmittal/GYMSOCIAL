@@ -1,14 +1,19 @@
+import { ImageViewerModal } from '@/components/ImageViewerModal';
 import { Avatar } from '@/elements/avatar';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useAuth } from '@/services/auth-context';
-import { ChatMessage, ConversationSummary, MessageService } from '@/services/message.service';
+import { ChatMessage, ConversationSummary, MessageService, parseMessageMedia } from '@/services/message.service';
+import { StorageService } from '@/services/storage.service';
 import { useNavigation } from '@/ui-state/navigation-context';
+import * as ImagePicker from 'expo-image-picker';
 import React, { useEffect, useRef, useState } from 'react';
 import {
     ActivityIndicator,
+    Alert,
+    Image,
     KeyboardAvoidingView,
     Platform,
     ScrollView,
@@ -28,6 +33,9 @@ export function FloatingChat() {
     const [messageText, setMessageText] = useState('');
     const [loadingConvos, setLoadingConvos] = useState(false);
     const [loadingMsgs, setLoadingMsgs] = useState(false);
+    const [selectedImage, setSelectedImage] = useState<string | null>(null);
+    const [isUploading, setIsUploading] = useState(false);
+    const [viewerImage, setViewerImage] = useState<string | null>(null);
     const scrollViewRef = useRef<ScrollView>(null);
 
     // Theme colors
@@ -83,22 +91,59 @@ export function FloatingChat() {
 
     const currentConvo = conversations.find(c => c.id === activeConvoId);
 
+    const pickImage = async () => {
+        try {
+            const result = await ImagePicker.launchImageLibraryAsync({
+                mediaTypes: ImagePicker.MediaTypeOptions.Images,
+                allowsEditing: true,
+                quality: 0.8,
+            });
+
+            if (!result.canceled && result.assets?.[0]?.uri) {
+                setSelectedImage(result.assets[0].uri);
+            }
+        } catch (err: any) {
+            Alert.alert('Error', err.message || 'Could not open image library');
+        }
+    };
+
     const handleSend = async () => {
-        if (!messageText.trim() || !user?.id || !activeConvoId) return;
+        if ((!messageText.trim() && !selectedImage) || !user?.id || !activeConvoId || isUploading) return;
         const text = messageText.trim();
+        const localImg = selectedImage;
+
         setMessageText('');
+        setSelectedImage(null);
 
         const optimisticMsg: ChatMessage = {
             id: Date.now().toString(),
             sender_id: user.id,
             receiver_id: activeConvoId,
             content: text,
+            media_url: localImg,
+            media_type: localImg ? 'image' : null,
             is_read: false,
             created_at: new Date().toISOString(),
         };
 
         setMessages((prev) => [...prev, optimisticMsg]);
-        await MessageService.sendMessage(user.id, activeConvoId, text);
+
+        let uploadedUrl: string | undefined = undefined;
+        if (localImg) {
+            setIsUploading(true);
+            try {
+                const uploadRes = await StorageService.uploadImage('posts', 'chat_media', localImg);
+                if (uploadRes.data) {
+                    uploadedUrl = uploadRes.data;
+                }
+            } catch (err) {
+                console.error('Error uploading chat image:', err);
+            } finally {
+                setIsUploading(false);
+            }
+        }
+
+        await MessageService.sendMessage(user.id, activeConvoId, text, uploadedUrl || localImg || undefined);
     };
 
     if (!isChatOpen) {
@@ -207,6 +252,8 @@ export function FloatingChat() {
                                 >
                                     {messages.map((msg) => {
                                         const isMine = msg.sender_id === user?.id;
+                                        const { imageUrl, text, isStoryReply, hasImage, hasText } = parseMessageMedia(msg);
+
                                         return (
                                             <View
                                                 key={msg.id}
@@ -215,31 +262,146 @@ export function FloatingChat() {
                                                     isMine ? styles.myMsg : styles.otherMsg
                                                 ]}
                                             >
-                                                <View style={[
-                                                    styles.bubble,
-                                                    { backgroundColor: isMine ? primaryColor : backgroundColor }
-                                                ]}>
-                                                    <ThemedText style={{ color: isMine ? '#FFF' : textColor, fontSize: 13 }}>
-                                                        {msg.content}
-                                                    </ThemedText>
-                                                </View>
+                                                {isStoryReply ? (
+                                                    <View style={[
+                                                        styles.storyReplyBubble,
+                                                        isMine
+                                                            ? { backgroundColor: primaryColor }
+                                                            : { backgroundColor: cardColor, borderWidth: 1, borderColor }
+                                                    ]}>
+                                                        {/* Story Header */}
+                                                        <View style={styles.storyReplyHeader}>
+                                                            <IconSymbol
+                                                                name="sparkles"
+                                                                size={12}
+                                                                color={isMine ? 'rgba(255,255,255,0.9)' : primaryColor}
+                                                            />
+                                                            <ThemedText style={[
+                                                                styles.storyReplyHeaderText,
+                                                                { color: isMine ? 'rgba(255,255,255,0.85)' : secondaryText }
+                                                            ]}>
+                                                                {isMine ? 'Replied to their story' : 'Replied to your story'}
+                                                            </ThemedText>
+                                                        </View>
+
+                                                        {/* Story Thumbnail */}
+                                                        {imageUrl ? (
+                                                            <TouchableOpacity
+                                                                activeOpacity={0.9}
+                                                                onPress={() => setViewerImage(imageUrl)}
+                                                                style={styles.storyCardContainer}
+                                                            >
+                                                                <Image
+                                                                    source={{ uri: imageUrl }}
+                                                                    style={styles.storyCardImage}
+                                                                    resizeMode="cover"
+                                                                />
+                                                                <View style={styles.storyBadge}>
+                                                                    <IconSymbol name="play.circle.fill" size={10} color="#FFF" />
+                                                                    <ThemedText style={styles.storyBadgeText}>Story</ThemedText>
+                                                                </View>
+                                                            </TouchableOpacity>
+                                                        ) : null}
+
+                                                        {/* Reply Message */}
+                                                        {hasText ? (
+                                                            <ThemedText style={[
+                                                                styles.bubbleText,
+                                                                styles.storyReplyMsgText,
+                                                                { color: isMine ? '#FFF' : textColor }
+                                                            ]}>
+                                                                {text}
+                                                            </ThemedText>
+                                                        ) : null}
+                                                    </View>
+                                                ) : (
+                                                    <View style={[
+                                                        styles.bubble,
+                                                        hasImage ? styles.bubbleWithImage : null,
+                                                        isMine
+                                                            ? { backgroundColor: primaryColor }
+                                                            : { backgroundColor: cardColor, borderWidth: 1, borderColor }
+                                                    ]}>
+                                                        {imageUrl ? (
+                                                            <TouchableOpacity
+                                                                activeOpacity={0.9}
+                                                                onPress={() => setViewerImage(imageUrl)}
+                                                                style={styles.imageWrapper}
+                                                            >
+                                                                <Image
+                                                                    source={{ uri: imageUrl }}
+                                                                    style={styles.messageImage}
+                                                                    resizeMode="cover"
+                                                                />
+                                                            </TouchableOpacity>
+                                                        ) : null}
+
+                                                        {hasText ? (
+                                                            <ThemedText style={[
+                                                                styles.bubbleText,
+                                                                hasImage ? styles.captionText : null,
+                                                                { color: isMine ? '#FFF' : textColor }
+                                                            ]}>
+                                                                {text}
+                                                            </ThemedText>
+                                                        ) : null}
+                                                    </View>
+                                                )}
                                             </View>
                                         );
                                     })}
                                 </ScrollView>
                             )}
 
+                            {/* Image Attachment Preview */}
+                            {selectedImage && (
+                                <View style={[styles.previewStrip, { backgroundColor: cardColor, borderTopColor: borderColor }]}>
+                                    <Image source={{ uri: selectedImage }} style={styles.previewThumb} />
+                                    <View style={styles.previewMeta}>
+                                        <ThemedText style={styles.previewTitle}>Photo Attached</ThemedText>
+                                        <ThemedText style={[styles.previewSub, { color: secondaryText }]}>
+                                            Press enter or send
+                                        </ThemedText>
+                                    </View>
+                                    <TouchableOpacity style={styles.removeBtn} onPress={() => setSelectedImage(null)}>
+                                        <IconSymbol name="xmark.circle.fill" size={20} color={secondaryText} />
+                                    </TouchableOpacity>
+                                </View>
+                            )}
+
                             <View style={[styles.inputBar, { borderTopColor: borderColor }]}>
+                                <TouchableOpacity
+                                    style={[styles.attachBtn, { backgroundColor }]}
+                                    onPress={pickImage}
+                                    disabled={isUploading}
+                                >
+                                    <IconSymbol name="plus" size={18} color={secondaryText} />
+                                </TouchableOpacity>
+
                                 <TextInput
                                     style={[styles.input, { color: textColor, backgroundColor }]}
-                                    placeholder="Message..."
+                                    placeholder={selectedImage ? 'Add caption...' : 'Message...'}
                                     placeholderTextColor={secondaryText}
                                     value={messageText}
                                     onChangeText={setMessageText}
                                     onSubmitEditing={handleSend}
+                                    editable={!isUploading}
                                 />
-                                <TouchableOpacity onPress={handleSend}>
-                                    <IconSymbol name="paperplane.fill" size={20} color={messageText.trim() ? primaryColor : secondaryText} />
+
+                                <TouchableOpacity
+                                    onPress={handleSend}
+                                    disabled={isUploading || (!messageText.trim() && !selectedImage)}
+                                    style={styles.sendBtn}
+                                >
+                                    {isUploading ? (
+                                        <ActivityIndicator size="small" color={primaryColor} />
+                                    ) : (
+                                        <IconSymbol
+                                            name="paperplane.fill"
+                                            size={20}
+                                            color={messageText.trim() || selectedImage ? primaryColor : secondaryText}
+                                        />
+                                    )}
                                 </TouchableOpacity>
                             </View>
                         </KeyboardAvoidingView>
@@ -253,6 +415,14 @@ export function FloatingChat() {
                     )}
                 </View>
             </View>
+
+            {/* Fullscreen Image Viewer Modal */}
+            <ImageViewerModal
+                visible={!!viewerImage}
+                images={viewerImage ? [viewerImage] : []}
+                initialIndex={0}
+                onClose={() => setViewerImage(null)}
+            />
         </ThemedView>
     );
 }
@@ -396,12 +566,117 @@ const styles = StyleSheet.create({
         paddingVertical: 8,
         borderRadius: 16,
     },
+    bubbleWithImage: {
+        paddingHorizontal: 0,
+        paddingVertical: 0,
+        overflow: 'hidden',
+    },
+    imageWrapper: {
+        overflow: 'hidden',
+    },
+    messageImage: {
+        width: 220,
+        height: 180,
+    },
+    bubbleText: {
+        fontSize: 13,
+        lineHeight: 18,
+    },
+    storyReplyBubble: {
+        padding: 8,
+        borderRadius: 14,
+        width: 200,
+        maxWidth: '100%',
+    },
+    storyReplyHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        marginBottom: 6,
+    },
+    storyReplyHeaderText: {
+        fontSize: 10,
+        fontWeight: '700',
+        textTransform: 'uppercase',
+        letterSpacing: 0.4,
+    },
+    storyCardContainer: {
+        width: '100%',
+        height: 160,
+        borderRadius: 10,
+        overflow: 'hidden',
+        position: 'relative',
+        backgroundColor: '#000',
+    },
+    storyCardImage: {
+        width: '100%',
+        height: '100%',
+    },
+    storyBadge: {
+        position: 'absolute',
+        bottom: 6,
+        left: 6,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 3,
+        backgroundColor: 'rgba(0,0,0,0.65)',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 8,
+    },
+    storyBadgeText: {
+        color: '#FFF',
+        fontSize: 9,
+        fontWeight: 'bold',
+    },
+    storyReplyMsgText: {
+        marginTop: 6,
+        paddingHorizontal: 2,
+    },
+    captionText: {
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+    },
+    previewStrip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderTopWidth: 1,
+        gap: 10,
+    },
+    previewThumb: {
+        width: 36,
+        height: 36,
+        borderRadius: 6,
+    },
+    previewMeta: {
+        flex: 1,
+    },
+    previewTitle: {
+        fontSize: 12,
+        fontWeight: '600',
+    },
+    previewSub: {
+        fontSize: 10,
+        marginTop: 1,
+    },
+    removeBtn: {
+        padding: 2,
+    },
     inputBar: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: 12,
+        padding: 10,
         borderTopWidth: 1,
-        gap: 10,
+        gap: 8,
+    },
+    attachBtn: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     input: {
         flex: 1,
@@ -409,6 +684,9 @@ const styles = StyleSheet.create({
         borderRadius: 18,
         paddingHorizontal: 12,
         fontSize: 13,
+    },
+    sendBtn: {
+        padding: 4,
     },
     placeholder: {
         flex: 1,

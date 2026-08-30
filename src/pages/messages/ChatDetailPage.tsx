@@ -17,13 +17,9 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
+import { parseMessageMedia } from '@/services/message.service';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useChatDetailPage } from './useChatDetailPage';
-
-function isUrl(str?: string): boolean {
-    if (!str) return false;
-    return str.startsWith('http://') || str.startsWith('https://') || str.startsWith('file://') || str.startsWith('data:image/');
-}
 
 export function ChatDetailPage() {
     const {
@@ -105,8 +101,7 @@ export function ChatDetailPage() {
                 >
                     {messages.map((msg) => {
                         const isMine = msg.sender_id === userId;
-                        const imageUrl = msg.media_url || (isUrl(msg.content) ? msg.content : null);
-                        const hasText = msg.content && msg.content !== '[image]' && msg.content !== imageUrl;
+                        const { imageUrl, text, isStoryReply, hasImage, hasText } = parseMessageMedia(msg);
 
                         return (
                             <View
@@ -116,41 +111,99 @@ export function ChatDetailPage() {
                                     isMine ? styles.myMsgWrapper : styles.otherMsgWrapper
                                 ]}
                             >
-                                <View
-                                    style={[
-                                        styles.bubble,
-                                        imageUrl ? styles.bubbleWithImage : null,
-                                        isMine ?
-                                            { backgroundColor: primaryColor } :
-                                            { backgroundColor: cardColor, borderColor }
-                                    ]}
-                                >
-                                    {imageUrl ? (
-                                        <TouchableOpacity
-                                            activeOpacity={0.9}
-                                            onPress={() => setViewerImage(imageUrl)}
-                                            style={styles.imageWrapper}
-                                        >
-                                            <Image
-                                                source={{ uri: imageUrl }}
-                                                style={styles.messageImage}
-                                                resizeMode="cover"
+                                {isStoryReply ? (
+                                    <View
+                                        style={[
+                                            styles.storyReplyBubble,
+                                            isMine ?
+                                                { backgroundColor: primaryColor } :
+                                                { backgroundColor: cardColor, borderColor, borderWidth: 1 }
+                                        ]}
+                                    >
+                                        {/* Story Header Label */}
+                                        <View style={styles.storyReplyHeader}>
+                                            <IconSymbol
+                                                name="sparkles"
+                                                size={13}
+                                                color={isMine ? 'rgba(255,255,255,0.9)' : primaryColor}
                                             />
-                                        </TouchableOpacity>
-                                    ) : null}
+                                            <ThemedText style={[
+                                                styles.storyReplyHeaderText,
+                                                { color: isMine ? 'rgba(255,255,255,0.85)' : secondaryText }
+                                            ]}>
+                                                {isMine ? 'Replied to their story' : 'Replied to your story'}
+                                            </ThemedText>
+                                        </View>
 
-                                    {hasText ? (
-                                        <ThemedText
-                                            style={[
-                                                styles.messageText,
-                                                imageUrl ? styles.captionText : null,
-                                                isMine ? { color: '#FFF' } : { color: textColor }
-                                            ]}
-                                        >
-                                            {msg.content}
-                                        </ThemedText>
-                                    ) : null}
-                                </View>
+                                        {/* Story Thumbnail (9:16 Aspect Preview) */}
+                                        {imageUrl ? (
+                                            <TouchableOpacity
+                                                activeOpacity={0.9}
+                                                onPress={() => setViewerImage(imageUrl)}
+                                                style={styles.storyCardContainer}
+                                            >
+                                                <Image
+                                                    source={{ uri: imageUrl }}
+                                                    style={styles.storyCardImage}
+                                                    resizeMode="cover"
+                                                />
+                                                <View style={styles.storyBadge}>
+                                                    <IconSymbol name="play.circle.fill" size={11} color="#FFF" />
+                                                    <ThemedText style={styles.storyBadgeText}>Story</ThemedText>
+                                                </View>
+                                            </TouchableOpacity>
+                                        ) : null}
+
+                                        {/* Reply Message Text */}
+                                        {hasText ? (
+                                            <ThemedText
+                                                style={[
+                                                    styles.messageText,
+                                                    styles.storyReplyMsgText,
+                                                    isMine ? { color: '#FFF' } : { color: textColor }
+                                                ]}
+                                            >
+                                                {text}
+                                            </ThemedText>
+                                        ) : null}
+                                    </View>
+                                ) : (
+                                    <View
+                                        style={[
+                                            styles.bubble,
+                                            hasImage ? styles.bubbleWithImage : null,
+                                            isMine ?
+                                                { backgroundColor: primaryColor } :
+                                                { backgroundColor: cardColor, borderColor }
+                                        ]}
+                                    >
+                                        {imageUrl ? (
+                                            <TouchableOpacity
+                                                activeOpacity={0.9}
+                                                onPress={() => setViewerImage(imageUrl)}
+                                                style={styles.imageWrapper}
+                                            >
+                                                <Image
+                                                    source={{ uri: imageUrl }}
+                                                    style={styles.messageImage}
+                                                    resizeMode="cover"
+                                                />
+                                            </TouchableOpacity>
+                                        ) : null}
+
+                                        {hasText ? (
+                                            <ThemedText
+                                                style={[
+                                                    styles.messageText,
+                                                    hasImage ? styles.captionText : null,
+                                                    isMine ? { color: '#FFF' } : { color: textColor }
+                                                ]}
+                                            >
+                                                {text}
+                                            </ThemedText>
+                                        ) : null}
+                                    </View>
+                                )}
                             </View>
                         );
                     })}
@@ -296,6 +349,57 @@ const styles = StyleSheet.create({
     messageText: {
         fontSize: 15,
         lineHeight: 22,
+    },
+    storyReplyBubble: {
+        padding: 10,
+        borderRadius: 18,
+        width: 220,
+        maxWidth: '100%',
+    },
+    storyReplyHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        marginBottom: 8,
+    },
+    storyReplyHeaderText: {
+        fontSize: 11,
+        fontWeight: '700',
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
+    },
+    storyCardContainer: {
+        width: '100%',
+        height: 220,
+        borderRadius: 12,
+        overflow: 'hidden',
+        position: 'relative',
+        backgroundColor: '#000',
+    },
+    storyCardImage: {
+        width: '100%',
+        height: '100%',
+    },
+    storyBadge: {
+        position: 'absolute',
+        bottom: 8,
+        left: 8,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: 'rgba(0,0,0,0.65)',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 10,
+    },
+    storyBadgeText: {
+        color: '#FFF',
+        fontSize: 10,
+        fontWeight: 'bold',
+    },
+    storyReplyMsgText: {
+        marginTop: 8,
+        paddingHorizontal: 2,
     },
     previewStrip: {
         flexDirection: 'row',
