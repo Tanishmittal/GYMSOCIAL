@@ -3,89 +3,99 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GymSocial — Workout Tracker & Social Fitness Network</title>
-  <meta name="description" content="Track workouts, connect with gym enthusiasts, and level up your fitness journey with GymSocial." />
+  <title>GymSocial — Train Connected. Not Alone.</title>
+  <meta name="description" content="The first social network built exclusively for lifters. Share PRs, find spotters, and track workouts with GymSocial." />
   <link rel="icon" href="./src/assets/images/favicon.png" type="image/png" />
-  <!-- Google Fonts -->
+  
+  <!-- Modern Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
   <style>
     :root {
-      --bg-dark: #08090c;
-      --bg-card: rgba(20, 22, 30, 0.7);
+      --bg: #090a0f;
+      --bg-card: rgba(18, 20, 29, 0.75);
+      --card-border: rgba(255, 255, 255, 0.08);
       --primary: #ef4444;
-      --primary-glow: rgba(239, 68, 68, 0.4);
+      --primary-glow: rgba(239, 68, 68, 0.35);
       --accent: #f97316;
-      --text-main: #f9fafb;
-      --text-muted: #9ca3af;
-      --border-card: rgba(255, 255, 255, 0.08);
-      --border-glow: rgba(239, 68, 68, 0.3);
+      --text-main: #ffffff;
+      --text-muted: #94a3b8;
+      --green-live: #22c55e;
     }
+
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     }
+
     body {
-      background-color: var(--bg-dark);
+      background-color: var(--bg);
       color: var(--text-main);
       overflow-x: hidden;
-      line-height: 1.6;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
     }
-    /* Background Ambient Glows */
-    .glow-orb {
+
+    /* Ambient Lighting */
+    .glow-blob {
       position: absolute;
       border-radius: 50%;
       filter: blur(140px);
-      z-index: 0;
       pointer-events: none;
+      z-index: 0;
     }
-    .orb-1 {
+    .blob-1 {
       top: -100px;
-      left: 50%;
-      transform: translateX(-50%);
+      left: 10%;
+      width: 450px;
+      height: 450px;
+      background: radial-gradient(circle, rgba(239, 68, 68, 0.18), transparent 70%);
+    }
+    .blob-2 {
+      top: 400px;
+      right: 5%;
       width: 500px;
       height: 500px;
-      background: radial-gradient(circle, rgba(239, 68, 68, 0.25) 0%, transparent 70%);
-    }
-    .orb-2 {
-      top: 600px;
-      right: -100px;
-      width: 400px;
-      height: 400px;
-      background: radial-gradient(circle, rgba(249, 115, 22, 0.15) 0%, transparent 70%);
+      background: radial-gradient(circle, rgba(249, 115, 22, 0.12), transparent 70%);
     }
 
-    /* Header Navigation */
+    /* Header */
     header {
       position: fixed;
       top: 0;
       left: 0;
       right: 0;
       z-index: 100;
-      backdrop-filter: blur(16px);
-      background: rgba(8, 9, 12, 0.75);
-      border-bottom: 1px solid var(--border-card);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      background: rgba(9, 10, 15, 0.8);
+      border-bottom: 1px solid var(--card-border);
     }
-    .nav-container {
-      max-width: 1200px;
+    .header-inner {
+      max-width: 1240px;
       margin: 0 auto;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 16px 24px;
+      padding: 18px 24px;
     }
     .logo {
       display: flex;
       align-items: center;
       gap: 10px;
       text-decoration: none;
-      font-size: 1.5rem;
+      font-size: 1.45rem;
       font-weight: 800;
-      letter-spacing: -0.5px;
       color: #ffffff;
+      letter-spacing: -0.5px;
+    }
+    .logo-barbell {
+      font-size: 1.5rem;
     }
     .logo span {
       color: var(--primary);
@@ -93,228 +103,339 @@
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 28px;
+      gap: 32px;
     }
     .nav-links a {
       color: var(--text-muted);
       text-decoration: none;
       font-size: 0.95rem;
-      font-weight: 500;
+      font-weight: 600;
       transition: color 0.2s;
     }
     .nav-links a:hover {
       color: #ffffff;
     }
-    .btn-nav {
+    .btn-header-cta {
       background: linear-gradient(135deg, var(--primary), var(--accent));
       color: #ffffff !important;
-      padding: 8px 20px;
+      padding: 10px 22px;
       border-radius: 9999px;
-      font-weight: 600;
+      font-weight: 700;
+      font-size: 0.9rem;
       box-shadow: 0 4px 15px var(--primary-glow);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .btn-header-cta:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(239, 68, 68, 0.5);
     }
 
-    /* Hero Section */
-    .hero {
+    /* Main Hero Split */
+    main {
+      flex: 1;
       position: relative;
       z-index: 1;
-      padding: 160px 24px 80px;
-      max-width: 1200px;
+      max-width: 1240px;
       margin: 0 auto;
-      text-align: center;
+      padding: 140px 24px 80px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 60px;
+      width: 100%;
     }
-    .badge {
+
+    /* Left Content */
+    .hero-left {
+      flex: 1.1;
+      max-width: 600px;
+    }
+    .live-badge {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      background: rgba(239, 68, 68, 0.12);
-      border: 1px solid rgba(239, 68, 68, 0.3);
-      color: #f87171;
-      padding: 6px 16px;
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px solid rgba(34, 197, 94, 0.25);
+      color: var(--green-live);
+      padding: 6px 14px;
       border-radius: 9999px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      margin-bottom: 24px;
+      font-size: 0.8rem;
+      font-weight: 700;
       letter-spacing: 0.5px;
-      text-transform: uppercase;
+      margin-bottom: 28px;
     }
-    .hero h1 {
-      font-size: 3.8rem;
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--green-live);
+      box-shadow: 0 0 10px var(--green-live);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    .hero-headline {
+      font-size: 4rem;
       font-weight: 900;
-      line-height: 1.1;
-      letter-spacing: -1.5px;
-      margin-bottom: 20px;
-      background: linear-gradient(180deg, #ffffff 30%, #9ca3af 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+      line-height: 1.05;
+      letter-spacing: -2px;
+      margin-bottom: 24px;
     }
-    .hero h1 .highlight {
-      background: linear-gradient(135deg, #ef4444, #f97316);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+    .headline-dim {
+      color: #94a3b8;
     }
-    .hero p {
+
+    .hero-subhead {
       font-size: 1.25rem;
+      line-height: 1.6;
       color: var(--text-muted);
-      max-width: 680px;
-      margin: 0 auto 36px;
-      font-weight: 400;
+      margin-bottom: 40px;
     }
-    .hero-actions {
+
+    .cta-row {
       display: flex;
-      justify-content: center;
-      gap: 16px;
+      align-items: center;
+      gap: 28px;
       flex-wrap: wrap;
-      margin-bottom: 60px;
     }
-    .btn-download {
+    .btn-main {
       display: inline-flex;
       align-items: center;
       gap: 12px;
-      background: linear-gradient(135deg, #ef4444, #dc2626);
-      color: #ffffff;
-      padding: 14px 32px;
-      border-radius: 12px;
+      background: #ffffff;
+      color: #000000;
+      padding: 16px 36px;
+      border-radius: 9999px;
       text-decoration: none;
-      font-weight: 700;
-      font-size: 1.05rem;
-      box-shadow: 0 10px 25px rgba(239, 68, 68, 0.35);
-      transition: transform 0.2s, box-shadow 0.2s;
+      font-weight: 800;
+      font-size: 1rem;
+      letter-spacing: 0.5px;
+      box-shadow: 0 10px 30px rgba(255, 255, 255, 0.15);
+      transition: transform 0.2s, background 0.2s;
     }
-    .btn-download:hover {
+    .btn-main:hover {
       transform: translateY(-2px);
-      box-shadow: 0 15px 35px rgba(239, 68, 68, 0.45);
-    }
-    .btn-secondary {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border-card);
-      color: #ffffff;
-      padding: 14px 28px;
-      border-radius: 12px;
-      text-decoration: none;
-      font-weight: 600;
-      font-size: 1.05rem;
-      transition: background 0.2s;
-    }
-    .btn-secondary:hover {
-      background: rgba(255, 255, 255, 0.1);
+      background: #f1f5f9;
     }
 
-    /* Feature Grid */
-    .features {
-      position: relative;
-      z-index: 1;
-      max-width: 1200px;
-      margin: 40px auto 100px;
-      padding: 0 24px;
+    .stat-box {
+      display: flex;
+      align-items: center;
+      gap: 14px;
     }
-    .section-title {
-      text-align: center;
-      margin-bottom: 50px;
+    .avatar-stack {
+      display: flex;
     }
-    .section-title h2 {
-      font-size: 2.4rem;
+    .avatar-stack img {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 2.5px solid var(--bg);
+      margin-left: -12px;
+      object-fit: cover;
+    }
+    .avatar-stack img:first-child {
+      margin-left: 0;
+    }
+    .stat-text {
       font-weight: 800;
-      margin-bottom: 12px;
+      font-size: 1.05rem;
+      color: #ffffff;
+      letter-spacing: -0.2px;
     }
-    .section-title p {
-      color: var(--text-muted);
-      font-size: 1.1rem;
+
+    /* Right Phone & Mockup */
+    .hero-right {
+      flex: 0.9;
+      display: flex;
+      justify-content: center;
+      position: relative;
     }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 24px;
+
+    .phone-wrapper {
+      position: relative;
+      width: 290px;
+      height: 590px;
+      background: #000000;
+      border-radius: 46px;
+      border: 4px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 0 40px rgba(239, 68, 68, 0.15);
+      overflow: hidden;
+      z-index: 2;
     }
-    .card {
-      background: var(--bg-card);
-      backdrop-filter: blur(12px);
-      border: 1px solid var(--border-card);
-      border-radius: 20px;
-      padding: 32px;
-      transition: border-color 0.3s, transform 0.3s;
+    .phone-notch {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100px;
+      height: 20px;
+      background: #111;
+      border-radius: 10px;
+      z-index: 10;
     }
-    .card:hover {
-      border-color: var(--border-glow);
-      transform: translateY(-4px);
+    .phone-screen {
+      width: 100%;
+      height: 100%;
+      padding-top: 44px;
+      overflow: hidden;
+      position: relative;
+      background: #0d0f17;
     }
-    .card-icon {
-      width: 52px;
-      height: 52px;
-      border-radius: 14px;
-      background: rgba(239, 68, 68, 0.12);
-      border: 1px solid rgba(239, 68, 68, 0.25);
+
+    /* Scrolling Feed in Phone */
+    .feed-container {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 10px 14px;
+      animation: feedScroll 18s linear infinite;
+    }
+    @keyframes feedScroll {
+      0% { transform: translateY(0); }
+      100% { transform: translateY(-50%); }
+    }
+    .feed-card {
+      background: #181a24;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .feed-header {
+      padding: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .feed-avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+    }
+    .feed-user {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #fff;
+    }
+    .feed-img {
+      width: 100%;
+      height: 130px;
+      object-fit: cover;
+      display: block;
+    }
+    .feed-caption {
+      padding: 8px 10px;
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      font-weight: 500;
+    }
+
+    /* Floating Badges */
+    .floating-card {
+      position: absolute;
+      z-index: 3;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      background: rgba(22, 25, 36, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 14px 18px;
+      border-radius: 18px;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      animation: float 4s ease-in-out infinite;
+    }
+    .badge-left {
+      top: 60px;
+      left: -50px;
+      animation-delay: 0s;
+    }
+    .badge-right {
+      bottom: 80px;
+      right: -40px;
+      animation-delay: 2s;
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+    .card-icon-wrap {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.6rem;
-      margin-bottom: 20px;
+      font-size: 1.2rem;
     }
-    .card h3 {
-      font-size: 1.35rem;
-      font-weight: 700;
-      margin-bottom: 10px;
-      color: #ffffff;
+    .card-icon-wrap.gold {
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid rgba(245, 158, 11, 0.3);
     }
-    .card p {
-      color: var(--text-muted);
-      font-size: 0.95rem;
-      line-height: 1.6;
-    }
-
-    /* Banner CTA */
-    .banner-cta {
-      position: relative;
-      z-index: 1;
-      max-width: 1152px;
-      margin: 0 auto 120px;
-      padding: 60px 40px;
-      background: linear-gradient(135deg, rgba(239, 68, 68, 0.15), rgba(249, 115, 22, 0.05));
+    .card-icon-wrap.red {
+      background: rgba(239, 68, 68, 0.15);
       border: 1px solid rgba(239, 68, 68, 0.3);
-      border-radius: 28px;
-      text-align: center;
     }
-    .banner-cta h2 {
-      font-size: 2.5rem;
+    .card-info h4 {
+      font-size: 0.9rem;
       font-weight: 800;
-      margin-bottom: 16px;
+      color: #fff;
     }
-    .banner-cta p {
+    .card-info p {
+      font-size: 0.75rem;
       color: var(--text-muted);
-      font-size: 1.15rem;
-      max-width: 600px;
-      margin: 0 auto 30px;
     }
 
     /* Footer */
     footer {
-      border-top: 1px solid var(--border-card);
-      padding: 40px 24px;
+      border-top: 1px solid var(--card-border);
+      padding: 30px 24px;
       text-align: center;
-      color: var(--text-muted);
-      font-size: 0.9rem;
+      position: relative;
+      z-index: 1;
+      background: rgba(9, 10, 15, 0.9);
     }
     .footer-links {
       display: flex;
       justify-content: center;
-      gap: 24px;
-      margin-bottom: 16px;
+      gap: 28px;
+      margin-bottom: 12px;
     }
     .footer-links a {
       color: var(--text-muted);
       text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
       transition: color 0.2s;
     }
     .footer-links a:hover {
       color: var(--primary);
     }
+    .copyright {
+      font-size: 0.85rem;
+      color: #64748b;
+    }
 
-    @media (max-width: 768px) {
-      .hero h1 {
-        font-size: 2.6rem;
+    @media (max-width: 992px) {
+      main {
+        flex-direction: column;
+        text-align: center;
+        padding-top: 120px;
+        gap: 50px;
+      }
+      .hero-headline {
+        font-size: 3rem;
+      }
+      .cta-row {
+        justify-content: center;
+      }
+      .floating-card {
+        display: none;
       }
       .nav-links {
         display: none;
@@ -323,97 +444,141 @@
   </style>
 </head>
 <body>
-  <div class="glow-orb orb-1"></div>
-  <div class="glow-orb orb-2"></div>
+  <div class="glow-blob blob-1"></div>
+  <div class="glow-blob blob-2"></div>
 
-  <!-- Navbar -->
+  <!-- Header Navigation -->
   <header>
-    <div class="nav-container">
+    <div class="header-inner">
       <a href="/" class="logo">
-        🏋️ Gym<span>Social</span>
+        <span class="logo-barbell">🏋️</span> Gym<span>Social</span>
       </a>
       <div class="nav-links">
-        <a href="#features">Features</a>
         <a href="privacy-policy.html">Privacy Policy</a>
         <a href="mailto:support@gymsocial.in">Support</a>
-        <a href="#download" class="btn-nav">Get App</a>
+        <a href="https://play.google.com/store/apps/details?id=com.gymsocial.app" class="btn-header-cta">Get App</a>
       </div>
     </div>
   </header>
 
   <!-- Hero Section -->
-  <section class="hero">
-    <div class="badge">🔥 Next-Gen Fitness Platform</div>
-    <h1>Track Workouts. <br><span class="highlight">Connect With Gym Enthusiasts.</span></h1>
-    <p>
-      GymSocial combines precise workout tracking, interactive routine builders, and a fitness community to keep you motivated every day.
-    </p>
-    <div class="hero-actions" id="download">
-      <a href="https://play.google.com/store/apps/details?id=com.gymsocial.app" class="btn-download">
-        <span>⚡ Get it on Google Play</span>
-      </a>
-      <a href="privacy-policy.html" class="btn-secondary">
-        <span>📜 Privacy Policy</span>
-      </a>
-    </div>
-  </section>
+  <main>
+    <!-- Left Typography Area -->
+    <div class="hero-left">
+      <div class="live-badge">
+        <div class="live-dot"></div>
+        <span>LIVE COMMUNITY</span>
+      </div>
 
-  <!-- Features Section -->
-  <section class="features" id="features">
-    <div class="section-title">
-      <h2>Engineered For Gym Lovers</h2>
-      <p>Everything you need to track your gains and connect with like-minded athletes.</p>
-    </div>
-    <div class="grid">
-      <div class="card">
-        <div class="card-icon">📊</div>
-        <h3>Workout & Set Tracking</h3>
-        <p>Log sets, reps, weight, and rest timers with custom routine building and exercise guides.</p>
-      </div>
-      <div class="card">
-        <div class="card-icon">👥</div>
-        <h3>Social Fitness Feed</h3>
-        <p>Share progress pictures, gym milestones, and celebrate personal records with fellow fitness enthusiasts.</p>
-      </div>
-      <div class="card">
-        <div class="card-icon">💬</div>
-        <h3>Real-Time Chat</h3>
-        <p>Direct message workout partners, ask for advice, and coordinate gym sessions easily.</p>
-      </div>
-      <div class="card">
-        <div class="card-icon">🎯</div>
-        <h3>Goals & Vital Analytics</h3>
-        <p>Track daily calories, hydration, workout streaks, and visualize your progress over time.</p>
-      </div>
-      <div class="card">
-        <div class="card-icon">👑</div>
-        <h3>Creator Hub</h3>
-        <p>Discover workouts from top trainers and fitness creators, and share your own routines.</p>
-      </div>
-      <div class="card">
-        <div class="card-icon">🔒</div>
-        <h3>Secure & Private</h3>
-        <p>End-to-end encrypted in transit, cloud-backed by Supabase with full data control.</p>
-      </div>
-    </div>
-  </section>
+      <h1 class="hero-headline">
+        Train Connected<br>
+        <span class="headline-dim">Not Alone.</span>
+      </h1>
 
-  <!-- Bottom CTA -->
-  <section class="banner-cta">
-    <h2>Ready To Level Up Your Fitness?</h2>
-    <p>Join the GymSocial community today and never train alone again.</p>
-    <a href="https://play.google.com/store/apps/details?id=com.gymsocial.app" class="btn-download">
-      Download GymSocial App
-    </a>
-  </section>
+      <p class="hero-subhead">
+        The first social network built exclusively for lifters. Share PRs, find spotters, and climb the leaderboard.
+      </p>
+
+      <div class="cta-row">
+        <a href="https://play.google.com/store/apps/details?id=com.gymsocial.app" class="btn-main">
+          JOIN THE CLUB
+        </a>
+
+        <div class="stat-box">
+          <div class="avatar-stack">
+            <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=100" alt="Member" />
+            <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=100" alt="Member" />
+            <img src="https://images.unsplash.com/photo-1517841905240-472988babdf9?q=80&w=100" alt="Member" />
+          </div>
+          <span class="stat-text">+420k Members</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Phone Showcase -->
+    <div class="hero-right">
+      <!-- Floating Badge 1 -->
+      <div class="floating-card badge-left">
+        <div class="card-icon-wrap gold">🏆</div>
+        <div class="card-info">
+          <h4>New Squat PR</h4>
+          <p>405 lbs • Just now</p>
+        </div>
+      </div>
+
+      <!-- Center Phone Mockup with Auto-Scrolling Feed -->
+      <div class="phone-wrapper">
+        <div class="phone-notch"></div>
+        <div class="phone-screen">
+          <div class="feed-container">
+            <!-- Set 1 -->
+            <div class="feed-card">
+              <div class="feed-header">
+                <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=100" class="feed-avatar" />
+                <span class="feed-user">alex_strength</span>
+              </div>
+              <img src="https://images.unsplash.com/photo-1517838277536-f5f99be501cd?q=80&w=400" class="feed-img" />
+              <p class="feed-caption">New squat PR! 405lbs 🚀</p>
+            </div>
+
+            <div class="feed-card">
+              <div class="feed-header">
+                <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=100" class="feed-avatar" />
+                <span class="feed-user">sarah_lifts</span>
+              </div>
+              <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=80&w=400" class="feed-img" />
+              <p class="feed-caption">Morning crew checking in 🌅</p>
+            </div>
+
+            <div class="feed-card">
+              <div class="feed-header">
+                <img src="https://images.unsplash.com/photo-1517841905240-472988babdf9?q=80&w=100" class="feed-avatar" />
+                <span class="feed-user">power_duo</span>
+              </div>
+              <img src="https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=400" class="feed-img" />
+              <p class="feed-caption">Partner workout complete! 🔥</p>
+            </div>
+
+            <!-- Loop Duplicates for Continuous Scroll -->
+            <div class="feed-card">
+              <div class="feed-header">
+                <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=100" class="feed-avatar" />
+                <span class="feed-user">alex_strength</span>
+              </div>
+              <img src="https://images.unsplash.com/photo-1517838277536-f5f99be501cd?q=80&w=400" class="feed-img" />
+              <p class="feed-caption">New squat PR! 405lbs 🚀</p>
+            </div>
+
+            <div class="feed-card">
+              <div class="feed-header">
+                <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=100" class="feed-avatar" />
+                <span class="feed-user">sarah_lifts</span>
+              </div>
+              <img src="https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=80&w=400" class="feed-img" />
+              <p class="feed-caption">Morning crew checking in 🌅</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Floating Badge 2 -->
+      <div class="floating-card badge-right">
+        <div class="card-icon-wrap red">🔥</div>
+        <div class="card-info">
+          <h4>Trending Routine</h4>
+          <p>Leg Day Killer 🔥</p>
+        </div>
+      </div>
+    </div>
+  </main>
 
   <!-- Footer -->
   <footer>
     <div class="footer-links">
       <a href="privacy-policy.html">Privacy Policy</a>
-      <a href="mailto:support@gymsocial.in">Contact Support (support@gymsocial.in)</a>
+      <a href="mailto:support@gymsocial.in">Support (support@gymsocial.in)</a>
     </div>
-    <p>© 2026 GymSocial (gymsocial.in). All rights reserved.</p>
+    <p class="copyright">© 2026 GymSocial (gymsocial.in). All rights reserved.</p>
   </footer>
 </body>
 </html>
