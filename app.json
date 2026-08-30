@@ -9,7 +9,8 @@
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.gymsocial.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -20,7 +21,7 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.psocialsteam.GymSocial"
+      "package": "com.gymsocial.app"
     },
     "web": {
       "output": "static",
@@ -58,6 +59,12 @@
       "eas": {
         "projectId": "f1afde17-f930-43fb-87ca-716cbf75e8c4"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/f1afde17-f930-43fb-87ca-716cbf75e8c4"
     }
   }
 }
