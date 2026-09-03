@@ -75,6 +75,7 @@ export function StoriesRow({ stories }: StoriesRowProps) {
                 {otherStories.map((story) => (
                     <StoryCircle
                         key={story.id}
+                        story={story}
                         user={story.user}
                         onPress={() => handleOtherStoryPress(story)}
                     />
@@ -93,8 +94,8 @@ export function StoriesRow({ stories }: StoriesRowProps) {
 
 const styles = StyleSheet.create({
     container: {
-        paddingHorizontal: 8,
-        paddingVertical: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        alignItems: 'center',
     },
 });
-

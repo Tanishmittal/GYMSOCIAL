@@ -1,6 +1,7 @@
 import { LABELS } from '@/constants/labels';
 import { EmptyState } from '@/elements/empty-state';
 import { ThemedText } from '@/elements/themed-text';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AppShell } from '@/layouts/AppShell';
 import { PostCard } from '@/widgets/feed/post-card';
 import { StoriesRow } from '@/widgets/feed/stories-row';
@@ -10,7 +11,9 @@ import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { useHomePage } from './useHomePage';
 
 export function HomePage() {
+    const isDark = useColorScheme() === 'dark';
     const router = useRouter();
+
     const {
         posts,
         stories,
@@ -33,9 +36,18 @@ export function HomePage() {
         [stories]
     );
 
-    if (loading && !refreshing) {
+    const backgroundLayer = (
+        <View
+            style={[
+                StyleSheet.absoluteFillObject,
+                { backgroundColor: isDark ? '#000000' : '#FFFFFF' },
+            ]}
+        />
+    );
+
+    if (loading) {
         return (
-            <AppShell headerType="feed">
+            <AppShell headerType="feed" background={backgroundLayer}>
                 <View style={styles.loadingContainer}>
                     <ActivityIndicator size="large" />
                     <ThemedText style={styles.loadingText}>{LABELS.HOME.LOADING_FEED}</ThemedText>
@@ -45,7 +57,7 @@ export function HomePage() {
     }
 
     return (
-        <AppShell headerType="feed">
+        <AppShell headerType="feed" background={backgroundLayer}>
             <FlatList
                 data={posts}
                 keyExtractor={(item) => item.id}
@@ -98,10 +110,11 @@ const styles = StyleSheet.create({
         opacity: 0.7,
     },
     listContent: {
-        paddingBottom: 100, // Space for tab bar
+        paddingTop: 6,
+        paddingBottom: 110, // Space for tab bar
     },
     header: {
-        gap: 8,
+        marginBottom: 8,
     },
     headerTextBlock: {
         gap: 4,

@@ -114,16 +114,17 @@ export function PersonCard({ person, fullWidth, isFollowing = false, onToggleFol
 
 const styles = StyleSheet.create({
     cardContainer: {
-        width: 154,
+        width: 156,
         marginRight: 12,
-        minHeight: 204,
+        minHeight: 210,
+        borderRadius: 22,
     },
     fullWidthWrapper: {
         width: '100%',
         marginBottom: 12,
-        borderRadius: 16,
+        borderRadius: 22,
         borderWidth: 1,
-        padding: 12,
+        padding: 14,
     },
     fullWidthIdentity: {
         flex: 1,
@@ -138,24 +139,30 @@ const styles = StyleSheet.create({
     },
     specialtyText: {
         fontSize: 11,
-        fontWeight: '500',
+        fontWeight: '600',
     },
     followerText: {
         fontSize: 11,
+        fontWeight: '500',
     },
     followButton: {
         width: '100%',
-        paddingVertical: 8,
-        borderRadius: 14,
+        minHeight: 36,
+        borderRadius: 18,
         alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 6,
     },
     followButtonFullWidth: {
-        width: 90,
-        paddingVertical: 6,
+        width: 96,
+        minHeight: 34,
+        borderRadius: 17,
+        marginTop: 0,
     },
     followText: {
-        color: 'white',
-        fontSize: 13,
-        fontWeight: 'bold',
+        color: '#FFFFFF',
+        fontSize: 12.5,
+        fontWeight: '800',
     },
 });
+

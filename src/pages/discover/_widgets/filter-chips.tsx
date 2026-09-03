@@ -88,8 +88,8 @@ export function FilterChips({ filters, activeFilter, onSelect }: FilterChipsProp
 
 const styles = StyleSheet.create({
     scrollView: {
-        maxHeight: 48,
-        marginBottom: 8,
+        maxHeight: 52,
+        marginBottom: 6,
     },
     container: {
         paddingHorizontal: 16,
@@ -100,10 +100,11 @@ const styles = StyleSheet.create({
     chip: {
         alignItems: 'center',
         justifyContent: 'center',
-        paddingVertical: 7,
-        paddingHorizontal: 14,
-        borderRadius: 22,
+        paddingVertical: 8,
+        paddingHorizontal: 16,
+        borderRadius: 20,
         borderWidth: 1,
+        minHeight: 38,
     },
     chipInner: {
         flexDirection: 'row',
@@ -111,7 +112,8 @@ const styles = StyleSheet.create({
         gap: 6,
     },
     label: {
-        fontSize: 13,
-        letterSpacing: 0.1,
+        fontSize: 12.5,
+        letterSpacing: 0.2,
     },
 });
+

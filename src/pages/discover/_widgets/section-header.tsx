@@ -9,16 +9,31 @@ interface SectionHeaderProps {
     actionLabel?: string;
 }
 
-export function SectionHeader({ title, onSeeAll, actionLabel = "See All" }: SectionHeaderProps) {
-    const tint = useThemeColor({}, 'tint');
+export function SectionHeader({ title, onSeeAll, actionLabel = 'See All' }: SectionHeaderProps) {
+    const textColor = useThemeColor({}, 'text');
+    const secondaryColor = useThemeColor({}, 'secondary');
+    const accentColor = useThemeColor({}, 'accent');
+    const badgeBg = useThemeColor({}, 'badgeBg');
 
     return (
         <View style={styles.container}>
-            <ThemedText type="subtitle" style={styles.title}>{title}</ThemedText>
-            <View style={styles.spacer} />
+            <View style={styles.leftGroup}>
+                <View style={[styles.dot, { backgroundColor: accentColor }]} />
+                <ThemedText style={[styles.title, { color: textColor }]}>
+                    {title}
+                </ThemedText>
+            </View>
+
             {onSeeAll && (
-                <TouchableOpacity onPress={onSeeAll}>
-                    <ThemedText style={[styles.action, { color: '#131415ff' }]}>{actionLabel}</ThemedText>
+                <TouchableOpacity
+                    onPress={onSeeAll}
+                    activeOpacity={0.7}
+                    hitSlop={{ top: 8, bottom: 8, left: 10, right: 10 }}
+                    style={[styles.actionPill, { backgroundColor: badgeBg }]}
+                >
+                    <ThemedText style={[styles.actionText, { color: secondaryColor }]}>
+                        {actionLabel}
+                    </ThemedText>
                 </TouchableOpacity>
             )}
         </View>
@@ -31,17 +46,40 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: 16,
-        marginTop: 12,
+        marginTop: 18,
         marginBottom: 12,
+        maxWidth: 520,
+        width: '100%',
+        alignSelf: 'center',
     },
-    title: {
-        fontWeight: 'bold',
-    },
-    spacer: {
+    leftGroup: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
         flex: 1,
     },
-    action: {
+    dot: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
+    },
+    title: {
         fontSize: 14,
-        fontWeight: '600',
+        fontWeight: '800',
+        letterSpacing: 0.4,
+    },
+    actionPill: {
+        paddingHorizontal: 12,
+        paddingVertical: 5,
+        borderRadius: 14,
+        minHeight: 28,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    actionText: {
+        fontSize: 11,
+        fontWeight: '700',
+        letterSpacing: 0.3,
     },
 });
+

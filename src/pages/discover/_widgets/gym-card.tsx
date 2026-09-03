@@ -98,26 +98,26 @@ export function GymCard({ gym, fullWidth }: GymCardProps) {
 
 const styles = StyleSheet.create({
     container: {
-        width: 270,
-        borderRadius: 18,
+        width: 260,
+        borderRadius: 22,
         borderWidth: 1,
         overflow: 'hidden',
-        marginRight: 14,
-        marginBottom: 14,
+        marginRight: 12,
+        marginBottom: 10,
     },
     fullWidth: {
         width: '100%',
         marginRight: 0,
-        marginBottom: 16,
+        marginBottom: 14,
     },
     imageContainer: {
         width: '100%',
-        height: 145,
+        height: 140,
         position: 'relative',
-        backgroundColor: '#1E1E1E',
+        backgroundColor: '#000000',
     },
     fullWidthImageContainer: {
-        height: 165,
+        height: 160,
     },
     image: {
         width: '100%',
@@ -142,10 +142,12 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 3,
-        backgroundColor: 'rgba(0,0,0,0.65)',
+        backgroundColor: 'rgba(0,0,0,0.72)',
         paddingHorizontal: 8,
-        paddingVertical: 3,
+        paddingVertical: 3.5,
         borderRadius: 10,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.15)',
     },
     distanceText: {
         color: '#FFFFFF',
@@ -153,7 +155,7 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
     content: {
-        padding: 12,
+        padding: 14,
         gap: 4,
     },
     headerRow: {
@@ -166,15 +168,16 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontWeight: '800',
         flex: 1,
+        letterSpacing: -0.2,
     },
     ratingBadge: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 3,
-        backgroundColor: 'rgba(255,184,0,0.12)',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 8,
+        backgroundColor: 'rgba(255,184,0,0.14)',
+        paddingHorizontal: 7,
+        paddingVertical: 2.5,
+        borderRadius: 10,
     },
     ratingText: {
         fontSize: 11,
@@ -183,22 +186,25 @@ const styles = StyleSheet.create({
     },
     location: {
         fontSize: 12,
+        fontWeight: '500',
     },
     tagRow: {
         flexDirection: 'row',
         flexWrap: 'wrap',
         gap: 6,
-        marginTop: 4,
+        marginTop: 6,
     },
     tagChip: {
-        paddingHorizontal: 7,
-        paddingVertical: 2,
-        borderRadius: 6,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 10,
         borderWidth: 1,
-        backgroundColor: 'rgba(255,255,255,0.03)',
+        backgroundColor: 'rgba(255,255,255,0.04)',
     },
     tagText: {
         fontSize: 10,
-        fontWeight: '600',
+        fontWeight: '700',
+        letterSpacing: 0.2,
     },
 });
+

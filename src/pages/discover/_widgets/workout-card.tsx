@@ -83,19 +83,19 @@ export function WorkoutCard({ workout, fullWidth }: WorkoutCardProps) {
 
 const styles = StyleSheet.create({
     container: {
-        width: 210,
-        height: 250,
-        borderRadius: 20,
+        width: 195,
+        height: 240,
+        borderRadius: 22,
         overflow: 'hidden',
-        marginRight: 14,
+        marginRight: 12,
         borderWidth: 1,
-        backgroundColor: '#1E1E1E',
+        backgroundColor: '#000000',
     },
     fullWidth: {
         width: '100%',
         height: 180,
         marginRight: 0,
-        marginBottom: 16,
+        marginBottom: 14,
     },
     image: {
         width: '100%',
@@ -118,10 +118,10 @@ const styles = StyleSheet.create({
         justifyContent: 'flex-start',
     },
     difficultyBadge: {
-        backgroundColor: 'rgba(0,0,0,0.6)',
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 8,
+        backgroundColor: 'rgba(0,0,0,0.7)',
+        paddingHorizontal: 9,
+        paddingVertical: 3.5,
+        borderRadius: 10,
         borderWidth: 1,
         borderColor: 'rgba(255,255,255,0.2)',
     },
@@ -130,15 +130,17 @@ const styles = StyleSheet.create({
         fontSize: 10,
         fontWeight: '800',
         textTransform: 'uppercase',
+        letterSpacing: 0.3,
     },
     bottomInfo: {
         gap: 6,
     },
     title: {
         color: '#FFFFFF',
-        fontSize: 16,
+        fontSize: 15,
         fontWeight: '900',
-        lineHeight: 20,
+        lineHeight: 19,
+        letterSpacing: -0.2,
     },
     metaRow: {
         flexDirection: 'row',
@@ -151,8 +153,9 @@ const styles = StyleSheet.create({
         gap: 4,
     },
     metaText: {
-        color: 'rgba(255,255,255,0.85)',
+        color: 'rgba(255,255,255,0.88)',
         fontSize: 11,
         fontWeight: '600',
     },
 });
+

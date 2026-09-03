@@ -2,10 +2,13 @@ import { Avatar } from '@/elements/avatar';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { Story } from '@/types';
+import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
 
-interface StoryCircleProps {
+export interface StoryCircleProps {
+    story?: Story;
     user?: {
         name?: string;
         avatar?: string;
@@ -17,6 +20,7 @@ interface StoryCircleProps {
 }
 
 export function StoryCircle({
+    story,
     user,
     isAddButton = false,
     hasActiveStory = false,
@@ -24,82 +28,167 @@ export function StoryCircle({
     onAddPress,
 }: StoryCircleProps) {
     const accentColor = useThemeColor({}, 'accent');
-    const textColor = useThemeColor({}, 'secondary');
-    const cardBg = useThemeColor({}, 'background');
+    const primaryColor = useThemeColor({}, 'primary');
+    const textColor = useThemeColor({}, 'text');
+    const secondaryColor = useThemeColor({}, 'secondary');
+    const cardBg = useThemeColor({}, 'card');
+    const borderColor = useThemeColor({}, 'border');
+    const badgeBg = useThemeColor({}, 'badgeBg');
 
-    if (!isAddButton && !user) return null;
+    const displayUser = story?.user || user;
+    if (!isAddButton && !displayUser) return null;
 
-    const showRing = hasActiveStory || (!isAddButton && Boolean(user));
+    const displayName = isAddButton ? 'Your Story' : (displayUser?.name || 'Athlete');
+    const avatarUrl = displayUser?.avatar;
+    const storyImage = story?.imageUrl;
+    const showRing = hasActiveStory || (!isAddButton && Boolean(story));
+
+    if (isAddButton) {
+        return (
+            <TouchableOpacity
+                style={[styles.cardContainer, { backgroundColor: cardBg, borderColor }]}
+                onPress={onPress}
+                activeOpacity={0.8}
+            >
+                <View style={styles.addAvatarWrapper}>
+                    <View
+                        style={[
+                            styles.avatarRing,
+                            hasActiveStory
+                                ? { borderColor: accentColor, }
+                                : { borderColor: 'transparent', },
+                        ]}
+                    >
+                        <Avatar source={avatarUrl} name={displayName} size={44} />
+                    </View>
+                    <View style={[styles.plusBadge, { backgroundColor: primaryColor }]}>
+                        <IconSymbol name="plus" size={13} color="#FFFFFF" />
+                    </View>
+                </View>
+                <ThemedText style={[styles.cardName, { color: textColor }]} numberOfLines={1}>
+                    Your Story
+                </ThemedText>
+            </TouchableOpacity>
+        );
+    }
 
     return (
         <TouchableOpacity
-            style={styles.container}
+            style={[styles.cardContainer, { backgroundColor: cardBg, borderColor }]}
             onPress={onPress}
             activeOpacity={0.8}
         >
-            <View
-                style={[
-                    styles.avatarContainer,
-                    showRing ? { borderColor: accentColor, borderWidth: 2 } : { borderColor: 'transparent', borderWidth: 2 },
-                ]}
-            >
-                <Avatar
-                    source={user?.avatar}
-                    name={user?.name}
-                    size={56}
-                />
-
-                {isAddButton && (
-                    <View style={styles.centerOverlay} pointerEvents="none">
-                        <View style={[styles.centerPlusBadge, { backgroundColor: 'rgba(0, 0, 0, 0.5)' }]}>
-                            <IconSymbol name="plus" size={18} color="#FFFFFF" />
-                        </View>
+            {storyImage ? (
+                <View style={styles.imageCard}>
+                    <Image source={{ uri: storyImage }} style={styles.storyCover} resizeMode="cover" />
+                    <LinearGradient
+                        colors={['rgba(0,0,0,0.1)', 'transparent', 'rgba(0,0,0,0.85)']}
+                        locations={[0, 0.4, 1]}
+                        style={StyleSheet.absoluteFillObject}
+                    />
+                    <View
+                        style={[
+                            styles.avatarMiniWrapper,
+                            showRing && { borderColor: accentColor, borderWidth: 0, elevation: 2, },
+                        ]}
+                    >
+                        <Avatar source={avatarUrl} name={displayName} size={26} />
                     </View>
-                )}
-            </View>
-            <ThemedText style={[styles.name, { color: textColor }]} numberOfLines={1}>
-                {isAddButton ? 'Your Story' : (user?.name || 'User')}
-            </ThemedText>
+                    <ThemedText style={styles.cardNameLight} numberOfLines={1}>
+                        {displayName}
+                    </ThemedText>
+                </View>
+            ) : (
+                <View style={styles.placeholderCard}>
+                    <View
+                        style={[
+                            styles.avatarRing,
+                            showRing
+                                ? { borderColor: accentColor, borderWidth: 2 }
+                                : { borderColor: 'transparent', borderWidth: 2 },
+                        ]}
+                    >
+                        <Avatar source={avatarUrl} name={displayName} size={44} />
+                    </View>
+                    <ThemedText style={[styles.cardName, { color: textColor }]} numberOfLines={1}>
+                        {displayName}
+                    </ThemedText>
+                </View>
+            )}
         </TouchableOpacity>
     );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        alignItems: 'center',
-        width: 72,
-    },
-    avatarContainer: {
-        width: 64,
-        height: 64,
-        borderRadius: 32,
+    cardContainer: {
+        width: 78,
+        height: 102,
+        borderRadius: 20,
+        overflow: 'hidden',
+        marginRight: 10,
+        borderWidth: 1,
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 4,
-        padding: 2,
+        elevation: 0,
+    },
+    addAvatarWrapper: {
         position: 'relative',
+        marginBottom: 6,
     },
-    centerOverlay: {
+    avatarRing: {
+        borderRadius: 26,
+        padding: 2,
+    },
+    plusBadge: {
         position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
+        bottom: -2,
+        right: -2,
+        width: 22,
+        height: 22,
+        borderRadius: 11,
         justifyContent: 'center',
         alignItems: 'center',
-    },
-    centerPlusBadge: {
-        width: 28,
-        height: 28,
-        borderRadius: 14,
-        justifyContent: 'center',
-        alignItems: 'center',
-        borderWidth: 1.5,
+        borderWidth: 2,
         borderColor: '#FFFFFF',
     },
-    name: {
-        fontSize: 12,
+    cardName: {
+        fontSize: 11,
+        fontWeight: '600',
         textAlign: 'center',
+        paddingHorizontal: 4,
+    },
+    cardNameLight: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#FFFFFF',
+        position: 'absolute',
+        bottom: 8,
+        left: 6,
+        right: 6,
+        textAlign: 'center',
+        textShadowColor: 'rgba(0,0,0,0.6)',
+        textShadowOffset: { width: 0, height: 1 },
+        textShadowRadius: 3,
+    },
+    imageCard: {
+        width: '100%',
+        height: '100%',
+        position: 'relative',
+    },
+    storyCover: {
+        width: '100%',
+        height: '100%',
+    },
+    avatarMiniWrapper: {
+        position: 'absolute',
+        top: 6,
+        left: 6,
+        borderRadius: 16,
+    },
+    placeholderCard: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 6,
     },
 });
-

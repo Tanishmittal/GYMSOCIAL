@@ -1,9 +1,10 @@
 import { LABELS } from '@/constants/labels';
 import { EmptyState } from '@/elements/empty-state';
 import { ThemedText } from '@/elements/themed-text';
+import { useThemeColor } from '@/hooks/use-theme-color';
 import { AppShell } from '@/layouts/AppShell';
 import React from 'react';
-import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, useColorScheme, View } from 'react-native';
 import { DiscoverPostCard } from './_widgets/discover-post-card';
 import { DiscoverSkeleton } from './_widgets/discover-skeleton';
 import { FilterChips } from './_widgets/filter-chips';
@@ -16,6 +17,18 @@ import { WorkoutCard } from './_widgets/workout-card';
 import { FILTERS, useDiscoverPage } from './useDiscoverPage';
 
 export function DiscoverPage() {
+    const isDark = useColorScheme() === 'dark';
+    const accentColor = useThemeColor({}, 'accent');
+
+    const backgroundLayer = (
+        <View
+            style={[
+                StyleSheet.absoluteFillObject,
+                { backgroundColor: isDark ? '#000000' : '#FFFFFF' },
+            ]}
+        />
+    );
+
     const {
         activeFilter,
         setActiveFilter,
@@ -90,7 +103,7 @@ export function DiscoverPage() {
     const hasAnyExploreData = Boolean(featuredChallenge) || gyms.length > 0 || suggestedPeople.length > 0 || workouts.length > 0 || trendingPosts.length > 0;
 
     return (
-        <AppShell hideHeaderOnMobile={true}>
+        <AppShell hideHeaderOnMobile={true} background={backgroundLayer}>
             <View style={{ flex: 1 }}>
                 {renderSearchBar()}
 
@@ -110,9 +123,15 @@ export function DiscoverPage() {
                             <ScrollView
                                 showsVerticalScrollIndicator={false}
                                 refreshControl={
-                                    <RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor="#FF5E3A" />
+                                    <RefreshControl
+                                        refreshing={isRefreshing}
+                                        onRefresh={refresh}
+                                        tintColor={accentColor}
+                                        colors={[accentColor]}
+                                    />
                                 }
                             >
+
                                 {featuredChallenge && (
                                     <HeroSpotlight
                                         title={featuredChallenge.title}
@@ -221,7 +240,12 @@ export function DiscoverPage() {
                                 renderItem={({ item }) => <GymCard gym={item} fullWidth />}
                                 contentContainerStyle={[styles.verticalList, { paddingBottom: 100 }]}
                                 refreshControl={
-                                    <RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor="#FF5E3A" />
+                                    <RefreshControl
+                                        refreshing={isRefreshing}
+                                        onRefresh={refresh}
+                                        tintColor={accentColor}
+                                        colors={[accentColor]}
+                                    />
                                 }
                                 ListEmptyComponent={
                                     <EmptyState
@@ -249,7 +273,12 @@ export function DiscoverPage() {
                                 )}
                                 contentContainerStyle={[styles.verticalList, { paddingBottom: 100 }]}
                                 refreshControl={
-                                    <RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor="#FF5E3A" />
+                                    <RefreshControl
+                                        refreshing={isRefreshing}
+                                        onRefresh={refresh}
+                                        tintColor={accentColor}
+                                        colors={[accentColor]}
+                                    />
                                 }
                                 ListEmptyComponent={
                                     <EmptyState
@@ -270,7 +299,12 @@ export function DiscoverPage() {
                                 renderItem={({ item }) => <WorkoutCard workout={item} fullWidth />}
                                 contentContainerStyle={[styles.verticalList, { paddingBottom: 100 }]}
                                 refreshControl={
-                                    <RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor="#FF5E3A" />
+                                    <RefreshControl
+                                        refreshing={isRefreshing}
+                                        onRefresh={refresh}
+                                        tintColor={accentColor}
+                                        colors={[accentColor]}
+                                    />
                                 }
                                 ListEmptyComponent={
                                     <EmptyState
@@ -287,7 +321,12 @@ export function DiscoverPage() {
                             <ScrollView
                                 showsVerticalScrollIndicator={false}
                                 refreshControl={
-                                    <RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor="#FF5E3A" />
+                                    <RefreshControl
+                                        refreshing={isRefreshing}
+                                        onRefresh={refresh}
+                                        tintColor={accentColor}
+                                        colors={[accentColor]}
+                                    />
                                 }
                             >
                                 <SectionHeader title={LABELS.DISCOVER.TRENDING_POSTS} />
@@ -326,6 +365,9 @@ const styles = StyleSheet.create({
     },
     verticalList: {
         paddingHorizontal: 16,
+        maxWidth: 520,
+        width: '100%',
+        alignSelf: 'center',
     },
     postsGrid: {
         flexDirection: 'row',
@@ -333,6 +375,9 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
         gap: 12,
         justifyContent: 'flex-start',
+        maxWidth: 520,
+        width: '100%',
+        alignSelf: 'center',
     },
     searchResultsOverlay: {
         flex: 1,
@@ -346,6 +391,9 @@ const styles = StyleSheet.create({
     searchResultContent: {
         paddingHorizontal: 16,
         paddingBottom: 40,
+        maxWidth: 520,
+        width: '100%',
+        alignSelf: 'center',
     },
     searchSection: {
         marginBottom: 20,
@@ -355,3 +403,4 @@ const styles = StyleSheet.create({
         gap: 8,
     },
 });
+

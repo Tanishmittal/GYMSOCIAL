@@ -100,16 +100,16 @@ export function DiscoverPostCard({ post, forceSingleColumn, preferredColumns, on
 
 const styles = StyleSheet.create({
     container: {
-        borderRadius: 16,
+        borderRadius: 20,
         borderWidth: 1,
         overflow: 'hidden',
-        marginBottom: 12,
+        marginBottom: 10,
     },
     imageContainer: {
         width: '100%',
-        aspectRatio: 1,
+        aspectRatio: 1.02,
         position: 'relative',
-        backgroundColor: '#1E1E1E',
+        backgroundColor: '#000000',
     },
     image: {
         width: '100%',
@@ -117,8 +117,8 @@ const styles = StyleSheet.create({
     },
     engagementOverlay: {
         position: 'absolute',
-        bottom: 6,
-        left: 6,
+        bottom: 8,
+        left: 8,
         flexDirection: 'row',
         gap: 6,
     },
@@ -126,26 +126,29 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 3,
-        backgroundColor: 'rgba(0,0,0,0.6)',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 8,
+        backgroundColor: 'rgba(0,0,0,0.72)',
+        paddingHorizontal: 7,
+        paddingVertical: 3,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.18)',
     },
     statText: {
-        color: 'white',
-        fontSize: 10,
-        fontWeight: 'bold',
+        color: '#FFFFFF',
+        fontSize: 10.5,
+        fontWeight: '800',
     },
     footer: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 8,
-        paddingVertical: 6,
+        paddingHorizontal: 10,
+        paddingVertical: 8,
         gap: 6,
     },
     userName: {
-        fontSize: 11,
+        fontSize: 11.5,
         fontWeight: '700',
         flex: 1,
     },
 });
+

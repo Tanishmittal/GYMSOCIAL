@@ -1,8 +1,8 @@
 import { calculateLikeState } from '@/domains';
-import { Badge } from '@/elements/badge';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { UserIdentity } from '@/elements/user-identity';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useAuth } from '@/services/auth-context';
 import { SocialService } from '@/services/social.service';
@@ -12,7 +12,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Image, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { CommentSheet } from './comment-sheet';
 import { ActionItem, PostActionMenu } from './post-action-menu';
 
@@ -20,15 +20,18 @@ interface PostCardProps {
     post: Post;
     onCommentPosted?: () => void;
     onPostDeleted?: (postId: string) => void;
+    style?: StyleProp<ViewStyle>;
 }
 
-export function PostCard({ post, onCommentPosted, onPostDeleted }: PostCardProps) {
+export function PostCard({ post, onCommentPosted, onPostDeleted, style }: PostCardProps) {
+    const isDark = useColorScheme() === 'dark';
     const textColor = useThemeColor({}, 'text');
     const secondaryColor = useThemeColor({}, 'secondary');
     const cardBg = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const accentColor = useThemeColor({}, 'accent');
     const primaryColor = useThemeColor({}, 'primary');
+    const badgeBg = useThemeColor({}, 'badgeBg');
     const router = useRouter();
     const { user } = useAuth();
     const currentUserId = user?.id ?? null;
@@ -85,6 +88,9 @@ export function PostCard({ post, onCommentPosted, onPostDeleted }: PostCardProps
     };
 
     const handleLike = async () => {
+        if (PlatformOS !== 'web') {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => { });
+        }
         // 1. Calculate next state using domain logic
         const nextState = calculateLikeState(likesCount, liked);
 
@@ -103,6 +109,9 @@ export function PostCard({ post, onCommentPosted, onPostDeleted }: PostCardProps
 
     const handleSavePost = async () => {
         if (!currentUserId) return;
+        if (PlatformOS !== 'web') {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
+        }
         const wasSaved = saved;
         setSaved(!wasSaved);
 
@@ -195,7 +204,6 @@ export function PostCard({ post, onCommentPosted, onPostDeleted }: PostCardProps
         ];
 
         if (!isOwnPost) {
-            // Add follow/unfollow option for other users' posts
             actions.push({
                 label: isFollowing ? 'Unfollow' : 'Follow',
                 icon: isFollowing ? 'person.badge.minus' : 'person.badge.plus',
@@ -213,7 +221,6 @@ export function PostCard({ post, onCommentPosted, onPostDeleted }: PostCardProps
                 onPress: () => Alert.alert('Post Reported', 'Thank you for keeping our community safe. Our moderation team will review this post.')
             });
         } else {
-            // Add delete option for own posts
             actions.push({
                 label: 'Delete Post',
                 icon: 'trash.fill',
@@ -226,108 +233,170 @@ export function PostCard({ post, onCommentPosted, onPostDeleted }: PostCardProps
     };
 
     const locationText = post.location || post.user?.location;
+    const categoryTag = post.gym ? post.gym.name : (post.achievement ? post.achievement : (post.stats && post.stats.length > 0 ? 'Workout' : 'Athlete'));
 
     return (
-        <View style={[styles.container, { backgroundColor: cardBg, borderColor }]}>
-            {/* Header */}
-            <View style={styles.header}>
-                <UserIdentity
-                    user={{
-                        id: post.gym ? post.gym.id : post.userId,
-                        name: displayIdentity.name,
-                        avatar: displayIdentity.avatar,
-                        isGym: displayIdentity.isGym,
-                        isVerified: !displayIdentity.isGym && (post.user?.isVerified ?? false),
-                    }}
-                    size={40}
-                    subtitle={`${post.timeAgo}${locationText ? ` • ${locationText}` : ''}`}
-                    onPress={displayIdentity.onPress}
-                    style={{ flex: 1 }}
-                    rightAction={
-                        <View style={styles.headerActions}>
-                            {!isOwnPost && !isFollowing && !displayIdentity.isGym && (
-                                <TouchableOpacity onPress={handleFollow} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                                    <ThemedText style={[styles.followButton, { color: primaryColor }]}>Follow</ThemedText>
+        <View style={[styles.cardOuterWrapper, style]}>
+            <View style={[styles.islandCard, { backgroundColor: cardBg, borderColor }]}>
+                {/* Header */}
+                <View style={styles.header}>
+                    <UserIdentity
+                        user={{
+                            id: post.gym ? post.gym.id : post.userId,
+                            name: displayIdentity.name,
+                            avatar: displayIdentity.avatar,
+                            isGym: displayIdentity.isGym,
+                            isVerified: !displayIdentity.isGym && (post.user?.isVerified ?? false),
+                        }}
+                        size={40}
+                        subtitle={`${post.timeAgo}${locationText ? ` • ${locationText}` : ''}`}
+                        onPress={displayIdentity.onPress}
+                        style={{ flex: 1 }}
+                        rightAction={
+                            <View style={styles.headerActions}>
+                                {categoryTag ? (
+                                    <View style={[styles.tagPill, { backgroundColor: badgeBg }]}>
+                                        <ThemedText style={[styles.tagPillText, { color: textColor }]} numberOfLines={1}>
+                                            {post.gym ? `📍 ${categoryTag}` : `⚡ ${categoryTag}`}
+                                        </ThemedText>
+                                    </View>
+                                ) : (!isOwnPost && !isFollowing && !displayIdentity.isGym && (
+                                    <TouchableOpacity
+                                        onPress={handleFollow}
+                                        style={[styles.followPill, { backgroundColor: badgeBg }]}
+                                    >
+                                        <ThemedText style={[styles.followPillText, { color: primaryColor }]}>
+                                            + Follow
+                                        </ThemedText>
+                                    </TouchableOpacity>
+                                ))}
+                                <TouchableOpacity
+                                    onPress={() => setActionMenuVisible(true)}
+                                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                    style={styles.moreButton}
+                                >
+                                    <IconSymbol name="ellipsis" size={18} color={secondaryColor} />
                                 </TouchableOpacity>
-                            )}
-                            <TouchableOpacity onPress={() => setActionMenuVisible(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                                <IconSymbol name="ellipsis" size={20} color={secondaryColor} />
-                            </TouchableOpacity>
-                        </View>
-                    }
-                />
-            </View>
-
-            {/* Image Container with Achievement Badge */}
-            {(postImageSource || post.achievement) && (
-                <View style={styles.imageContainer}>
-                    {postImageSource && <Image source={postImageSource} style={styles.image} resizeMode="cover" />}
-                    {post.achievement && (
-                        <View style={styles.achievementOverlay}>
-                            <Badge label={post.achievement} variant="achievement" icon="bolt.fill" />
-                        </View>
-                    )}
+                            </View>
+                        }
+                    />
                 </View>
-            )}
 
-            {/* Stats and Content */}
-            {((post.stats && post.stats.length > 0) || post.content?.trim()) && (
-                <View style={styles.content}>
-                    {post.stats && post.stats.length > 0 && (
-                        <View style={styles.statsRow}>
-                            {post.stats.map((stat, index) => (
-                                <Badge
-                                    key={index}
-                                    label={`${stat.value} ${stat.label}`}
-                                    icon={stat.type === 'weight' ? 'ruler.fill' : 'bolt.fill'}
-                                    style={styles.statBadge}
-                                />
-                            ))}
-                        </View>
-                    )}
+                {/* Full Width Media Container with Floating Achievement Badge */}
+                {postImageSource && (
+                    <View style={styles.mediaContainer}>
+                        <Image source={postImageSource} style={styles.image} resizeMode="cover" />
+                        {post.achievement && (
+                            <View style={styles.floatingAchievementPill}>
+                                <ThemedText style={styles.achievementEmoji}>🏆</ThemedText>
+                                <ThemedText style={styles.achievementText}>
+                                    {post.achievement}
+                                </ThemedText>
+                            </View>
+                        )}
+                    </View>
+                )}
 
-                    {post.content?.trim() && (
-                        <ThemedText style={styles.description}>
+                {/* Glanceable Workout Stats Bar */}
+                {post.stats && post.stats.length > 0 && (
+                    <View style={[styles.metricBar, { backgroundColor: badgeBg }]}>
+                        {post.stats.map((stat, index) => {
+                            const accents = ['#30D158', '#0A84FF', '#FF9F0A', '#FF375F'];
+                            const accentBarColor = accents[index % accents.length];
+                            return (
+                                <View key={index} style={styles.metricItem}>
+                                    <View style={styles.metricValueRow}>
+                                        <ThemedText style={styles.metricValueText}>{stat.value}</ThemedText>
+                                        <ThemedText style={[styles.metricUnitText, { color: secondaryColor }]}>
+                                            {' '}{stat.label}
+                                        </ThemedText>
+                                    </View>
+                                    <View style={[styles.metricUnderline, { backgroundColor: accentBarColor }]} />
+                                </View>
+                            );
+                        })}
+                    </View>
+                )}
+
+                {/* Caption / Content */}
+                {post.content?.trim() ? (
+                    <View style={styles.captionContainer}>
+                        <ThemedText style={styles.captionText}>
                             {post.content}
                         </ThemedText>
-                    )}
-                </View>
-            )}
+                    </View>
+                ) : null}
 
-            {/* Engagement Bar */}
-            <View style={[styles.engagementBar, { borderTopColor: borderColor }]}>
-                <View style={styles.leftEngagement}>
-                    <TouchableOpacity style={styles.engagementItem} onPress={handleLike}>
-                        <IconSymbol
-                            name={liked ? "heart.fill" : "heart"}
-                            size={20}
-                            color={liked ? accentColor : secondaryColor}
-                        />
-                        <ThemedText style={[styles.engagementCount, { color: liked ? accentColor : secondaryColor }]}>
-                            {likesCount}
+                {/* Grouped Pill Engagement Bar (Reference Style) */}
+                <View style={styles.engagementRow}>
+                    {/* Left Combined Pill: Like & Comment Counts */}
+                    <View style={[styles.groupedPill, { backgroundColor: badgeBg }]}>
+                        <TouchableOpacity
+                            style={styles.pillActionBtn}
+                            onPress={handleLike}
+                            activeOpacity={0.7}
+                        >
+                            <ThemedText style={styles.flexEmoji}>
+                                {liked ? "💪" : "👊"}
+                            </ThemedText>
+                            <ThemedText
+                                style={[
+                                    styles.pillCountText,
+                                    { color: liked ? primaryColor : secondaryColor },
+                                    liked && { fontWeight: '800' }
+                                ]}
+                            >
+                                {likesCount}
+                            </ThemedText>
+                        </TouchableOpacity>
+
+                        <View style={[styles.pillDivider, { backgroundColor: borderColor }]} />
+
+                        <TouchableOpacity
+                            style={styles.pillActionBtn}
+                            onPress={() => setCommentSheetVisible(true)}
+                            activeOpacity={0.7}
+                        >
+                            <IconSymbol name="message.fill" size={15} color={secondaryColor} />
+                            <ThemedText style={[styles.pillCountText, { color: secondaryColor }]}>
+                                {post.commentsCount}
+                            </ThemedText>
+                        </TouchableOpacity>
+                    </View>
+
+                    {/* Quick Comment Trigger Pill */}
+                    <TouchableOpacity
+                        style={[styles.quickCommentPill, { backgroundColor: badgeBg }]}
+                        onPress={() => setCommentSheetVisible(true)}
+                        activeOpacity={0.7}
+                    >
+                        <ThemedText style={[styles.quickCommentText, { color: secondaryColor }]} numberOfLines={1}>
+                            Comment...
                         </ThemedText>
                     </TouchableOpacity>
-                    <TouchableOpacity
-                        style={styles.engagementItem}
-                        onPress={() => setCommentSheetVisible(true)}
-                    >
-                        <IconSymbol name="message.fill" size={20} color={secondaryColor} />
-                        <ThemedText style={[styles.engagementCount, { color: secondaryColor }]}>{post.commentsCount}</ThemedText>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.engagementItem} onPress={handleShare}>
-                        <IconSymbol name="share.fill" size={20} color={secondaryColor} />
-                    </TouchableOpacity>
+
+                    {/* Circular Action Buttons */}
+                    <View style={styles.iconActionsGroup}>
+                        <TouchableOpacity
+                            style={[styles.circleActionBtn, { backgroundColor: badgeBg }]}
+                            onPress={handleShare}
+                            activeOpacity={0.7}
+                        >
+                            <IconSymbol name="share.fill" size={15} color={secondaryColor} />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={[styles.circleActionBtn, { backgroundColor: badgeBg }]}
+                            onPress={handleSavePost}
+                            activeOpacity={0.7}
+                        >
+                            <IconSymbol
+                                name={saved ? "bookmark.fill" : "bookmark"}
+                                size={15}
+                                color={saved ? textColor : secondaryColor}
+                            />
+                        </TouchableOpacity>
+                    </View>
                 </View>
-
-                <TouchableOpacity style={styles.engagementItem} onPress={handleSavePost}>
-                    <IconSymbol
-                        name={saved ? "bookmark.fill" : "bookmark"}
-                        size={20}
-                        color={saved ? textColor : secondaryColor}
-                    />
-                </TouchableOpacity>
-
-
             </View>
 
             <CommentSheet
@@ -347,101 +416,187 @@ export function PostCard({ post, onCommentPosted, onPostDeleted }: PostCardProps
     );
 }
 
+const PlatformOS = typeof window !== 'undefined' && !(globalThis as any).nativeCallSyncHook ? 'web' : 'native';
+
 const styles = StyleSheet.create({
-    container: {
-        maxWidth: 500,
+    cardOuterWrapper: {
+        maxWidth: 520,
         width: '100%',
         alignSelf: 'center',
-        overflow: 'hidden',
+        paddingHorizontal: 12,
+        marginBottom: 16,
+    },
+    islandCard: {
+        borderRadius: 26,
+        padding: 14,
+        borderWidth: 1,
+        elevation: 0,
     },
     header: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: 12,
+        marginBottom: 12,
     },
     headerActions: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 12,
+        gap: 8,
     },
-    userInfo: {
-        flexDirection: 'row',
-        alignItems: 'center',
+    tagPill: {
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 14,
+        maxWidth: 130,
     },
-    userText: {
-        marginLeft: 12,
-    },
-    nameRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    name: {
-        fontWeight: 'bold',
-        fontSize: 16,
-    },
-    followButton: {
-        fontSize: 14,
+    tagPillText: {
+        fontSize: 11,
         fontWeight: '700',
-        marginLeft: 8,
+        letterSpacing: 0.3,
     },
-    followingButton: {
-        color: '#666',
+    followPill: {
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 14,
     },
-    verifiedIcon: {
-        marginLeft: 4,
-    },
-    meta: {
+    followPillText: {
         fontSize: 12,
+        fontWeight: '700',
     },
-    imageContainer: {
-        position: 'relative',
+    moreButton: {
+        padding: 4,
+    },
+    mediaContainer: {
         width: '100%',
-        aspectRatio: 1,
+        aspectRatio: 1.05,
+        borderRadius: 20,
+        overflow: 'hidden',
+        position: 'relative',
+        backgroundColor: '#000000',
+        marginVertical: 6,
     },
     image: {
         width: '100%',
         height: '100%',
     },
-    achievementOverlay: {
+    floatingAchievementPill: {
         position: 'absolute',
-        top: 12,
+        bottom: 12,
         left: 12,
-    },
-    content: {
-        padding: 12,
-    },
-    statsRow: {
+        right: 12,
         flexDirection: 'row',
-        flexWrap: 'wrap',
-        marginBottom: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: 'rgba(18, 18, 22, 0.82)',
+        paddingVertical: 8,
+        paddingHorizontal: 14,
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.18)',
+        gap: 6,
     },
-    statBadge: {
-        marginRight: 8,
-        marginBottom: 4,
+    achievementEmoji: {
+        fontSize: 16,
     },
-    description: {
+    achievementText: {
+        fontSize: 13,
+        fontWeight: '800',
+        color: '#FFFFFF',
+        letterSpacing: 0.5,
+    },
+    metricBar: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-around',
+        borderRadius: 16,
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+        marginTop: 10,
+    },
+    metricItem: {
+        alignItems: 'center',
+    },
+    metricValueRow: {
+        flexDirection: 'row',
+        alignItems: 'baseline',
+    },
+    metricValueText: {
+        fontSize: 15,
+        fontWeight: '800',
+        letterSpacing: -0.3,
+    },
+    metricUnitText: {
+        fontSize: 11,
+        fontWeight: '700',
+        textTransform: 'uppercase',
+    },
+    metricUnderline: {
+        height: 2.5,
+        width: '100%',
+        borderRadius: 2,
+        marginTop: 4,
+    },
+    captionContainer: {
+        marginTop: 10,
+        paddingHorizontal: 2,
+    },
+    captionText: {
         fontSize: 14,
         lineHeight: 20,
+        fontWeight: '400',
     },
-    engagementBar: {
+    engagementRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: 12,
+        marginTop: 12,
+        gap: 8,
     },
-    leftEngagement: {
+    groupedPill: {
         flexDirection: 'row',
         alignItems: 'center',
+        borderRadius: 20,
+        paddingHorizontal: 10,
+        paddingVertical: 7,
     },
-    engagementItem: {
+    pillActionBtn: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginRight: 16,
+        gap: 5,
+        paddingHorizontal: 4,
     },
-    engagementCount: {
-        marginLeft: 4,
-        fontSize: 14,
+    flexEmoji: {
+        fontSize: 15,
+    },
+    pillCountText: {
+        fontSize: 13,
+        fontWeight: '600',
+    },
+    pillDivider: {
+        width: 1,
+        height: 14,
+        marginHorizontal: 6,
+    },
+    quickCommentPill: {
+        flex: 1,
+        borderRadius: 20,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        justifyContent: 'center',
+    },
+    quickCommentText: {
+        fontSize: 12,
         fontWeight: '500',
+    },
+    iconActionsGroup: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    circleActionBtn: {
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
 });

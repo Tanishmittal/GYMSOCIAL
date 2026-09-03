@@ -44,48 +44,62 @@ export function SearchBar({ placeholder, value, onChangeText, onSubmit, onClear 
     };
 
     return (
-        <View style={[styles.container, { backgroundColor: bkgColor, borderColor }]}>
-            <IconSymbol name="magnifyingglass" size={18} color={iconColor} />
-            <TextInput
-                placeholder={placeholder || 'Search gyms, workouts, or athletes...'}
-                placeholderTextColor={iconColor}
-                value={value ?? internalValue}
-                onChangeText={handleChange}
-                onSubmitEditing={handleSubmit}
-                returnKeyType="search"
-                style={[styles.input, { color: textColor }]}
-            />
-            {(value ?? internalValue).length > 0 && (
-                <TouchableOpacity onPress={handleClear} style={styles.clearButton} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                    <IconSymbol name="xmark.circle.fill" size={18} color={iconColor} />
-                </TouchableOpacity>
-            )}
+        <View style={styles.wrapper}>
+            <View style={[styles.container, { backgroundColor: bkgColor, borderColor }]}>
+                <IconSymbol name="magnifyingglass" size={17} color={iconColor} />
+                <TextInput
+                    placeholder={placeholder || 'Search gyms, workouts, or athletes...'}
+                    placeholderTextColor={iconColor}
+                    value={value ?? internalValue}
+                    onChangeText={handleChange}
+                    onSubmitEditing={handleSubmit}
+                    returnKeyType="search"
+                    style={[styles.input, { color: textColor }]}
+                />
+                {(value ?? internalValue).length > 0 && (
+                    <TouchableOpacity
+                        onPress={handleClear}
+                        style={styles.clearButton}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    >
+                        <IconSymbol name="xmark.circle.fill" size={18} color={iconColor} />
+                    </TouchableOpacity>
+                )}
+            </View>
         </View>
     );
 }
 
 const styles = StyleSheet.create({
+    wrapper: {
+        maxWidth: 520,
+        width: '100%',
+        alignSelf: 'center',
+        paddingHorizontal: 16,
+        marginTop: 6,
+        marginBottom: 8,
+    },
     container: {
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 14,
-        paddingVertical: 9,
-        borderRadius: 14,
+        minHeight: 44,
+        borderRadius: 22,
         borderWidth: 1,
-        marginHorizontal: 16,
-        marginTop: 6,
-        marginBottom: 8,
     },
     input: {
         flex: 1,
         marginLeft: 10,
-        fontSize: 15,
+        fontSize: 14.5,
         padding: 0,
         ...Platform.select({
             web: { outlineStyle: 'none' },
         }),
     } as any,
     clearButton: {
-        padding: 2,
+        padding: 4,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
 });
+
