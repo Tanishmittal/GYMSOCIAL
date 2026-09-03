@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
+import { ExerciseMedia } from '@/components/ExerciseMedia';
 import { ExerciseLibrary } from '../exercise-library/ExerciseLibrary';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
@@ -543,11 +544,11 @@ export function RoutineBuilder({ visible, onClose, userId, onSuccess }: RoutineB
                                             <View style={styles.exerciseInfo}>
                                                 {(item.exercise?.gif_url || item.exercise?.media_url) ? (
                                                     <View style={styles.thumbnailWrapper}>
-                                                        <Image
-                                                            source={{ uri: item.exercise?.gif_url || item.exercise?.media_url }}
+                                                        <ExerciseMedia
+                                                            uri={item.exercise?.gif_url || item.exercise?.media_url}
+                                                            posterUri={item.exercise?.poster_url}
                                                             style={styles.thumbnail}
                                                             contentFit="cover"
-                                                            transition={200}
                                                         />
                                                     </View>
                                                 ) : null}
@@ -624,7 +625,7 @@ export function RoutineBuilder({ visible, onClose, userId, onSuccess }: RoutineB
                         <ExerciseLibrary
                             selectionMode={true}
                             selectedExerciseIds={activeDay.exercises.map((e) => e.exercise_id).filter((id): id is string => Boolean(id))}
-                            onSelectExercise={(ex) => handleToggleExerciseInActiveDay(ex)}
+                            onSelectExercise={(ex: Exercise) => handleToggleExerciseInActiveDay(ex)}
                         />
                     </View>
                 </Modal>

@@ -13,9 +13,14 @@ export interface Exercise {
     equipment_type?: string;
     media_url?: string;
     gif_url?: string;
+    poster_url?: string;
     muscles_worked?: string[];
     secondary_muscles?: string[];
     instructions?: string[];
+    common_mistakes?: string[];
+    benefits?: string[];
+    use_cases?: string[];
+    duration_seconds?: number;
     images?: string[];
     level?: string;
 }
@@ -46,6 +51,25 @@ export interface Routine {
     exercises?: RoutineExercise[];
 }
 
+export function normalizeExerciseCategory(category?: string, targetMuscle?: string, bodyPart?: string, musclesWorked?: string[]): string {
+    const pm = [targetMuscle, bodyPart, ...(musclesWorked || [])].filter(Boolean).join(' ').toLowerCase();
+    const cat = (category || '').toLowerCase();
+
+    if (pm.includes('chest') || pm.includes('pectoral') || cat.includes('chest')) return 'Chest';
+    if (pm.includes('back') || pm.includes('lat') || pm.includes('trap') || cat.includes('back')) return 'Back';
+    if (pm.includes('quad') || pm.includes('glute') || pm.includes('hamstring') || pm.includes('calf') || pm.includes('calves') || pm.includes('leg') || pm.includes('adductor') || cat.includes('leg') || cat.includes('squat') || cat.includes('hinge') || cat.includes('lunge')) return 'Legs';
+    if (pm.includes('shoulder') || pm.includes('deltoid') || pm.includes('delts') || cat.includes('shoulder')) return 'Shoulders';
+    if (pm.includes('bicep') || pm.includes('tricep') || pm.includes('arm') || pm.includes('forearm') || cat.includes('arm')) return 'Arms';
+    if (pm.includes('abs') || pm.includes('core') || pm.includes('oblique') || pm.includes('abdominal') || cat.includes('core')) return 'Core';
+    if (cat.includes('cardio') || pm.includes('cardio')) return 'Cardio';
+    if (cat.includes('mobility') || cat.includes('stretch') || pm.includes('stretch')) return 'Mobility';
+
+    if (cat.includes('push')) return 'Chest';
+    if (cat.includes('pull')) return 'Back';
+
+    return category && category !== 'Full Body' ? category : 'Other';
+}
+
 export const FitnessTrackingService = {
     /**
      * Fetch the complete exercise library with local fallback
@@ -62,6 +86,7 @@ export const FitnessTrackingService = {
                 return {
                     data: data.map((item: any) => ({
                         ...item,
+                        category: normalizeExerciseCategory(item.category, item.target_muscle, item.body_part, item.muscles_worked),
                         equipment: item.equipment || item.equipment_type,
                         media_url: item.media_url || item.gif_url,
                         muscles_worked: item.muscles_worked || (item.target_muscle ? [item.target_muscle] : []),
@@ -82,7 +107,7 @@ export const FitnessTrackingService = {
             id: ex.id,
             external_id: ex.externalId,
             name: ex.name,
-            category: ex.category,
+            category: normalizeExerciseCategory(ex.category, ex.targetMuscle, ex.bodyPart, ex.musclesWorked),
             body_part: ex.bodyPart,
             target_muscle: ex.targetMuscle,
             equipment: ex.equipment,

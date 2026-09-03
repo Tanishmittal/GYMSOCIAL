@@ -7,6 +7,7 @@ import { FitnessTrackingService } from '@/services/fitness-tracking.service';
 import { FitnessService } from '@/services/fitness.service';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
+import { ExerciseMedia } from '@/components/ExerciseMedia';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -308,11 +309,10 @@ export function WeeklySplit({ userId, onLogWorkoutDay, onSelectExerciseDetail }:
                                         >
                                             {gif ? (
                                                 <View style={styles.thumbnailWrapper}>
-                                                    <Image
-                                                        source={{ uri: gif }}
+                                                    <ExerciseMedia
+                                                        uri={gif}
                                                         style={styles.thumbnail}
                                                         contentFit="cover"
-                                                        transition={200}
                                                     />
                                                 </View>
                                             ) : (

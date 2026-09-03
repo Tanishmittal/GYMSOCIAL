@@ -5,6 +5,7 @@ import { useThemeColor } from '@/hooks/use-theme-color';
 import { supabase } from '@/services/client';
 import { FitnessService } from '@/services/fitness.service';
 import { Image } from 'expo-image';
+import { ExerciseMedia } from '@/components/ExerciseMedia';
 import React, { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
@@ -401,11 +402,10 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
                                         <View style={styles.nameWithGifRow}>
                                             {gifUrl ? (
                                                 <View style={styles.gifThumbWrapper}>
-                                                    <Image
-                                                        source={{ uri: gifUrl }}
+                                                    <ExerciseMedia
+                                                        uri={gifUrl}
                                                         style={styles.gifThumb}
                                                         contentFit="cover"
-                                                        transition={200}
                                                     />
                                                 </View>
                                             ) : (

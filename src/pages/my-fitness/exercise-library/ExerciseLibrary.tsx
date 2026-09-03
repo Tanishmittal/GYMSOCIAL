@@ -3,7 +3,8 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { Exercise, FitnessTrackingService } from '@/services/fitness-tracking.service';
 import { Image } from 'expo-image';
-import React, { useEffect, useRef, useState } from 'react';
+import { ExerciseMedia, isVideoUrl } from '@/components/ExerciseMedia';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     FlatList,
@@ -16,31 +17,40 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const CATEGORIES = ['All', 'Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core', 'Cardio'];
-const CATEGORY_SUB_MUSCLES: Record<string, string[]> = {
-    All: [
-        'Biceps',
-        'Triceps',
-        'Pectorals',
-        'Lats',
-        'Abdominals',
-        'Quads',
-        'Hamstrings',
-        'Glutes',
-        'Delts',
-        'Calves',
-        'Traps',
-        'Forearms',
-    ],
-    Chest: ['Pectorals'],
-    Back: ['Lats', 'Traps', 'Upper Back'],
-    Legs: ['Quads', 'Hamstrings', 'Glutes', 'Calves', 'Abductors', 'Adductors'],
-    Shoulders: ['Delts', 'Traps'],
-    Arms: ['Biceps', 'Triceps', 'Forearms'],
-    Core: ['Abdominals'],
-    Cardio: ['Cardiovascular'],
-};
-const EQUIPMENTS = ['All', 'Barbell', 'Dumbbell', 'Body Weight', 'Cable', 'Machine', 'Kettlebell'];
+function matchesMuscleFilter(ex: Exercise, selectedMuscle: string): boolean {
+    if (selectedMuscle === 'All') return true;
+
+    const sm = selectedMuscle.toLowerCase();
+    const tm = (ex.target_muscle || '').toLowerCase();
+    const bp = (ex.body_part || '').toLowerCase();
+    const mw = (ex.muscles_worked || []).map((m) => m.toLowerCase());
+    const smList = (ex.secondary_muscles || []).map((m) => m.toLowerCase());
+
+    const combinedStr = [tm, bp, ...mw, ...smList].join(' ');
+
+    if (combinedStr.includes(sm)) return true;
+
+    if (sm.includes('back')) {
+        return combinedStr.includes('back') || combinedStr.includes('lat') || combinedStr.includes('trap');
+    }
+    if (sm.includes('chest') || sm.includes('pectoral')) {
+        return combinedStr.includes('chest') || combinedStr.includes('pectoral');
+    }
+    if (sm.includes('quad')) {
+        return combinedStr.includes('quad');
+    }
+    if (sm.includes('arm') || sm.includes('bicep') || sm.includes('tricep')) {
+        return combinedStr.includes('arm') || combinedStr.includes('bicep') || combinedStr.includes('tricep');
+    }
+    if (sm.includes('shoulder') || sm.includes('delt')) {
+        return combinedStr.includes('shoulder') || combinedStr.includes('delt');
+    }
+    if (sm.includes('abs') || sm.includes('core')) {
+        return combinedStr.includes('abs') || combinedStr.includes('core') || combinedStr.includes('oblique') || combinedStr.includes('waist');
+    }
+
+    return false;
+}
 
 export interface ExerciseLibraryProps {
     onSelectExercise?: (exercise: Exercise) => void;
@@ -70,6 +80,52 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
     const [selectedEquipment, setSelectedEquipment] = useState('All');
     const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
     const [recentlyAddedId, setRecentlyAddedId] = useState<string | null>(null);
+
+    // Dynamically derived categories from exercises
+    const categoriesList = useMemo(() => {
+        const set = new Set<string>();
+        exercises.forEach((ex) => {
+            if (ex.category) set.add(ex.category);
+        });
+        const preferredOrder = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core', 'Cardio', 'Mobility'];
+        const list = Array.from(set).sort((a, b) => {
+            const idxA = preferredOrder.indexOf(a);
+            const idxB = preferredOrder.indexOf(b);
+            if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+            if (idxA !== -1) return -1;
+            if (idxB !== -1) return 1;
+            return a.localeCompare(b);
+        });
+        return ['All', ...list];
+    }, [exercises]);
+
+    // Dynamically derived equipment options from exercises
+    const equipmentOptionsList = useMemo(() => {
+        const set = new Set<string>();
+        exercises.forEach((ex) => {
+            if (ex.equipment) set.add(ex.equipment);
+            if (ex.equipment_type) set.add(ex.equipment_type);
+        });
+        return ['All', ...Array.from(set).sort()];
+    }, [exercises]);
+
+    // Dynamically derived target muscle options for selected category
+    const targetMuscleOptionsList = useMemo(() => {
+        const set = new Set<string>();
+        exercises.forEach((ex) => {
+            const catQuery = selectedCategory.toLowerCase();
+            const catMatch =
+                selectedCategory === 'All' ||
+                (ex.category && ex.category.toLowerCase().includes(catQuery)) ||
+                (ex.body_part && ex.body_part.toLowerCase().includes(catQuery));
+
+            if (catMatch) {
+                if (ex.target_muscle) set.add(ex.target_muscle);
+                if (ex.muscles_worked) ex.muscles_worked.forEach((m) => set.add(m));
+            }
+        });
+        return ['All', ...Array.from(set).sort()];
+    }, [exercises, selectedCategory]);
 
     const handleAddExercise = (item: Exercise) => {
         if (onSelectExercise) {
@@ -137,11 +193,14 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
             (ex.target_muscle && ex.target_muscle.toLowerCase().includes(query)) ||
             (ex.body_part && ex.body_part.toLowerCase().includes(query)) ||
             (ex.equipment && ex.equipment.toLowerCase().includes(query));
-        const matchesCategory = selectedCategory === 'All' || ex.category === selectedCategory;
-        const matchesTargetMuscle =
-            selectedTargetMuscle === 'All' ||
-            (ex.target_muscle && ex.target_muscle.toLowerCase().includes(selectedTargetMuscle.toLowerCase())) ||
-            (ex.muscles_worked && ex.muscles_worked.some((m) => m.toLowerCase().includes(selectedTargetMuscle.toLowerCase())));
+        const catQuery = selectedCategory.toLowerCase();
+        const matchesCategory =
+            selectedCategory === 'All' ||
+            (ex.category && ex.category.toLowerCase().includes(catQuery)) ||
+            (ex.body_part && ex.body_part.toLowerCase().includes(catQuery)) ||
+            (ex.target_muscle && ex.target_muscle.toLowerCase().includes(catQuery)) ||
+            (ex.muscles_worked && ex.muscles_worked.some((m) => m.toLowerCase().includes(catQuery)));
+        const matchesTargetMuscle = matchesMuscleFilter(ex, selectedTargetMuscle);
         const matchesEquipment =
             selectedEquipment === 'All' ||
             (ex.equipment && ex.equipment.toLowerCase().includes(selectedEquipment.toLowerCase()));
@@ -172,19 +231,19 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
                         {item.gif_url ? (
                             <View style={[styles.targetBadge, { backgroundColor: '#00E67620' }]}>
                                 <ThemedText style={[styles.targetText, { color: '#00E676', fontWeight: '700' }]}>
-                                    🎬 GIF
+                                    {isVideoUrl(item.gif_url) ? '🎥 3D' : '🎬 GIF'}
                                 </ThemedText>
                             </View>
                         ) : null}
                     </View>
                 </View>
-                {(item.gif_url || item.media_url) ? (
+                {(item.gif_url || item.media_url || (item as any).gifUrl || (item as any).mediaUrl) ? (
                     <View style={styles.thumbnailWrapper}>
-                        <Image
-                            source={{ uri: item.gif_url || item.media_url }}
+                        <ExerciseMedia
+                            uri={item.gif_url || item.media_url || (item as any).gifUrl}
+                            posterUri={item.poster_url || item.media_url || (item as any).mediaUrl}
                             style={styles.thumbnail}
                             contentFit="cover"
-                            transition={200}
                         />
                     </View>
                 ) : null}
@@ -244,7 +303,7 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
                 <IconSymbol name="magnifyingglass" size={18} color={secondaryText} />
                 <TextInput
                     style={[styles.searchInput, { color: textColor }]}
-                    placeholder="Search 1,300+ exercises with GIFs..."
+                    placeholder="Search 400+ 3D exercises & movements..."
                     placeholderTextColor={secondaryText}
                     value={searchQuery}
                     onChangeText={setSearchQuery}
@@ -262,7 +321,7 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
                 <FlatList
                     horizontal
                     showsHorizontalScrollIndicator={false}
-                    data={CATEGORIES}
+                    data={categoriesList}
                     renderItem={({ item }) => {
                         const isSelected = selectedCategory === item;
                         return (
@@ -374,9 +433,9 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
                     >
                         <ScrollView style={{ maxHeight: 280 }} nestedScrollEnabled showsVerticalScrollIndicator={false}>
                             {activeDropdown === 'equipment' &&
-                                EQUIPMENTS.map((eq, index) => {
+                                equipmentOptionsList.map((eq, index) => {
                                     const isSelected = selectedEquipment === eq;
-                                    const isLast = index === EQUIPMENTS.length - 1;
+                                    const isLast = index === equipmentOptionsList.length - 1;
                                     return (
                                         <Pressable
                                             key={eq}
@@ -405,10 +464,9 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
                                 })}
 
                             {activeDropdown === 'muscle' &&
-                                ['All', ...(CATEGORY_SUB_MUSCLES[selectedCategory] || CATEGORY_SUB_MUSCLES.All)].map((musc, index) => {
+                                targetMuscleOptionsList.map((musc, index) => {
                                     const isSelected = selectedTargetMuscle === musc;
-                                    const availableMuscles = ['All', ...(CATEGORY_SUB_MUSCLES[selectedCategory] || CATEGORY_SUB_MUSCLES.All)];
-                                    const isLast = index === availableMuscles.length - 1;
+                                    const isLast = index === targetMuscleOptionsList.length - 1;
                                     return (
                                         <Pressable
                                             key={musc}
@@ -487,19 +545,14 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
                         contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 16 }}
                         showsVerticalScrollIndicator={false}
                     >
-                        {(selectedExercise?.gif_url || selectedExercise?.media_url) ? (
-                            <View style={[styles.mediaContainer, { borderColor }]}>
-                                <Image
-                                    source={{ uri: selectedExercise.gif_url || selectedExercise.media_url }}
+                        {(selectedExercise?.gif_url || selectedExercise?.media_url || (selectedExercise as any)?.gifUrl || (selectedExercise as any)?.mediaUrl) ? (
+                            <View style={[styles.mediaContainer, { borderColor, backgroundColor: '#F6F7F8' }]}>
+                                <ExerciseMedia
+                                    uri={selectedExercise?.gif_url || selectedExercise?.media_url || (selectedExercise as any)?.gifUrl}
+                                    posterUri={selectedExercise?.poster_url || selectedExercise?.media_url || (selectedExercise as any)?.mediaUrl}
                                     style={styles.mediaImage}
-                                    contentFit="contain"
-                                    transition={200}
+                                    contentFit="cover"
                                 />
-                                {selectedExercise?.gif_url && (
-                                    <View style={styles.gifBadgeOverlay}>
-                                        <ThemedText style={styles.gifBadgeText}>🎬 Animated Demo</ThemedText>
-                                    </View>
-                                )}
                             </View>
                         ) : null}
 
@@ -841,11 +894,12 @@ const styles = StyleSheet.create({
         textAlign: 'center',
     },
     mediaContainer: {
-        height: 220,
+        width: '100%',
+        aspectRatio: 4 / 3,
         borderRadius: 16,
         overflow: 'hidden',
         borderWidth: 1,
-        backgroundColor: '#111',
+        backgroundColor: '#F6F7F8',
     },
     mediaImage: {
         width: '100%',

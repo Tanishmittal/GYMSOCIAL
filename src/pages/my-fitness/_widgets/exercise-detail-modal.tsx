@@ -3,6 +3,7 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { Exercise, FitnessTrackingService } from '@/services/fitness-tracking.service';
 import { Image } from 'expo-image';
+import { ExerciseMedia, isVideoUrl } from '@/components/ExerciseMedia';
 import React, { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
@@ -111,18 +112,15 @@ export function ExerciseDetailModal({
                         contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 16 }}
                         showsVerticalScrollIndicator={false}
                     >
-                        {/* Animated GIF Banner */}
+                        {/* Animated GIF / 3D Video Banner */}
                         {mediaUrl ? (
-                            <View style={[styles.mediaContainer, { borderColor, backgroundColor: '#0A0A0A' }]}>
-                                <Image
-                                    source={{ uri: mediaUrl }}
+                            <View style={[styles.mediaContainer, { borderColor, backgroundColor: '#F6F7F8' }]}>
+                                <ExerciseMedia
+                                    uri={mediaUrl}
+                                    posterUri={exercise?.poster_url}
                                     style={styles.mediaImage}
-                                    contentFit="contain"
-                                    transition={200}
+                                    contentFit="cover"
                                 />
-                                <View style={styles.gifBadgeOverlay}>
-                                    <ThemedText style={styles.gifBadgeText}>🎬 Animated Form Demo</ThemedText>
-                                </View>
                             </View>
                         ) : (
                             <View style={[styles.mediaPlaceholder, { backgroundColor: cardBg, borderColor }]}>
@@ -197,6 +195,33 @@ export function ExerciseDetailModal({
                                 </View>
                             </View>
                         ) : null}
+
+                        {/* Benefits & Common Mistakes */}
+                        {(exercise as any)?.benefits && (exercise as any).benefits.length > 0 ? (
+                            <View style={[styles.infoCard, { backgroundColor: cardBg, borderColor }]}>
+                                <ThemedText style={styles.infoTitle}>Key Benefits</ThemedText>
+                                <View style={{ gap: 6, marginTop: 8 }}>
+                                    {(exercise as any).benefits.map((benefit: string, idx: number) => (
+                                        <ThemedText key={idx} style={[styles.stepText, { color: textColor }]}>
+                                            • {benefit}
+                                        </ThemedText>
+                                    ))}
+                                </View>
+                            </View>
+                        ) : null}
+
+                        {(exercise as any)?.common_mistakes && (exercise as any).common_mistakes.length > 0 ? (
+                            <View style={[styles.infoCard, { backgroundColor: cardBg, borderColor }]}>
+                                <ThemedText style={[styles.infoTitle, { color: '#FF5252' }]}>⚠️ Common Mistakes to Avoid</ThemedText>
+                                <View style={{ gap: 6, marginTop: 8 }}>
+                                    {(exercise as any).common_mistakes.map((mistake: string, idx: number) => (
+                                        <ThemedText key={idx} style={[styles.stepText, { color: secondaryText }]}>
+                                            • {mistake}
+                                        </ThemedText>
+                                    ))}
+                                </View>
+                            </View>
+                        ) : null}
                     </ScrollView>
                 )}
             </View>
@@ -229,7 +254,8 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     mediaContainer: {
-        height: 240,
+        width: '100%',
+        aspectRatio: 4 / 3,
         borderRadius: 16,
         overflow: 'hidden',
         borderWidth: 1,
