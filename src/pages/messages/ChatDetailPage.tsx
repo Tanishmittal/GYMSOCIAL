@@ -5,6 +5,7 @@ import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { ActionItem, PostActionMenu } from '@/widgets/feed/post-action-menu';
+import * as Haptics from 'expo-haptics';
 import React, { useRef } from 'react';
 import {
     ActivityIndicator,
@@ -15,6 +16,7 @@ import {
     StyleSheet,
     TextInput,
     TouchableOpacity,
+    useColorScheme,
     View,
 } from 'react-native';
 import { parseMessageMedia } from '@/services/message.service';
@@ -22,6 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useChatDetailPage } from './useChatDetailPage';
 
 export function ChatDetailPage() {
+    const isDark = useColorScheme() === 'dark';
     const {
         recipient,
         messages,
@@ -46,10 +49,21 @@ export function ChatDetailPage() {
     const scrollViewRef = useRef<ScrollView>(null);
 
     const primaryColor = useThemeColor({}, 'primary');
+    const accentColor = useThemeColor({}, 'accent');
     const cardColor = useThemeColor({}, 'card');
     const textColor = useThemeColor({}, 'text');
     const borderColor = useThemeColor({}, 'border');
     const secondaryText = useThemeColor({}, 'secondary');
+
+    const canSend = Boolean(message.trim() || selectedImage);
+
+    const onSendPress = () => {
+        if (!canSend || isUploading) return;
+        if (Platform.OS !== 'web') {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        }
+        handleSend();
+    };
 
     const attachActions: ActionItem[] = [
         {
@@ -65,28 +79,54 @@ export function ChatDetailPage() {
     ];
 
     return (
-        <ThemedView style={styles.container}>
+        <ThemedView style={[styles.container, { backgroundColor: isDark ? '#000000' : '#FFFFFF' }]}>
             {/* Header */}
-            <View style={[styles.header, { paddingTop: insets.top, borderBottomColor: borderColor }]}>
-                <TouchableOpacity onPress={handleBack} style={styles.backButton}>
-                    <IconSymbol name="chevron.left" size={24} color={textColor} />
+            <View
+                style={[
+                    styles.header,
+                    {
+                        paddingTop: insets.top + 6,
+                        borderBottomColor: borderColor,
+                        backgroundColor: isDark ? '#000000' : '#FFFFFF',
+                    },
+                ]}
+            >
+                <TouchableOpacity
+                    onPress={handleBack}
+                    style={[styles.backButton, { backgroundColor: cardColor, borderColor }]}
+                    activeOpacity={0.7}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                    <IconSymbol name="chevron.left" size={20} color={textColor} />
                 </TouchableOpacity>
 
                 <View style={styles.headerTitleContainer}>
-                    <Avatar
-                        uri={recipient.avatar}
-                        name={recipient.name}
-                        isOnline={recipient.isOnline}
-                        size={40}
-                    />
-                    <View>
-                        <ThemedText style={styles.headerName}>{recipient.name}</ThemedText>
-                        <ThemedText style={[styles.headerStatus, { color: recipient.isOnline ? '#12B76A' : secondaryText }]}>
-                            {recipient.isOnline ? 'Online' : 'Offline'}
+                    <View style={styles.headerAvatarWrap}>
+                        <Avatar
+                            uri={recipient.avatar}
+                            name={recipient.name}
+                            size={38}
+                        />
+                        {recipient.isOnline && (
+                            <View style={[styles.headerOnlineDot, { borderColor: isDark ? '#000000' : '#FFFFFF' }]} />
+                        )}
+                    </View>
+                    <View style={styles.headerMeta}>
+                        <ThemedText style={styles.headerName} numberOfLines={1}>
+                            {recipient.name}
+                        </ThemedText>
+                        <ThemedText
+                            style={[
+                                styles.headerStatus,
+                                { color: recipient.isOnline ? '#30D158' : secondaryText },
+                            ]}
+                        >
+                            {recipient.isOnline ? 'Active now' : 'Offline'}
                         </ThemedText>
                     </View>
                 </View>
             </View>
+
 
             <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -226,39 +266,56 @@ export function ChatDetailPage() {
                 )}
 
                 {/* Input Bar */}
-                <View style={[styles.inputBar, { paddingBottom: Math.max(insets.bottom, 16), borderTopColor: borderColor }]}>
-                    <TouchableOpacity
-                        style={[styles.attachBtn, { backgroundColor: cardColor }]}
-                        onPress={handleAttachPress}
-                        disabled={isUploading}
-                    >
-                        <IconSymbol name="plus" size={20} color={secondaryText} />
-                    </TouchableOpacity>
-
-                    <View style={[styles.searchBar, { backgroundColor: cardColor, borderColor }]}>
-                        <TextInput
-                            style={[styles.searchInput, { color: textColor }]}
-                            placeholder={selectedImage ? 'Add a caption...' : 'Type a message...'}
-                            placeholderTextColor={secondaryText}
-                            value={message}
-                            onChangeText={setMessage}
-                            multiline
-                            editable={!isUploading}
-                        />
+                <View
+                    style={[
+                        styles.inputBar,
+                        {
+                            paddingBottom: Math.max(insets.bottom, 12),
+                            borderTopColor: borderColor,
+                            backgroundColor: isDark ? '#000000' : '#FFFFFF',
+                        },
+                    ]}
+                >
+                    <View style={styles.inputInner}>
                         <TouchableOpacity
-                            onPress={handleSend}
-                            disabled={isUploading || (!message.trim() && !selectedImage)}
+                            style={[styles.attachBtn, { backgroundColor: cardColor, borderColor }]}
+                            onPress={handleAttachPress}
+                            disabled={isUploading}
+                            activeOpacity={0.7}
                         >
-                            {isUploading ? (
-                                <ActivityIndicator size="small" color={primaryColor} />
-                            ) : (
-                                <IconSymbol
-                                    name="paperplane.fill"
-                                    size={20}
-                                    color={message.trim() || selectedImage ? primaryColor : secondaryText}
-                                />
-                            )}
+                            <IconSymbol name="plus" size={18} color={textColor} />
                         </TouchableOpacity>
+
+                        <View style={[styles.inputBox, { backgroundColor: cardColor, borderColor }]}>
+                            <TextInput
+                                style={[styles.searchInput, { color: textColor }]}
+                                placeholder={selectedImage ? 'Add a caption...' : 'Type a message...'}
+                                placeholderTextColor={secondaryText}
+                                value={message}
+                                onChangeText={setMessage}
+                                multiline
+                                editable={!isUploading}
+                            />
+                            <TouchableOpacity
+                                onPress={onSendPress}
+                                disabled={isUploading || !canSend}
+                                style={[
+                                    styles.sendActionBtn,
+                                    canSend && { backgroundColor: primaryColor },
+                                ]}
+                                activeOpacity={0.8}
+                            >
+                                {isUploading ? (
+                                    <ActivityIndicator size="small" color={primaryColor} />
+                                ) : (
+                                    <IconSymbol
+                                        name="paperplane.fill"
+                                        size={16}
+                                        color={canSend ? (isDark ? '#000000' : '#FFFFFF') : secondaryText}
+                                    />
+                                )}
+                            </TouchableOpacity>
+                        </View>
                     </View>
                 </View>
             </KeyboardAvoidingView>
@@ -288,13 +345,21 @@ const styles = StyleSheet.create({
     header: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 20,
-        paddingBottom: 12,
+        paddingHorizontal: 16,
+        paddingBottom: 10,
         borderBottomWidth: 1,
+        maxWidth: 520,
+        width: '100%',
+        alignSelf: 'center',
     },
     backButton: {
-        width: 40,
+        width: 38,
+        height: 38,
+        borderRadius: 19,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 10,
     },
     headerTitleContainer: {
         flexDirection: 'row',
@@ -302,19 +367,42 @@ const styles = StyleSheet.create({
         flex: 1,
         gap: 10,
     },
+    headerAvatarWrap: {
+        position: 'relative',
+    },
+    headerOnlineDot: {
+        position: 'absolute',
+        bottom: 0,
+        right: 0,
+        width: 11,
+        height: 11,
+        borderRadius: 5.5,
+        backgroundColor: '#30D158',
+        borderWidth: 2,
+    },
+    headerMeta: {
+        flex: 1,
+    },
     headerName: {
-        fontSize: 16,
-        fontWeight: 'bold',
+        fontSize: 15.5,
+        fontWeight: '800',
+        letterSpacing: -0.2,
     },
     headerStatus: {
-        fontSize: 11,
+        fontSize: 11.5,
+        fontWeight: '600',
+        marginTop: 1,
     },
     scrollContent: {
-        padding: 20,
-        gap: 16,
+        paddingHorizontal: 16,
+        paddingVertical: 16,
+        gap: 14,
+        maxWidth: 520,
+        width: '100%',
+        alignSelf: 'center',
     },
     messageWrapper: {
-        maxWidth: '80%',
+        maxWidth: '82%',
     },
     myMsgWrapper: {
         alignSelf: 'flex-end',
@@ -337,6 +425,7 @@ const styles = StyleSheet.create({
     },
     imageWrapper: {
         overflow: 'hidden',
+        borderRadius: 16,
     },
     messageImage: {
         width: 240,
@@ -347,12 +436,12 @@ const styles = StyleSheet.create({
         paddingVertical: 8,
     },
     messageText: {
-        fontSize: 15,
-        lineHeight: 22,
+        fontSize: 14.5,
+        lineHeight: 21,
     },
     storyReplyBubble: {
         padding: 10,
-        borderRadius: 18,
+        borderRadius: 20,
         width: 220,
         maxWidth: '100%',
     },
@@ -371,7 +460,7 @@ const styles = StyleSheet.create({
     storyCardContainer: {
         width: '100%',
         height: 220,
-        borderRadius: 12,
+        borderRadius: 14,
         overflow: 'hidden',
         position: 'relative',
         backgroundColor: '#000',
@@ -387,7 +476,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 4,
-        backgroundColor: 'rgba(0,0,0,0.65)',
+        backgroundColor: 'rgba(0,0,0,0.68)',
         paddingHorizontal: 8,
         paddingVertical: 3,
         borderRadius: 10,
@@ -408,18 +497,21 @@ const styles = StyleSheet.create({
         paddingVertical: 10,
         borderTopWidth: 1,
         gap: 12,
+        maxWidth: 520,
+        width: '100%',
+        alignSelf: 'center',
     },
     previewThumb: {
         width: 48,
         height: 48,
-        borderRadius: 8,
+        borderRadius: 10,
     },
     previewMeta: {
         flex: 1,
     },
     previewTitle: {
         fontSize: 13,
-        fontWeight: '600',
+        fontWeight: '700',
     },
     previewSub: {
         fontSize: 11,
@@ -429,33 +521,52 @@ const styles = StyleSheet.create({
         padding: 4,
     },
     inputBar: {
+        borderTopWidth: 1,
+        paddingTop: 10,
+    },
+    inputInner: {
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 16,
-        paddingTop: 12,
-        borderTopWidth: 1,
+        gap: 10,
+        maxWidth: 520,
+        width: '100%',
+        alignSelf: 'center',
     },
     attachBtn: {
-        marginRight: 10,
-        width: 40,
-        height: 40,
-        borderRadius: 20,
+        width: 42,
+        height: 42,
+        borderRadius: 21,
+        borderWidth: 1,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    searchBar: {
+    inputBox: {
         flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 16,
+        paddingLeft: 16,
+        paddingRight: 6,
         borderRadius: 24,
         borderWidth: 1,
         minHeight: 44,
     },
     searchInput: {
         flex: 1,
-        fontSize: 15,
+        fontSize: 14.5,
         maxHeight: 100,
-        paddingVertical: 10,
-    }
+        paddingVertical: 8,
+        ...Platform.select({
+            web: { outlineStyle: 'none' },
+        }),
+    } as any,
+    sendActionBtn: {
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginLeft: 6,
+    },
 });
+

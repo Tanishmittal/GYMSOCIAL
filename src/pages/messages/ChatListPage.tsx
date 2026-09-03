@@ -4,19 +4,24 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { AppShell } from '@/layouts/AppShell';
 import { ScreenHeader } from '@/widgets/headers';
 import React from 'react';
 import {
     ActivityIndicator,
+    Platform,
+    RefreshControl,
     ScrollView,
     StyleSheet,
     TextInput,
     TouchableOpacity,
+    useColorScheme,
     View,
 } from 'react-native';
 import { useChatListPage } from './useChatListPage';
 
 export function ChatListPage() {
+    const isDark = useColorScheme() === 'dark';
     const {
         user,
         authLoading,
@@ -31,94 +36,172 @@ export function ChatListPage() {
     } = useChatListPage();
 
     const primaryColor = useThemeColor({}, 'primary');
-    const backgroundColor = useThemeColor({}, 'background');
+    const accentColor = useThemeColor({}, 'accent');
     const cardColor = useThemeColor({}, 'card');
     const textColor = useThemeColor({}, 'text');
     const borderColor = useThemeColor({}, 'border');
     const secondaryText = useThemeColor({}, 'secondary');
 
+    const backgroundLayer = (
+        <View
+            style={[
+                StyleSheet.absoluteFillObject,
+                { backgroundColor: isDark ? '#000000' : '#FFFFFF' },
+            ]}
+        />
+    );
+
     return (
-        <ThemedView style={styles.container}>
-            <ScreenHeader
-                title="Messages"
-                leftAction={{ icon: 'chevron.left', onPress: handleBack }}
-            />
+        <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true} background={backgroundLayer}>
+            <ThemedView style={styles.container}>
+                <ScreenHeader
+                    title="Messages"
+                    leftAction={{ icon: 'chevron.left', onPress: handleBack }}
+                />
 
-            <View style={styles.searchContainer}>
-                <View style={[styles.searchBar, { backgroundColor: cardColor, borderColor }]}>
-                    <IconSymbol name="search" size={18} color={secondaryText} />
-                    <TextInput
-                        style={[styles.searchInput, { color: textColor }]}
-                        placeholder="Search messages..."
-                        placeholderTextColor={secondaryText}
-                        value={search}
-                        onChangeText={setSearch}
-                    />
-                </View>
-            </View>
-
-            <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-                {authLoading || loading ? (
-                    <View style={styles.loadingContainer}>
-                        <ActivityIndicator size="large" />
-                        <ThemedText style={styles.loadingText}>Loading messages...</ThemedText>
-                    </View>
-                ) : !user ? (
-                    <EmptyState
-                        title="Sign in to view messages"
-                        description="Your conversations will appear here once you’re signed in."
-                    />
-                ) : error ? (
-                    <EmptyState
-                        title="Couldn’t load messages"
-                        description={error}
-                        actionLabel="Retry"
-                        onActionPress={retryLoad}
-                    />
-                ) : filtered.length === 0 ? (
-                    <EmptyState
-                        title="No conversations yet"
-                        description="Start chatting with a friend or trainer."
-                    />
-                ) : (
-                    filtered.map((conv) => (
-                        <TouchableOpacity
-                            key={conv.id}
-                            style={[styles.convItem, { borderBottomColor: borderColor }]}
-                            onPress={() => navigateToChat(conv.id)}
-                        >
-                            <Avatar
-                                uri={conv.user.avatar}
-                                name={conv.user.name}
-                                isOnline={conv.user.isOnline}
-                                size={50}
+                {/* Floating Capsule Search Bar */}
+                {user && (
+                    <View style={styles.searchContainer}>
+                        <View style={[styles.searchBar, { backgroundColor: cardColor, borderColor }]}>
+                            <IconSymbol name="magnifyingglass" size={17} color={secondaryText} />
+                            <TextInput
+                                style={[styles.searchInput, { color: textColor }]}
+                                placeholder="Search athletes or messages..."
+                                placeholderTextColor={secondaryText}
+                                value={search}
+                                onChangeText={setSearch}
+                                returnKeyType="search"
                             />
-
-                            <View style={styles.convContent}>
-                                <View style={styles.convHeader}>
-                                    <ThemedText style={styles.userName}>{conv.user.name}</ThemedText>
-                                    <ThemedText style={[styles.timeText, { color: secondaryText }]}>{conv.time}</ThemedText>
-                                </View>
-                                <View style={styles.convFooter}>
-                                    <ThemedText
-                                        style={[styles.lastMessage, conv.unreadCount > 0 && { fontWeight: '600', color: textColor }]}
-                                        numberOfLines={1}
-                                    >
-                                        {conv.lastMessage}
-                                    </ThemedText>
-                                    {conv.unreadCount > 0 && (
-                                        <View style={[styles.unreadBadge, { backgroundColor: primaryColor }]}>
-                                            <ThemedText style={styles.unreadText}>{conv.unreadCount}</ThemedText>
-                                        </View>
-                                    )}
-                                </View>
-                            </View>
-                            <IconSymbol name="chevron.right" size={16} color={borderColor} />
-                        </TouchableOpacity>
-                    ))
+                            {search.length > 0 && (
+                                <TouchableOpacity
+                                    onPress={() => setSearch('')}
+                                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                >
+                                    <IconSymbol name="xmark.circle.fill" size={18} color={secondaryText} />
+                                </TouchableOpacity>
+                            )}
+                        </View>
+                    </View>
                 )}
-            </ScrollView>
-        </ThemedView>
+
+                <ScrollView
+                    contentContainerStyle={styles.scrollContent}
+                    showsVerticalScrollIndicator={false}
+                    refreshControl={
+                        <RefreshControl
+                            refreshing={loading}
+                            onRefresh={retryLoad}
+                            tintColor={accentColor}
+                            colors={[accentColor]}
+                        />
+                    }
+                >
+                    <View style={styles.listWrapper}>
+                        {authLoading || loading ? (
+                            <View style={styles.loadingContainer}>
+                                <ActivityIndicator size="large" color={accentColor} />
+                                <ThemedText style={[styles.loadingText, { color: secondaryText }]}>
+                                    Loading messages...
+                                </ThemedText>
+                            </View>
+                        ) : !user ? (
+                            <EmptyState
+                                title="Sign in to view messages"
+                                description="Your conversations will appear here once you’re signed in."
+                            />
+                        ) : error ? (
+                            <EmptyState
+                                title="Couldn’t load messages"
+                                description={error}
+                                actionLabel="Retry"
+                                onActionPress={retryLoad}
+                            />
+                        ) : filtered.length === 0 ? (
+                            <View style={{ paddingTop: 30, paddingHorizontal: 16 }}>
+                                <EmptyState
+                                    title={search.trim() ? "No results found" : "No conversations yet"}
+                                    description={search.trim() ? `Couldn't find any chats matching "${search}"` : "Start chatting with a friend or trainer."}
+                                    actionLabel={search.trim() ? "Clear Search" : undefined}
+                                    onActionPress={search.trim() ? () => setSearch('') : undefined}
+                                />
+                            </View>
+                        ) : (
+                            filtered.map((conv) => {
+                                const hasUnread = conv.unreadCount > 0;
+                                return (
+                                    <TouchableOpacity
+                                        key={conv.id}
+                                        activeOpacity={0.85}
+                                        style={[
+                                            styles.convCard,
+                                            {
+                                                backgroundColor: hasUnread
+                                                    ? (isDark ? '#1A1A1E' : '#F5F8FF')
+                                                    : cardColor,
+                                                borderColor: hasUnread
+                                                    ? (isDark ? 'rgba(255, 94, 58, 0.35)' : 'rgba(255, 94, 58, 0.25)')
+                                                    : borderColor,
+                                            },
+                                        ]}
+                                        onPress={() => navigateToChat(conv.id)}
+                                    >
+                                        <View style={styles.avatarWrapper}>
+                                            <Avatar
+                                                uri={conv.user.avatar}
+                                                name={conv.user.name}
+                                                size={50}
+                                            />
+                                            {conv.user.isOnline && (
+                                                <View
+                                                    style={[
+                                                        styles.onlineIndicator,
+                                                        {
+                                                            borderColor: hasUnread
+                                                                ? (isDark ? '#1A1A1E' : '#F5F8FF')
+                                                                : cardColor,
+                                                        },
+                                                    ]}
+                                                />
+                                            )}
+                                        </View>
+
+                                        <View style={styles.convContent}>
+                                            <View style={styles.convHeader}>
+                                                <ThemedText style={styles.userName} numberOfLines={1}>
+                                                    {conv.user.name}
+                                                </ThemedText>
+                                                <ThemedText style={[styles.timeText, { color: secondaryText }]}>
+                                                    {conv.time}
+                                                </ThemedText>
+                                            </View>
+                                            <View style={styles.convFooter}>
+                                                <ThemedText
+                                                    style={[
+                                                        styles.lastMessage,
+                                                        { color: hasUnread ? textColor : secondaryText },
+                                                        hasUnread && { fontWeight: '700' },
+                                                    ]}
+                                                    numberOfLines={1}
+                                                >
+                                                    {conv.lastMessage}
+                                                </ThemedText>
+                                                {hasUnread && (
+                                                    <View style={[styles.unreadBadge, { backgroundColor: primaryColor }]}>
+                                                        <ThemedText style={styles.unreadText}>
+                                                            {conv.unreadCount}
+                                                        </ThemedText>
+                                                    </View>
+                                                )}
+                                            </View>
+                                        </View>
+                                    </TouchableOpacity>
+                                );
+                            })
+                        )}
+                    </View>
+                </ScrollView>
+            </ThemedView>
+        </AppShell>
     );
 }
 
@@ -126,65 +209,75 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
     },
-    loadingContainer: {
-        paddingHorizontal: 20,
-        paddingTop: 20,
-        alignItems: 'center',
-        gap: 12,
-    },
-    loadingText: {
-        opacity: 0.7,
-    },
     searchContainer: {
-        padding: 20,
-        display: "none",
+        maxWidth: 520,
+        width: '100%',
+        alignSelf: 'center',
+        paddingHorizontal: 16,
+        paddingTop: 8,
+        paddingBottom: 6,
     },
     searchBar: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 12,
-        height: 44,
-        borderRadius: 12,
+        paddingHorizontal: 14,
+        minHeight: 44,
+        borderRadius: 22,
         borderWidth: 1,
-        gap: 8,
+        gap: 10,
     },
     searchInput: {
         flex: 1,
-        fontSize: 15,
-    },
+        fontSize: 14.5,
+        padding: 0,
+        ...Platform.select({
+            web: { outlineStyle: 'none' },
+        }),
+    } as any,
     scrollContent: {
         paddingBottom: 40,
+        paddingTop: 6,
     },
-    convItem: {
+    listWrapper: {
+        maxWidth: 520,
+        width: '100%',
+        alignSelf: 'center',
+    },
+    loadingContainer: {
+        paddingHorizontal: 20,
+        paddingTop: 30,
+        alignItems: 'center',
+        gap: 12,
+    },
+    loadingText: {
+        fontSize: 13,
+        fontWeight: '600',
+    },
+    convCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 20,
-        paddingVertical: 14,
-        borderBottomWidth: 1,
+        marginHorizontal: 16,
+        marginBottom: 10,
+        borderRadius: 20,
+        borderWidth: 1,
+        padding: 14,
     },
     avatarWrapper: {
         position: 'relative',
-        marginRight: 16,
-    },
-    avatar: {
-        width: 56,
-        height: 56,
-        borderRadius: 28,
+        marginRight: 14,
     },
     onlineIndicator: {
         position: 'absolute',
-        bottom: 2,
-        right: 2,
-        width: 14,
-        height: 14,
-        borderRadius: 7,
-        backgroundColor: '#12B76A',
+        bottom: 1,
+        right: 1,
+        width: 13,
+        height: 13,
+        borderRadius: 6.5,
+        backgroundColor: '#30D158',
         borderWidth: 2,
     },
     convContent: {
         flex: 1,
-        marginRight: 8,
-        marginLeft: 8,
     },
     convHeader: {
         flexDirection: 'row',
@@ -193,11 +286,15 @@ const styles = StyleSheet.create({
         marginBottom: 4,
     },
     userName: {
-        fontSize: 16,
-        fontWeight: '700',
+        fontSize: 15,
+        fontWeight: '800',
+        letterSpacing: -0.2,
+        flex: 1,
+        marginRight: 8,
     },
     timeText: {
-        fontSize: 12,
+        fontSize: 11.5,
+        fontWeight: '500',
     },
     convFooter: {
         flexDirection: 'row',
@@ -205,22 +302,22 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     lastMessage: {
-        fontSize: 14,
-        color: '#667085',
+        fontSize: 13.5,
         flex: 1,
         marginRight: 8,
     },
     unreadBadge: {
-        minWidth: 18,
-        height: 18,
-        borderRadius: 9,
+        minWidth: 20,
+        height: 20,
+        borderRadius: 10,
         alignItems: 'center',
         justifyContent: 'center',
-        paddingHorizontal: 4,
+        paddingHorizontal: 6,
     },
     unreadText: {
-        color: '#FFF',
-        fontSize: 10,
-        fontWeight: 'bold',
-    }
+        color: '#FFFFFF',
+        fontSize: 11,
+        fontWeight: '800',
+    },
 });
+
