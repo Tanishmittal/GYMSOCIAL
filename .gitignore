@@ -45,3 +45,12 @@ app-example
 
 # Supabase local CLI state
 supabase/.temp/
+
+# Temporary & scratch files
+scratch/
+scratch*
+preview_assets/
+*.lnk
+*.exe
+ChatGPT Image*
+seed_movekit_exercises.sql

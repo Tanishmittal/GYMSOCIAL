@@ -9,16 +9,21 @@ interface AppShellProps {
     headerType?: 'feed' | 'web';
     hideHeaderOnMobile?: boolean;
     rightSidebar?: React.ReactNode | null; // Ignored on native
+    background?: React.ReactNode;
+    ignoreSafeArea?: boolean;
 }
 
-export function AppShell({ children, hideHeaderOnMobile }: AppShellProps) {
+export function AppShell({ children, hideHeaderOnMobile, background, ignoreSafeArea }: AppShellProps) {
     const insets = useSafeAreaInsets();
     const { hideHeader } = useNavigation();
 
     const shouldHideHeader = hideHeader || hideHeaderOnMobile;
+    const applyPaddingTop = shouldHideHeader && !ignoreSafeArea;
 
     return (
-        <View style={[styles.container, { paddingTop: shouldHideHeader ? insets.top : 0 }]}>
+        <View style={[styles.container, { paddingTop: applyPaddingTop ? insets.top : 0 }]}>
+
+            {background}
             {!shouldHideHeader && <GlobalHeader />}
             <View style={styles.content}>
                 {children}
@@ -30,7 +35,6 @@ export function AppShell({ children, hideHeaderOnMobile }: AppShellProps) {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#fff',
     },
     content: {
         flex: 1,

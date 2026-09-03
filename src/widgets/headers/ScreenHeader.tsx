@@ -19,9 +19,16 @@ interface ScreenHeaderProps {
     title: string;
     leftAction?: 'back' | 'close' | ScreenHeaderAction;
     rightActions?: ScreenHeaderAction[];
+    ignoreSafeArea?: boolean;
 }
 
-export function ScreenHeader({ title, leftAction = 'back', rightActions = [] }: ScreenHeaderProps) {
+export function ScreenHeader({
+    title,
+    leftAction = 'back',
+    rightActions = [],
+    ignoreSafeArea = false,
+}: ScreenHeaderProps) {
+
     const router = useRouter();
     const primaryColor = useThemeColor({}, 'primary');
     const iconColor = useThemeColor({}, 'icon');
@@ -143,7 +150,8 @@ export function ScreenHeader({ title, leftAction = 'back', rightActions = [] }: 
     return (
         <View style={{ borderBottomColor: border, borderBottomWidth: 1, backgroundColor }}>
             {/* Safe Area Spacer */}
-            <View style={{ height: insets.top }} />
+            {!ignoreSafeArea && <View style={{ height: insets.top }} />}
+
 
             {/* Header Content */}
             <View style={styles.header}>

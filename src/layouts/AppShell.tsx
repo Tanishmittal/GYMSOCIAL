@@ -21,9 +21,10 @@ interface AppShellProps {
     hideHeaderOnMobile?: boolean;
     rightSidebar?: React.ReactNode | null;
     ignoreSafeArea?: boolean;
+    background?: React.ReactNode;
 }
 
-function AppShellContent({ children, headerType, hideHeaderOnMobile, rightSidebar, ignoreSafeArea }: AppShellProps) {
+function AppShellContent({ children, headerType, hideHeaderOnMobile, rightSidebar, ignoreSafeArea, background }: AppShellProps) {
     const { width } = useWindowDimensions();
     const insets = useSafeAreaInsets();
     const { isSidebarVisible, toggleSidebar, hideHeader } = useNavigation();
@@ -50,6 +51,7 @@ function AppShellContent({ children, headerType, hideHeaderOnMobile, rightSideba
             isDesktop ? [styles.pageWrapper, { backgroundColor }] : { flex: 1 },
             { paddingTop: topPadding }
         ]}>
+            {background}
             {/* 1. Header Layer */}
             {renderHeader()}
 
@@ -75,13 +77,14 @@ function AppShellContent({ children, headerType, hideHeaderOnMobile, rightSideba
     );
 }
 
-export function AppShell({ children, headerType, hideHeaderOnMobile, rightSidebar, ignoreSafeArea }: AppShellProps) {
+export function AppShell({ children, headerType, hideHeaderOnMobile, rightSidebar, ignoreSafeArea, background }: AppShellProps) {
     return (
         <AppShellContent
             headerType={headerType}
             hideHeaderOnMobile={hideHeaderOnMobile}
             rightSidebar={rightSidebar}
             ignoreSafeArea={ignoreSafeArea}
+            background={background}
         >
             {children}
         </AppShellContent>

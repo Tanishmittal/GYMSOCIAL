@@ -122,8 +122,8 @@ function DesktopHeader() {
 function MobileHeader() {
     const insets = useSafeAreaInsets();
     const iconColor = useThemeColor({}, 'text');
-    const backgroundColor = useThemeColor({}, 'background');
     const borderColor = useThemeColor({}, 'border');
+    const cardBg = useThemeColor({}, 'card');
     const { toggleSidebar, toggleHub } = useNavigation();
     const { unreadCount } = useUnreadNotifications();
     const { unreadCount: unreadMessagesCount } = useUnreadMessages();
@@ -136,12 +136,12 @@ function MobileHeader() {
     };
 
     return (
-        <View style={[styles.mobileContainer, { paddingTop: insets.top + 8, backgroundColor, borderBottomColor: borderColor }]}>
+        <View style={[styles.mobileContainer, { paddingTop: insets.top + 6 }]}>
             <View style={styles.leftSectionMobile}>
                 {Platform.OS === 'web' && (
                     <TouchableOpacity
-                        style={styles.iconButton}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        style={[styles.floatingHeaderCircle, { backgroundColor: cardBg, borderColor }]}
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                         onPress={() => {
                             triggerHaptic();
                             toggleSidebar();
@@ -149,12 +149,12 @@ function MobileHeader() {
                         accessibilityLabel="Toggle menu"
                         accessibilityRole="button"
                     >
-                        <IconSymbol name="menu" size={22} color={iconColor} />
+                        <IconSymbol name="menu" size={20} color={iconColor} />
                     </TouchableOpacity>
                 )}
                 <TouchableOpacity
-                    style={styles.iconButton}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    style={[styles.floatingHeaderCircle, { backgroundColor: cardBg, borderColor }]}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                     onPress={() => {
                         triggerHaptic();
                         toggleHub();
@@ -162,20 +162,16 @@ function MobileHeader() {
                     accessibilityLabel="Hub"
                     accessibilityRole="button"
                 >
-                    <IconSymbol name="square.grid.2x2.fill" size={22} color={iconColor} />
+                    <IconSymbol name="square.grid.2x2.fill" size={19} color={iconColor} />
                 </TouchableOpacity>
 
-                <View style={styles.centerSectionMobile}>
-                    <ThemedText style={styles.brandTextMobile} numberOfLines={1}>GYMSOCIAL</ThemedText>
-                </View>
+                <ThemedText style={styles.brandTextMobile} numberOfLines={1}>GYMSOCIAL</ThemedText>
             </View>
-
-
 
             <View style={styles.rightSectionMobile}>
                 <TouchableOpacity
-                    style={styles.iconButton}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    style={[styles.floatingHeaderCircle, { backgroundColor: cardBg, borderColor }]}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                     onPress={() => {
                         triggerHaptic();
                         router.push('/(tabs)/post');
@@ -183,11 +179,11 @@ function MobileHeader() {
                     accessibilityLabel="Create Post"
                     accessibilityRole="button"
                 >
-                    <IconSymbol name="plus.fill" size={22} color={iconColor} />
+                    <IconSymbol name="plus.fill" size={18} color={iconColor} />
                 </TouchableOpacity>
                 <TouchableOpacity
-                    style={styles.iconButton}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    style={[styles.floatingHeaderCircle, { backgroundColor: cardBg, borderColor }]}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                     onPress={() => {
                         triggerHaptic();
                         router.push('/messages');
@@ -196,9 +192,9 @@ function MobileHeader() {
                     accessibilityRole="button"
                 >
                     <View style={styles.iconWrapper}>
-                        <IconSymbol name="paperplane.fill" size={20} color={iconColor} />
+                        <IconSymbol name="paperplane.fill" size={18} color={iconColor} />
                         {unreadMessagesCount > 0 && (
-                            <View style={[styles.unreadBadge, { borderColor: backgroundColor }]}>
+                            <View style={[styles.unreadBadge, { borderColor: cardBg }]}>
                                 <ThemedText style={styles.unreadBadgeText}>
                                     {unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}
                                 </ThemedText>
@@ -207,8 +203,11 @@ function MobileHeader() {
                     </View>
                 </TouchableOpacity>
                 <TouchableOpacity
-                    style={styles.iconButton}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    style={[
+                        unreadCount > 0 ? styles.floatingNotificationPill : styles.floatingHeaderCircle,
+                        { backgroundColor: cardBg, borderColor },
+                    ]}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                     onPress={() => {
                         triggerHaptic();
                         router.push('/notifications');
@@ -216,16 +215,12 @@ function MobileHeader() {
                     accessibilityLabel="Notifications"
                     accessibilityRole="button"
                 >
-                    <View style={styles.iconWrapper}>
-                        <IconSymbol name="bell.fill" size={24} color={iconColor} />
-                        {unreadCount > 0 && (
-                            <View style={[styles.unreadBadge, { borderColor: backgroundColor }]}>
-                                <ThemedText style={styles.unreadBadgeText}>
-                                    {unreadCount > 99 ? '99+' : unreadCount}
-                                </ThemedText>
-                            </View>
-                        )}
-                    </View>
+                    <IconSymbol name="bell.fill" size={19} color={iconColor} />
+                    {unreadCount > 0 && (
+                        <ThemedText style={[styles.headerPillCountText, { color: iconColor }]}>
+                            {unreadCount > 99 ? '99+' : unreadCount}
+                        </ThemedText>
+                    )}
                 </TouchableOpacity>
             </View>
         </View>
@@ -246,8 +241,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: 12,
-        paddingBottom: 10,
-        borderBottomWidth: 1,
+        paddingBottom: 6,
     },
     leftSection: {
         flexDirection: 'row',
@@ -258,7 +252,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'flex-start',
-        flex: 1,
+        gap: 8,
     },
     brandText: {
         fontSize: 22,
@@ -266,10 +260,9 @@ const styles = StyleSheet.create({
         letterSpacing: 1,
     },
     brandTextMobile: {
-        fontSize: 17,
+        fontSize: 18,
         fontWeight: '900',
-        letterSpacing: 0.8,
-        textAlign: 'center',
+        letterSpacing: 0.5,
     },
     centerSection: {
         flex: 1,
@@ -306,8 +299,31 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'flex-end',
-        gap: 2,
-        flex: 1,
+        gap: 8,
+    },
+    floatingHeaderCircle: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        borderWidth: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        elevation: 0,
+    },
+    floatingNotificationPill: {
+        height: 40,
+        paddingHorizontal: 12,
+        borderRadius: 20,
+        borderWidth: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 5,
+        elevation: 0,
+    },
+    headerPillCountText: {
+        fontSize: 13,
+        fontWeight: '800',
     },
     iconButton: {
         width: 36,

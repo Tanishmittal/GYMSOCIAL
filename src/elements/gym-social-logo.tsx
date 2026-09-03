@@ -1,6 +1,6 @@
 import { useThemeColor } from '@/hooks/use-theme-color';
 import React from 'react';
-import { StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
+import { Image, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import Svg, { Circle, Rect } from 'react-native-svg';
 
 export type LogoSize = 'sm' | 'md' | 'lg' | 'xl' | number;
@@ -53,6 +53,8 @@ const SIZE_MAP: Record<'sm' | 'md' | 'lg' | 'xl', number> = {
     xl: 76,
 };
 
+const BRAND_LOGO = require('@/assets/images/icon.png');
+
 export function GymSocialLogo({
     size = 'md',
     variant = 'icon',
@@ -65,59 +67,21 @@ export function GymSocialLogo({
     const themeTextColor = useThemeColor({}, 'text');
     const themeSecondaryColor = useThemeColor({}, 'secondary');
 
-    const resolvedColor = color || themeTextColor;
     const resolvedTextColor = textColor || themeTextColor;
 
     const iconWidth = typeof size === 'number' ? size : SIZE_MAP[size] || 40;
-    const iconHeight = iconWidth * 0.5; // Aspect ratio 2:1 for the barbell emblem
+    const iconHeight = iconWidth;
 
     const emblem = (
-        <Svg
-            width={iconWidth}
-            height={iconHeight}
-            viewBox="0 0 100 50"
-            fill="none"
-        >
-            {/* Center Barbell Bar */}
-            <Rect
-                x="14"
-                y="23.5"
-                width="72"
-                height="3"
-                rx="1.5"
-                fill={resolvedColor}
-            />
-
-            {/* Interlocking Social Community Rings */}
-            <Circle
-                cx="43"
-                cy="25"
-                r="15"
-                stroke={resolvedColor}
-                strokeWidth="3.2"
-                fill="none"
-            />
-            <Circle
-                cx="57"
-                cy="25"
-                r="15"
-                stroke={resolvedColor}
-                strokeWidth="3.2"
-                fill="none"
-            />
-
-            {/* Left Weight Plates */}
-            <Rect x="15" y="22" width="3" height="6" rx="1" fill={resolvedColor} />
-            <Rect x="19" y="8" width="4.5" height="34" rx="2" fill={resolvedColor} />
-            <Rect x="25" y="12.5" width="4.5" height="25" rx="2" fill={resolvedColor} />
-            <Rect x="30.5" y="20.5" width="2.5" height="9" rx="1" fill={resolvedColor} />
-
-            {/* Right Weight Plates */}
-            <Rect x="67" y="20.5" width="2.5" height="9" rx="1" fill={resolvedColor} />
-            <Rect x="70.5" y="12.5" width="4.5" height="25" rx="2" fill={resolvedColor} />
-            <Rect x="76.5" y="8" width="4.5" height="34" rx="2" fill={resolvedColor} />
-            <Rect x="82" y="22" width="3" height="6" rx="1" fill={resolvedColor} />
-        </Svg>
+        <Image
+            source={BRAND_LOGO}
+            style={{
+                width: iconWidth,
+                height: iconHeight,
+                borderRadius: iconWidth * 0.2,
+            }}
+            resizeMode="contain"
+        />
     );
 
     if (variant === 'icon') {

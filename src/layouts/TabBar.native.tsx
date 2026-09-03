@@ -1,5 +1,6 @@
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import * as Haptics from 'expo-haptics';
@@ -9,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
     const insets = useSafeAreaInsets();
-    const activeColor = useThemeColor({}, 'tabIconSelected');
+    const isDark = useColorScheme() === 'dark';
     const inactiveColor = useThemeColor({}, 'tabIconDefault');
     const backgroundColor = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
@@ -23,78 +24,128 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
         return href !== null && route.name !== 'post';
     });
 
+    const activePillBg = isDark ? '#FFFFFF' : '#000000';
+    const activePillText = isDark ? '#000000' : '#FFFFFF';
+
     return (
-        <View style={[
-            styles.container,
-            {
-                backgroundColor,
-                borderTopColor: borderColor,
-                paddingBottom: Math.max(insets.bottom, 12) + 4,
-            }
-        ]}>
-            {visibleRoutes.map((route) => {
-                const { options } = descriptors[route.key];
-                const isFocused = state.routes[state.index]?.key === route.key;
+        <View
+            style={[
+                styles.dockWrapper,
+                {
+                    backgroundColor,
+                    borderTopColor: borderColor,
+                    paddingBottom: Math.max(insets.bottom, 10),
+                },
+            ]}
+        >
+            <View style={styles.dockContainer}>
+                {visibleRoutes.map((route) => {
+                    const { options } = descriptors[route.key];
+                    const isFocused = state.routes[state.index]?.key === route.key;
 
-                const onPress = () => {
-                    if (Platform.OS !== 'web') {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                    const onPress = () => {
+                        if (Platform.OS !== 'web') {
+                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                        }
+                        const event = navigation.emit({
+                            type: 'tabPress',
+                            target: route.key,
+                            canPreventDefault: true,
+                        });
+
+                        if (!isFocused && !event.defaultPrevented) {
+                            navigation.navigate(route.name);
+                        }
+                    };
+
+                    const iconName = typeof options.tabBarIcon === 'string'
+                        ? (options.tabBarIcon as any)
+                        : 'house.fill';
+
+                    if (isFocused) {
+                        return (
+                            <TouchableOpacity
+                                key={route.key}
+                                onPress={onPress}
+                                style={[styles.activePill, { backgroundColor: activePillBg }]}
+                                activeOpacity={0.85}
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: true }}
+                                accessibilityLabel={options.title || route.name}
+                            >
+                                <IconSymbol
+                                    name={iconName}
+                                    size={18}
+                                    color={activePillText}
+                                />
+                                <ThemedText style={[styles.activePillLabel, { color: activePillText }]}>
+                                    {options.title || route.name}
+                                </ThemedText>
+                            </TouchableOpacity>
+                        );
                     }
-                    const event = navigation.emit({
-                        type: 'tabPress',
-                        target: route.key,
-                        canPreventDefault: true,
-                    });
 
-                    if (!isFocused && !event.defaultPrevented) {
-                        navigation.navigate(route.name);
-                    }
-                };
-
-                return (
-                    <TouchableOpacity
-                        key={route.key}
-                        onPress={onPress}
-                        style={styles.tabItem}
-                        accessibilityRole="button"
-                        accessibilityState={isFocused ? { selected: true } : {}}
-                        accessibilityLabel={options.title || route.name}
-                    >
-                        <IconSymbol
-                            name={typeof options.tabBarIcon === 'string' ? (options.tabBarIcon as any) : 'house.fill'}
-                            size={24}
-                            color={isFocused ? activeColor : inactiveColor}
-                        />
-                        <ThemedText style={[
-                            styles.label,
-                            { color: isFocused ? activeColor : inactiveColor }
-                        ]}>
-                            {options.title}
-                        </ThemedText>
-                    </TouchableOpacity>
-                );
-            })}
+                    return (
+                        <TouchableOpacity
+                            key={route.key}
+                            onPress={onPress}
+                            style={styles.inactiveTab}
+                            activeOpacity={0.7}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: false }}
+                            accessibilityLabel={options.title || route.name}
+                        >
+                            <IconSymbol
+                                name={iconName}
+                                size={22}
+                                color={inactiveColor}
+                            />
+                        </TouchableOpacity>
+                    );
+                })}
+            </View>
         </View>
     );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flexDirection: 'row',
-        borderTopWidth: 1,
-        paddingTop: 10,
-        paddingHorizontal: 8,
-    },
-    tabItem: {
-        flex: 1,
+    dockWrapper: {
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        borderTopWidth: StyleSheet.hairlineWidth,
+        paddingTop: 8,
         alignItems: 'center',
         justifyContent: 'center',
-        minHeight: 44,
     },
-    label: {
-        fontSize: 10,
-        marginTop: 4,
-        fontWeight: 'bold',
-        textTransform: 'uppercase',
+    dockContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-around',
+        width: '100%',
+        maxWidth: 500,
+        paddingHorizontal: 8,
+    },
+    activePill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        borderRadius: 24,
+    },
+    activePillLabel: {
+        fontSize: 13,
+        fontWeight: '800',
+        letterSpacing: 0.3,
+    },
+    inactiveTab: {
+        width: 44,
+        height: 44,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 22,
     },
 });

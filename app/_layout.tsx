@@ -224,7 +224,7 @@ export default function RootLayout() {
               <GlobalErrorBoundaryComponent>
                 <AppLayoutContent />
               </GlobalErrorBoundaryComponent>
-              <StatusBar style="auto" />
+              <StatusBar style="dark" />
             </ThemeProvider>
           </NavigationProvider>
         </AuthGuard>
