@@ -1,11 +1,12 @@
 import { IconSymbol, IconSymbolName } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { SocialService } from '@/services/social.service';
 import { PostDetailModal } from '@/widgets/feed/post-detail-modal';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { ActivityIndicator, Image, Pressable, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 
 interface PostGridProps {
     userId?: string;
@@ -13,6 +14,7 @@ interface PostGridProps {
 }
 
 export function PostGrid({ userId, gymId }: PostGridProps) {
+    const isDark = useColorScheme() === 'dark';
     const [posts, setPosts] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [viewerVisible, setViewerVisible] = useState(false);
@@ -21,12 +23,20 @@ export function PostGrid({ userId, gymId }: PostGridProps) {
     const accentColor = useThemeColor({}, 'accent');
     const border = useThemeColor({}, 'border');
     const secondaryColor = useThemeColor({}, 'secondary');
+    const textColor = useThemeColor({}, 'text');
     const surfaceColor = useThemeColor({}, 'card');
+    const primaryColor = useThemeColor({}, 'primary');
+    const badgeBg = useThemeColor({}, 'badgeBg');
+
     const router = useRouter();
     const { width } = useWindowDimensions();
-    const columnWidth = (width) / 3;
 
-    const [activeTab, setActiveTab] = useState('posts');
+    const [activeTab, setActiveTab] = useState<'posts' | 'reels' | 'saved'>('posts');
+
+    const contentWidth = Math.min(width, 520);
+    const gap = 5;
+    const padding = 12;
+    const columnWidth = Math.floor((contentWidth - padding * 2 - gap * 2) / 3);
 
     const loadPosts = useCallback(async () => {
         let response;
@@ -61,12 +71,12 @@ export function PostGrid({ userId, gymId }: PostGridProps) {
         setPosts((prev) => prev.filter((p) => p.id !== deletedPostId));
     }, []);
 
-    const allTabs: { id: string; icon: IconSymbolName }[] = [
-        { id: 'posts', icon: 'square.grid.3x3.fill' },
-        { id: 'reels', icon: 'play.circle.fill' },
-        { id: 'saved', icon: 'bookmark.fill' },
+    const allTabs: { id: 'posts' | 'reels' | 'saved'; label: string; icon: IconSymbolName }[] = [
+        { id: 'posts', label: 'Posts', icon: 'square.grid.3x3.fill' },
+        { id: 'reels', label: 'Reels', icon: 'play.circle.fill' },
+        { id: 'saved', label: 'Saved', icon: 'bookmark.fill' },
     ];
-    const tabs = gymId ? allTabs.filter(t => t.id !== 'saved') : allTabs;
+    const tabs = gymId ? allTabs.filter((t) => t.id !== 'saved') : allTabs;
 
     const handlePress = (index: number) => {
         const post = posts[index];
@@ -79,8 +89,8 @@ export function PostGrid({ userId, gymId }: PostGridProps) {
                     userId,
                     gymId,
                     isSaved: activeTab === 'saved' ? 'true' : undefined,
-                    initialPostId: post.id
-                }
+                    initialPostId: post.id,
+                },
             });
         } else {
             setSelectedIndex(index);
@@ -89,66 +99,123 @@ export function PostGrid({ userId, gymId }: PostGridProps) {
     };
 
     const renderGrid = () => (
-        <View style={styles.grid}>
+        <View style={[styles.gridContainer, { maxWidth: 520, width: '100%', alignSelf: 'center', paddingHorizontal: padding }]}>
             {loading ? (
                 <View style={styles.loadingContainer}>
                     <ActivityIndicator size="small" color={accentColor} />
                 </View>
             ) : posts.length === 0 ? (
-                <View style={styles.emptyContainer}>
-                    <IconSymbol name="square.stack.3d.up.slash" size={32} color={secondaryColor} />
-                    <ThemedText style={{ opacity: 0.6, marginTop: 12 }}>No posts yet</ThemedText>
+                <View style={[styles.emptyContainer, { borderColor: border, backgroundColor: isDark ? '#161618' : '#FAFAFA' }]}>
+                    <View style={[styles.emptyIconCircle, { backgroundColor: badgeBg }]}>
+                        <IconSymbol name="square.stack.3d.up.slash" size={26} color={secondaryColor} />
+                    </View>
+                    <ThemedText style={[styles.emptyTitle, { color: textColor }]}>
+                        {activeTab === 'saved' ? 'No Saved Posts' : activeTab === 'reels' ? 'No Reels Yet' : 'No Posts Yet'}
+                    </ThemedText>
+                    <ThemedText style={[styles.emptySubtitle, { color: secondaryColor }]}>
+                        {activeTab === 'saved'
+                            ? 'Posts you bookmark will appear here.'
+                            : 'Workouts, photos, and updates will be shared on this grid.'}
+                    </ThemedText>
                 </View>
             ) : (
-                posts.map((post, index) => {
-                    if (!post) return null;
-                    return (
-                        <Pressable
-                            key={post.id || `post-${index}`}
-                            style={[styles.gridItem, { width: columnWidth, height: columnWidth }]}
-                            onPress={() => handlePress(index)}
-                        >
-                            {post.imageUrl ? (
-                                <Image source={{ uri: post.imageUrl }} style={styles.image} />
-                            ) : (
-                                <View style={[styles.textPlaceholder, { backgroundColor: surfaceColor }]}>
-                                    <ThemedText numberOfLines={4} style={styles.contentText}>
-                                        {post.content}
-                                    </ThemedText>
-                                </View>
-                            )}
-                            {post.imageUrl && (
-                                <View style={styles.multiIcon}>
-                                    <IconSymbol name="square.fill.on.square.fill" size={14} color="#fff" />
-                                </View>
-                            )}
-                        </Pressable>
-                    );
-                })
+                <View style={styles.grid}>
+                    {posts.map((post, index) => {
+                        if (!post) return null;
+                        const isVideo = post.mediaType === 'video' || post.videoUrl;
+                        return (
+                            <Pressable
+                                key={post.id || `post-${index}`}
+                                style={[
+                                    styles.gridItem,
+                                    {
+                                        width: columnWidth,
+                                        height: columnWidth,
+                                        borderColor: border,
+                                        backgroundColor: isDark ? '#161618' : '#F7F7F8',
+                                    },
+                                ]}
+                                onPress={() => handlePress(index)}
+                            >
+                                {post.imageUrl ? (
+                                    <Image source={{ uri: post.imageUrl }} style={styles.image} resizeMode="cover" />
+                                ) : (
+                                    <View style={[styles.textPlaceholder, { backgroundColor: surfaceColor }]}>
+                                        <ThemedText numberOfLines={4} style={[styles.contentText, { color: textColor }]}>
+                                            {post.content}
+                                        </ThemedText>
+                                    </View>
+                                )}
+
+                                {/* Video or Multi Indicator */}
+                                {isVideo ? (
+                                    <View style={styles.badgeIndicator}>
+                                        <IconSymbol name="play.fill" size={11} color="#FFFFFF" />
+                                    </View>
+                                ) : post.imageUrl ? (
+                                    <View style={styles.badgeIndicator}>
+                                        <IconSymbol name="square.fill.on.square.fill" size={11} color="#FFFFFF" />
+                                    </View>
+                                ) : null}
+                            </Pressable>
+                        );
+                    })}
+                </View>
             )}
         </View>
     );
 
     return (
         <View style={styles.container}>
-            <View style={[styles.tabBar, { borderTopColor: border }]}>
-                {tabs.map((tab) => (
-                    <Pressable
-                        key={tab.id}
-                        style={[
-                            styles.tabItem,
-                            activeTab === tab.id && { borderBottomColor: accentColor, borderBottomWidth: 2 }
-                        ]}
-                        onPress={() => setActiveTab(tab.id)}
-                    >
-                        <ReviewIndicator
-                            active={activeTab === tab.id}
-                            tab={tab}
-                            accent={accentColor}
-                            secondary={secondaryColor}
-                        />
-                    </Pressable>
-                ))}
+            {/* Segmented Capsule Tab Bar */}
+            <View style={styles.tabBarWrapper}>
+                <View
+                    style={[
+                        styles.capsuleTabBar,
+                        {
+                            backgroundColor: isDark ? '#18181B' : '#F2F2F4',
+                            borderColor: border,
+                        },
+                    ]}
+                >
+                    {tabs.map((tab) => {
+                        const isActive = activeTab === tab.id;
+                        return (
+                            <TouchableOpacity
+                                key={tab.id}
+                                style={[
+                                    styles.tabItem,
+                                    isActive && [
+                                        styles.tabItemActive,
+                                        {
+                                            backgroundColor: isDark ? '#27272A' : '#FFFFFF',
+                                            borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
+                                        },
+                                    ],
+                                ]}
+                                onPress={() => setActiveTab(tab.id)}
+                                activeOpacity={0.8}
+                            >
+                                <IconSymbol
+                                    name={tab.icon}
+                                    size={17}
+                                    color={isActive ? textColor : secondaryColor}
+                                />
+                                <ThemedText
+                                    style={[
+                                        styles.tabLabel,
+                                        {
+                                            color: isActive ? textColor : secondaryColor,
+                                            fontWeight: isActive ? '700' : '500',
+                                        },
+                                    ]}
+                                >
+                                    {tab.label}
+                                </ThemedText>
+                            </TouchableOpacity>
+                        );
+                    })}
+                </View>
             </View>
 
             {renderGrid()}
@@ -164,38 +231,58 @@ export function PostGrid({ userId, gymId }: PostGridProps) {
     );
 }
 
-function ReviewIndicator({ active, tab, accent, secondary }: any) {
-    return (
-        <IconSymbol
-            name={tab.icon}
-            size={20}
-            color={active ? accent : secondary}
-        />
-    );
-}
-
 const styles = StyleSheet.create({
     container: {
         flex: 1,
+        marginBottom: 20,
     },
-    tabBar: {
+    tabBarWrapper: {
+        maxWidth: 520,
+        width: '100%',
+        alignSelf: 'center',
+        paddingHorizontal: 12,
+        marginBottom: 12,
+    },
+    capsuleTabBar: {
         flexDirection: 'row',
-        borderTopWidth: 1,
-        marginBottom: 2,
+        borderRadius: 22,
+        padding: 4,
+        borderWidth: 1,
     },
     tabItem: {
         flex: 1,
-        height: 48,
-        justifyContent: 'center',
+        minHeight: 40,
+        borderRadius: 18,
+        flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+    },
+    tabItemActive: {
+        borderWidth: 1,
+        elevation: 1,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.1,
+        shadowRadius: 2,
+    },
+    tabLabel: {
+        fontSize: 12,
+        letterSpacing: 0.2,
+    },
+    gridContainer: {
+        width: '100%',
     },
     grid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
+        gap: 5,
     },
     gridItem: {
-        padding: 1,
+        borderRadius: 14,
+        overflow: 'hidden',
         position: 'relative',
+        borderWidth: 1,
     },
     image: {
         width: '100%',
@@ -204,30 +291,63 @@ const styles = StyleSheet.create({
     textPlaceholder: {
         width: '100%',
         height: '100%',
-        padding: 8,
+        padding: 10,
         justifyContent: 'center',
         alignItems: 'center',
     },
     contentText: {
-        fontSize: 10,
+        fontSize: 11,
+        lineHeight: 15,
         textAlign: 'center',
-        opacity: 0.8,
+        fontWeight: '500',
     },
-    multiIcon: {
+    badgeIndicator: {
         position: 'absolute',
-        top: 8,
-        right: 8,
+        top: 6,
+        right: 6,
+        backgroundColor: 'rgba(0, 0, 0, 0.65)',
+        width: 22,
+        height: 22,
+        borderRadius: 11,
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.2)',
     },
     loadingContainer: {
         width: '100%',
-        height: 200,
+        height: 180,
         justifyContent: 'center',
         alignItems: 'center',
     },
     emptyContainer: {
         width: '100%',
-        height: 200,
-        justifyContent: 'center',
+        borderRadius: 22,
+        borderWidth: 1,
+        borderStyle: 'dashed',
+        paddingVertical: 32,
+        paddingHorizontal: 20,
         alignItems: 'center',
-    }
+        justifyContent: 'center',
+        gap: 8,
+    },
+    emptyIconCircle: {
+        width: 50,
+        height: 50,
+        borderRadius: 25,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 4,
+    },
+    emptyTitle: {
+        fontSize: 15,
+        fontWeight: '700',
+    },
+    emptySubtitle: {
+        fontSize: 12,
+        textAlign: 'center',
+        lineHeight: 17,
+        maxWidth: 240,
+    },
 });
+

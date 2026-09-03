@@ -10,6 +10,7 @@ import { GymHeader } from '@/widgets/gym-profile/gym-header';
 import { GymInfoCard } from '@/widgets/gym-profile/gym-info-card';
 import { OverviewTab } from '@/widgets/gym-profile/overview-tab';
 import { PlansTab } from '@/widgets/gym-profile/plans-tab';
+import { PostGrid } from '@/widgets/shared/post-grid';
 import { shareGym } from '@/utils/share';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
@@ -23,40 +24,22 @@ import {
     Share,
     StyleSheet,
     TouchableOpacity,
+    useColorScheme,
     View,
 } from 'react-native';
 
-const TABS = ['Overview', 'Plans', 'Facilities', 'Community'] as const;
+
+const TABS = ['Overview', 'Plans', 'Facilities', 'Community', 'Posts'] as const;
 type Tab = (typeof TABS)[number];
+
+
 
 interface GymProfileContentProps {
     data: GymProfile & { isVerified?: boolean; isOwner?: boolean };
 }
 
-interface QuickStatProps {
-    label: string;
-    value: string | number;
-    icon: string;
-    cardBg: string;
-    border: string;
-    primaryColor: string;
-}
-
-function QuickStat({ label, value, icon, cardBg, border, primaryColor }: QuickStatProps) {
-    return (
-        <View style={[styles.statItem, { backgroundColor: cardBg, borderColor: border }]}>
-            <View style={[styles.statIconContainer]}>
-                <IconSymbol name={icon as any} size={16} color={primaryColor} />
-            </View>
-            <View style={styles.statTextContainer}>
-                <ThemedText style={styles.statValue}>{value}</ThemedText>
-                <ThemedText style={styles.statLabel}>{label}</ThemedText>
-            </View>
-        </View>
-    );
-}
-
 export function GymProfileContent({ data }: GymProfileContentProps) {
+
     const router = useRouter();
     const { user } = useAuth();
     const [activeTab, setActiveTab] = useState<Tab>('Overview');
@@ -326,8 +309,15 @@ export function GymProfileContent({ data }: GymProfileContentProps) {
                         onAddPhoto={handleEditGym}
                     />
                 );
+            case 'Posts':
+                return (
+                    <View style={styles.postsWrapper}>
+                        <PostGrid gymId={data.id} />
+                    </View>
+                );
             case 'Plans':
                 return (
+
                     <PlansTab
                         gymId={data.id}
                         isOwner={isOwner}
@@ -366,11 +356,14 @@ export function GymProfileContent({ data }: GymProfileContentProps) {
         }
     };
 
+    const isDark = useColorScheme() === 'dark';
+    const textColor = useThemeColor({}, 'text');
+
     return (
         <View style={[styles.mainWrapper, { backgroundColor }]}>
             <ScrollView
                 style={styles.container}
-                contentContainerStyle={{ paddingBottom: 32 }}
+                contentContainerStyle={{ paddingBottom: 40 }}
                 showsVerticalScrollIndicator={false}
             >
                 {/* ===== HERO ===== */}
@@ -384,11 +377,17 @@ export function GymProfileContent({ data }: GymProfileContentProps) {
                 {/* ===== INFO CARD ===== */}
                 <GymInfoCard
                     name={data.name}
+                    about={data.about}
                     location={data.location || ''}
                     rating={data.rating}
                     logoUrl={data.logoUrl || ''}
                     hours={data.access}
                     isVerified={data.isVerified}
+                    stats={{
+                        followers: followerCount,
+                        members: members.length || data.members?.length || 0,
+                        coaches: data.trainers?.length || 0,
+                    }}
                     phone={contact.phone}
                     email={contact.email}
                     website={contact.website}
@@ -396,162 +395,62 @@ export function GymProfileContent({ data }: GymProfileContentProps) {
                     onPressCall={handleCall}
                     onPressEmail={handleEmail}
                     onPressWebsite={handleWebsite}
+                    isOwner={isOwner}
+                    isFollowing={isFollowing}
+                    onPressFollow={handleFollow}
+                    membershipStatus={membershipStatus}
+                    onPressJoin={handleJoin}
+                    onPressEdit={handleEditGym}
                 />
 
-                {/* ===== TOP ACTIONS & STATS ===== */}
-                <View style={styles.topActionsSection}>
-                    {/* Follow & Join Action Row (Visitors) */}
-                    {!isOwner && (
-                        <View style={styles.primaryActionRow}>
-                            <TouchableOpacity
-                                onPress={handleFollow}
-                                style={[
-                                    styles.followBtn,
-                                    {
-                                        backgroundColor: isFollowing ? cardBg : primaryColor,
-                                        borderColor: primaryColor,
-                                    },
-                                ]}
-                            >
-                                <IconSymbol
-                                    name={isFollowing ? 'checkmark' : 'plus'}
-                                    size={14}
-                                    color={isFollowing ? primaryColor : backgroundColor}
-                                />
-                                <ThemedText
-                                    style={[
-                                        styles.followBtnText,
-                                        { color: isFollowing ? primaryColor : backgroundColor },
-                                    ]}
-                                >
-                                    {isFollowing ? 'Following' : 'Follow'}
-                                </ThemedText>
-                            </TouchableOpacity>
+                <View style={styles.contentInner}>
+                    {/* ===== 4-TAB SEGMENTED BAR ===== */}
+                    <View style={styles.tabBarWrapper}>
 
-                            <TouchableOpacity
-                                onPress={handleJoin}
-                                disabled={membershipStatus === 'pending'}
-                                style={[
-                                    styles.joinBtn,
-                                    {
-                                        backgroundColor:
-                                            membershipStatus === 'active'
-                                                ? 'rgba(255,255,255,0.08)'
-                                                : accentColor,
-                                        borderWidth: membershipStatus === 'active' ? 1 : 0,
-                                        borderColor: accentColor,
-                                        opacity: membershipStatus === 'pending' ? 0.7 : 1,
-                                    },
-                                ]}
-                            >
-                                <IconSymbol
-                                    name={
-                                        membershipStatus === 'active'
-                                            ? 'checkmark.seal.fill'
-                                            : membershipStatus === 'pending'
-                                                ? 'timer'
-                                                : 'person.badge.plus'
-                                    }
-                                    size={15}
-                                    color={membershipStatus === 'active' ? accentColor : '#FFFFFF'}
-                                />
-                                <ThemedText
-                                    style={[
-                                        styles.joinBtnText,
-                                        {
-                                            color: membershipStatus === 'active' ? accentColor : '#FFFFFF',
-                                        },
-                                    ]}
-                                >
-                                    {membershipStatus === 'active'
-                                        ? 'Active Member'
-                                        : membershipStatus === 'pending'
-                                            ? 'Request Pending'
-                                            : membershipStatus === 'rejected'
-                                                ? 'Reapply to Join'
-                                                : 'Request to Join'}
-                                </ThemedText>
-                            </TouchableOpacity>
-                        </View>
-                    )}
-
-                    {/* Quick Stats */}
-                    <View style={styles.statsContainer}>
-
-                        <QuickStat
-                            label="Followers"
-                            value={followerCount}
-                            icon="heart"
-                            cardBg={cardBg}
-                            border={border}
-                            primaryColor={primaryColor}
-                        />
-
-                        <QuickStat
-                            label="Members"
-                            value={members.length || data.members?.length || 0}
-                            icon="figure.run"
-                            cardBg={cardBg}
-                            border={border}
-                            primaryColor={primaryColor}
-                        />
-
-                        <QuickStat
-                            label="Coaches"
-                            value={data.trainers?.length || 0}
-                            icon="person.2.fill"
-                            cardBg={cardBg}
-                            border={border}
-                            primaryColor={primaryColor}
-                        />
-                    </View>
-
-                    {/* About snippet */}
-                    {data.about ? (
-                        <View style={[styles.aboutCard, { backgroundColor: cardBg, borderColor: border }]}>
-                            <ThemedText style={styles.aboutTitle}>About</ThemedText>
-                            <ThemedText style={[styles.aboutText, { color: secondaryText }]}>
-                                {data.about}
-                            </ThemedText>
-                        </View>
-                    ) : null}
-                </View>
-
-                {/* ===== 4-TAB SEGMENTED BAR ===== */}
-                <View style={styles.tabBarWrapper}>
-                    <View style={[styles.segmentedTabBar, { backgroundColor: cardBg, borderColor: border }]}>
-                        {TABS.map(tab => {
-                            const isActive = activeTab === tab;
-                            return (
-                                <Pressable
-                                    key={tab}
-                                    onPress={() => handleTabChange(tab)}
-                                    style={[
-                                        styles.tabButton,
-                                        {
-                                            backgroundColor: isActive ? primaryColor : 'transparent',
-                                        },
-                                    ]}
-                                >
-                                    <ThemedText
+                        <View
+                            style={[
+                                styles.segmentedTabBar,
+                                {
+                                    backgroundColor: isDark ? '#161618' : '#F2F2F7',
+                                    borderColor: border,
+                                },
+                            ]}
+                        >
+                            {TABS.map(tab => {
+                                const isActive = activeTab === tab;
+                                return (
+                                    <Pressable
+                                        key={tab}
+                                        onPress={() => handleTabChange(tab)}
                                         style={[
-                                            styles.tabButtonText,
+                                            styles.tabButton,
                                             {
-                                                color: isActive ? backgroundColor : secondaryText,
-                                                fontWeight: isActive ? '800' : '600',
+                                                backgroundColor: isActive ? primaryColor : 'transparent',
                                             },
                                         ]}
                                     >
-                                        {tab}
-                                    </ThemedText>
-                                </Pressable>
-                            );
-                        })}
+                                        <ThemedText
+                                            style={[
+                                                styles.tabButtonText,
+                                                {
+                                                    color: isActive
+                                                        ? (isDark ? '#000000' : '#FFFFFF')
+                                                        : secondaryText,
+                                                    fontWeight: isActive ? '800' : '600',
+                                                },
+                                            ]}
+                                        >
+                                            {tab}
+                                        </ThemedText>
+                                    </Pressable>
+                                );
+                            })}
+                        </View>
                     </View>
-                </View>
 
-                {/* ===== TAB CONTENT ===== */}
-                {renderTabContent()}
+                    {/* ===== TAB CONTENT ===== */}
+                    {renderTabContent()}
+                </View>
             </ScrollView>
         </View>
     );
@@ -564,11 +463,16 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
     },
+    contentInner: {
+        maxWidth: 520,
+        width: '100%',
+        alignSelf: 'center',
+    },
     ownerBadgeRow: {
         marginHorizontal: 16,
         marginTop: 14,
         padding: 12,
-        borderRadius: 14,
+        borderRadius: 16,
         borderWidth: 1,
         flexDirection: 'row',
         alignItems: 'center',
@@ -592,106 +496,33 @@ const styles = StyleSheet.create({
         fontSize: 12,
         fontWeight: '700',
     },
-    topActionsSection: {
-        paddingHorizontal: 16,
-        marginTop: 12,
-        gap: 12,
-    },
-    primaryActionRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
-    },
-    followBtn: {
-        flex: 1,
-        height: 42,
-        borderRadius: 12,
-        borderWidth: 1.5,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 6,
-    },
-    followBtnText: {
-        fontSize: 13,
-        fontWeight: '700',
-    },
-    joinBtn: {
-        flex: 1.4,
-        height: 42,
-        borderRadius: 12,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 6,
-    },
-    joinBtnText: {
-        fontSize: 13,
-        fontWeight: '700',
-    },
-    statsContainer: {
-        flexDirection: 'row',
-        gap: 8,
-    },
-    statItem: {
-        flex: 1,
-        flexDirection: 'column',
-        alignItems: 'center',
-        padding: 10,
-        borderRadius: 12,
-        borderWidth: 1,
-    },
-    statIconContainer: {
-        borderRadius: 8,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    statTextContainer: {
-        flex: 1,
-        flexDirection: 'row',
-        gap: 8,
-    },
-    statValue: {
-        fontSize: 14,
-        fontWeight: '800',
-    },
-    statLabel: {
-        fontSize: 10,
-        opacity: 0.7,
-        fontWeight: '600',
-    },
-    aboutCard: {
-        padding: 14,
-        borderRadius: 12,
-        borderWidth: 1,
-        gap: 6,
-    },
-    aboutTitle: {
-        fontSize: 13,
-        fontWeight: '700',
-    },
-    aboutText: {
-        fontSize: 12,
-        lineHeight: 18,
-    },
     tabBarWrapper: {
         paddingHorizontal: 16,
+
         marginVertical: 14,
     },
     segmentedTabBar: {
         flexDirection: 'row',
         padding: 4,
-        borderRadius: 14,
+        borderRadius: 24,
         borderWidth: 1,
     },
     tabButton: {
         flex: 1,
-        paddingVertical: 9,
-        borderRadius: 10,
+        paddingVertical: 8,
+        paddingHorizontal: 2,
+        borderRadius: 20,
         alignItems: 'center',
         justifyContent: 'center',
     },
     tabButtonText: {
-        fontSize: 13,
+        fontSize: 11.5,
+        letterSpacing: -0.2,
+    },
+    postsWrapper: {
+        paddingHorizontal: 4,
+        minHeight: 280,
     },
 });
+
+

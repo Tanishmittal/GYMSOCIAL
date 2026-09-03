@@ -62,6 +62,14 @@ export function useProfilePage() {
         }
     }, [user?.id]);
 
+    const [refreshing, setRefreshing] = useState(false);
+
+    const handleRefresh = useCallback(async () => {
+        setRefreshing(true);
+        await loadProfile();
+        setRefreshing(false);
+    }, [loadProfile]);
+
     // Refresh on focus
     useFocusEffect(
         useCallback(() => {
@@ -84,7 +92,10 @@ export function useProfilePage() {
         profileError,
         profile,
         headerUsername,
+        refreshing,
+        handleRefresh,
         retryLoad,
         setHideHeader
     };
 }
+

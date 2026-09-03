@@ -1,11 +1,12 @@
 import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { getAppShareUrl } from '@/utils/share';
 import { ScreenHeader } from '@/widgets/headers';
 import { PersonalRecords } from '@/widgets/profile/personal-records';
 import { ProfileInfo } from '@/widgets/profile/profile-info';
 import { PostGrid } from '@/widgets/shared/post-grid';
 import React from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useUserProfilePage } from './useUserProfilePage';
 
 export function UserProfilePage() {
@@ -13,6 +14,20 @@ export function UserProfilePage() {
     const { width } = useWindowDimensions();
     const isLargeScreen = width >= 1024;
     const accentColor = useThemeColor({}, 'accent');
+
+    const handleShare = async () => {
+        try {
+            const username = userData?.username?.replace('@', '') || 'user';
+            const shareUrl = getAppShareUrl(`/user/${username}`);
+            await Share.share({
+                message: `Check out ${userData?.name || username}'s profile on GymSocial!\n${shareUrl}`,
+                title: `${userData?.name || 'Profile'} on GymSocial`,
+                url: Platform.OS === 'ios' ? shareUrl : undefined,
+            });
+        } catch (error: any) {
+            Alert.alert('Error', error.message || 'Failed to share profile');
+        }
+    };
 
     if (loading || !userData) {
         return (
@@ -27,13 +42,24 @@ export function UserProfilePage() {
 
     return (
         <ThemedView style={styles.container}>
-            <ScreenHeader title={userData.username || 'Profile'} leftAction="back" />
+            <ScreenHeader
+                title={userData.username || 'Profile'}
+                leftAction="back"
+                rightActions={[
+                    {
+                        icon: 'square.and.arrow.up',
+                        onPress: handleShare,
+                        accessibilityLabel: 'Share Profile',
+                    },
+                ]}
+            />
+
 
             <ScrollView
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={[
                     styles.scrollContent,
-                    isLargeScreen && { paddingHorizontal: '5%' }
+                    isLargeScreen && { paddingHorizontal: '5%' },
                 ]}
             >
                 <ProfileInfo
@@ -43,8 +69,10 @@ export function UserProfilePage() {
                     onFollow={handleFollow}
                     onMessage={handleMessage}
                 />
-                <View style={styles.divider} />
+
+
                 <PersonalRecords userId={id as string} />
+
                 <PostGrid userId={id as string} />
             </ScrollView>
         </ThemedView>
@@ -61,12 +89,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     scrollContent: {
+        paddingTop: 8,
         paddingBottom: 100,
     },
-    divider: {
-        height: 1,
-        backgroundColor: 'rgba(150, 150, 150, 0.1)',
-        marginHorizontal: 20,
-        marginVertical: 16,
-    }
 });
+

@@ -136,9 +136,9 @@ const styles = StyleSheet.create({
         minHeight: 250,
     },
     sectionCard: {
-        borderRadius: 18,
+        borderRadius: 20,
         borderWidth: 1,
-        padding: 16,
+        padding: 18,
         gap: 14,
     },
     headerRow: {
@@ -152,25 +152,26 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     categoryTitle: {
-        fontSize: 15,
+        fontSize: 15.5,
         fontWeight: '800',
+        letterSpacing: -0.2,
     },
     actionPill: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 5,
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 14,
     },
     actionPillText: {
         fontSize: 12,
-        fontWeight: '700',
+        fontWeight: '800',
     },
     ratingBanner: {
-        borderRadius: 14,
+        borderRadius: 18,
         borderWidth: 1,
-        padding: 14,
+        padding: 16,
         alignItems: 'center',
     },
     ratingScoreBox: {
@@ -178,7 +179,7 @@ const styles = StyleSheet.create({
         gap: 4,
     },
     ratingBigNumber: {
-        fontSize: 28,
+        fontSize: 30,
         fontWeight: '900',
     },
     starRow: {
@@ -187,13 +188,14 @@ const styles = StyleSheet.create({
         gap: 3,
     },
     ratingSubtext: {
-        fontSize: 11,
+        fontSize: 11.5,
+        fontWeight: '600',
         marginTop: 2,
     },
     reviewCard: {
-        borderRadius: 14,
+        borderRadius: 16,
         borderWidth: 1,
-        padding: 12,
+        padding: 14,
         gap: 8,
     },
     userInfo: {
@@ -205,8 +207,8 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     userName: {
-        fontSize: 13,
-        fontWeight: '700',
+        fontSize: 13.5,
+        fontWeight: '800',
     },
     reviewDate: {
         fontSize: 11,
@@ -214,7 +216,7 @@ const styles = StyleSheet.create({
     },
     reviewComment: {
         fontSize: 13,
-        lineHeight: 19,
+        lineHeight: 20,
     },
     emptyNote: {
         fontSize: 13,
@@ -222,3 +224,4 @@ const styles = StyleSheet.create({
         marginTop: 2,
     },
 });
+

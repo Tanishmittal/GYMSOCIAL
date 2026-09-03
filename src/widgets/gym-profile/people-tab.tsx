@@ -558,9 +558,9 @@ const styles = StyleSheet.create({
         minHeight: 250,
     },
     sectionCard: {
-        borderRadius: 18,
+        borderRadius: 20,
         borderWidth: 1,
-        padding: 16,
+        padding: 18,
         gap: 14,
     },
     headerRow: {
@@ -574,20 +574,21 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     categoryTitle: {
-        fontSize: 15,
+        fontSize: 15.5,
         fontWeight: '800',
+        letterSpacing: -0.2,
     },
     actionPill: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 5,
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 14,
     },
     actionPillText: {
         fontSize: 12,
-        fontWeight: '700',
+        fontWeight: '800',
     },
     peopleGrid: {
         flexDirection: 'row',
@@ -599,8 +600,8 @@ const styles = StyleSheet.create({
         width: 78,
     },
     peopleName: {
-        fontSize: 12,
-        fontWeight: '700',
+        fontSize: 12.5,
+        fontWeight: '800',
         textAlign: 'center',
     },
     peopleRole: {
@@ -610,24 +611,24 @@ const styles = StyleSheet.create({
     },
     roleBadge: {
         paddingHorizontal: 8,
-        paddingVertical: 2,
-        borderRadius: 6,
+        paddingVertical: 3,
+        borderRadius: 8,
         marginTop: 4,
         maxWidth: 78,
     },
     roleBadgeText: {
         fontSize: 10,
-        fontWeight: '700',
+        fontWeight: '800',
         textAlign: 'center',
     },
     roleMiniBadge: {
         paddingHorizontal: 6,
-        paddingVertical: 1,
-        borderRadius: 4,
+        paddingVertical: 2,
+        borderRadius: 6,
     },
     roleMiniBadgeText: {
         fontSize: 10,
-        fontWeight: '700',
+        fontWeight: '800',
     },
     emptyNote: {
         fontSize: 13,
@@ -635,8 +636,8 @@ const styles = StyleSheet.create({
         marginTop: 2,
     },
     requestCard: {
-        padding: 12,
-        borderRadius: 14,
+        padding: 14,
+        borderRadius: 16,
         borderWidth: 1,
     },
     requestMeta: {
@@ -648,9 +649,9 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     smallBtn: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
+        width: 34,
+        height: 34,
+        borderRadius: 17,
         borderWidth: 1,
         alignItems: 'center',
         justifyContent: 'center',
@@ -661,18 +662,18 @@ const styles = StyleSheet.create({
         paddingVertical: 2,
     },
     roleChip: {
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 14,
         borderWidth: 1,
     },
     roleChipText: {
-        fontSize: 11,
-        fontWeight: '700',
+        fontSize: 11.5,
+        fontWeight: '800',
     },
     roleInputRow: {
         borderWidth: 1,
-        borderRadius: 10,
+        borderRadius: 12,
         paddingHorizontal: 10,
         paddingVertical: 6,
     },
@@ -684,7 +685,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         borderWidth: 1,
-        borderRadius: 12,
+        borderRadius: 14,
         overflow: 'hidden',
     },
     addInput: {
@@ -694,21 +695,21 @@ const styles = StyleSheet.create({
         fontSize: 13,
     },
     addBtn: {
-        width: 38,
-        height: 38,
+        width: 40,
+        height: 40,
         alignItems: 'center',
         justifyContent: 'center',
     },
     suggestLabel: {
         fontSize: 11,
-        fontWeight: '700',
+        fontWeight: '800',
         textTransform: 'uppercase',
         opacity: 0.6,
         marginTop: 6,
     },
     suggestionsBox: {
         borderWidth: 1,
-        borderRadius: 12,
+        borderRadius: 14,
         padding: 8,
         gap: 4,
     },
@@ -733,7 +734,7 @@ const styles = StyleSheet.create({
     },
     modalOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.7)',
+        backgroundColor: 'rgba(0,0,0,0.75)',
         justifyContent: 'center',
         alignItems: 'center',
         padding: 20,
@@ -742,7 +743,7 @@ const styles = StyleSheet.create({
         width: '100%',
         maxWidth: 420,
         maxHeight: '88%',
-        borderRadius: 20,
+        borderRadius: 24,
         borderWidth: 1,
         padding: 20,
         gap: 8,
@@ -758,8 +759,8 @@ const styles = StyleSheet.create({
         fontWeight: '800',
     },
     staffListRow: {
-        padding: 8,
-        borderRadius: 10,
+        padding: 10,
+        borderRadius: 12,
         borderWidth: 1,
     },
     verifiedBadge: {
@@ -774,7 +775,7 @@ const styles = StyleSheet.create({
     },
     modalDoneButton: {
         paddingVertical: 12,
-        borderRadius: 12,
+        borderRadius: 22,
         alignItems: 'center',
         marginTop: 8,
     },
@@ -786,3 +787,4 @@ const styles = StyleSheet.create({
         paddingVertical: 4,
     },
 });
+

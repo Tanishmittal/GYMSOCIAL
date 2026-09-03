@@ -2,7 +2,7 @@ import { LABELS } from '@/constants/labels';
 import { GymSocialLogo, IconSymbol } from '@/elements';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useRouter } from 'expo-router';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
     KeyboardAvoidingView,
@@ -83,6 +83,8 @@ export function LoginPage({ onClose, initialMode }: { onClose?: () => void, init
         };
     });
 
+    const [showPassword, setShowPassword] = useState(false);
+
     return (
         <View style={[isWeb ? styles.webOverlay : styles.container, { backgroundColor: isWeb ? 'rgba(0,0,0,0.5)' : bgColor }]}>
             {isWeb && (
@@ -103,11 +105,13 @@ export function LoginPage({ onClose, initialMode }: { onClose?: () => void, init
                     ]}
                 >
                     {/* Header */}
-                    <View style={[styles.navHeader, !isWeb && { paddingTop: insets.top + 10 }]}>
-                        <TouchableOpacity style={styles.closeBtn} onPress={handleClose}>
-                            <IconSymbol name={isWeb ? "xmark" : "chevron.left"} size={22} color={textColor} />
-                        </TouchableOpacity>
-                    </View>
+                    {onClose && (
+                        <View style={[styles.navHeader, !isWeb && { paddingTop: Math.max(insets.top, 12) }]}>
+                            <TouchableOpacity style={styles.closeBtn} onPress={handleClose}>
+                                <IconSymbol name={isWeb ? "xmark" : "chevron.left"} size={22} color={textColor} />
+                            </TouchableOpacity>
+                        </View>
+                    )}
 
                     <ScrollView
                         contentContainerStyle={styles.scrollContent}
@@ -169,14 +173,27 @@ export function LoginPage({ onClose, initialMode }: { onClose?: () => void, init
 
                             <View style={styles.inputGroup}>
                                 <Text style={[styles.inputLabel, { color: secondaryColor }]}>PASSWORD</Text>
-                                <TextInput
-                                    style={[styles.inputField, { backgroundColor: badgeBg, color: textColor }]}
-                                    placeholder="••••••••"
-                                    placeholderTextColor="#94A3B8"
-                                    value={password}
-                                    onChangeText={(t) => { setPassword(t); setError(null); }}
-                                    secureTextEntry
-                                />
+                                <View style={[styles.passwordWrapper, { backgroundColor: badgeBg }]}>
+                                    <TextInput
+                                        style={[styles.passwordInput, { color: textColor }]}
+                                        placeholder="••••••••"
+                                        placeholderTextColor="#94A3B8"
+                                        value={password}
+                                        onChangeText={(t) => { setPassword(t); setError(null); }}
+                                        secureTextEntry={!showPassword}
+                                    />
+                                    <TouchableOpacity
+                                        style={styles.eyeBtn}
+                                        onPress={() => setShowPassword(!showPassword)}
+                                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                                    >
+                                        <IconSymbol
+                                            name={showPassword ? "eye.slash" : "eye"}
+                                            size={20}
+                                            color={secondaryColor}
+                                        />
+                                    </TouchableOpacity>
+                                </View>
                                 {!isSignUp && (
                                     <TouchableOpacity style={styles.forgotPassBtn}>
                                         <Text style={[styles.forgotPassText, { color: secondaryColor }]}>Forgot password?</Text>
@@ -363,6 +380,25 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20,
         fontSize: 16,
         fontWeight: '500',
+    },
+    passwordWrapper: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        height: 58,
+        borderRadius: 18,
+        paddingLeft: 20,
+        paddingRight: 14,
+    },
+    passwordInput: {
+        flex: 1,
+        height: '100%',
+        fontSize: 16,
+        fontWeight: '500',
+    },
+    eyeBtn: {
+        padding: 6,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     forgotPassBtn: {
         alignSelf: 'flex-end',

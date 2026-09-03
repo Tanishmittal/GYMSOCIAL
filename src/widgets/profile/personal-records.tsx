@@ -1,9 +1,11 @@
+import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { ProfileService } from '@/services/profile.service';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 interface RecordItem {
     id: string;
@@ -18,6 +20,7 @@ interface PersonalRecordsProps {
 }
 
 export function PersonalRecords({ userId }: PersonalRecordsProps) {
+    const isDark = useColorScheme() === 'dark';
     const router = useRouter();
     const [records, setRecords] = useState<RecordItem[]>([]);
     const [loading, setLoading] = useState(true);
@@ -39,98 +42,200 @@ export function PersonalRecords({ userId }: PersonalRecordsProps) {
     const border = useThemeColor({}, 'border');
     const secondaryColor = useThemeColor({}, 'secondary');
     const textColor = useThemeColor({}, 'text');
+    const accentColor = useThemeColor({}, 'accent');
+    const primaryColor = useThemeColor({}, 'primary');
+    const badgeBg = useThemeColor({}, 'badgeBg');
 
     return (
-        <View style={styles.container}>
-            <View style={styles.header}>
-                <ThemedText style={[styles.sectionTitle, { color: textColor }]}>PERSONAL RECORDS</ThemedText>
-                <Pressable>
-                    <ThemedText style={[styles.historyLink, { color: secondaryColor }]}>HISTORY</ThemedText>
-                </Pressable>
-            </View>
-            <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.scrollContent}
-            >
+        <View style={styles.cardOuterWrapper}>
+            <View style={[styles.islandCard, { backgroundColor: cardBg, borderColor: border }]}>
+                <View style={styles.header}>
+                    <View style={styles.headerLeft}>
+                        <View style={[styles.headerDot, { backgroundColor: accentColor }]} />
+                        <ThemedText style={[styles.sectionTitle, { color: textColor }]}>
+                            PERSONAL RECORDS
+                        </ThemedText>
+                    </View>
+                    <TouchableOpacity
+                        style={[styles.historyPill, { backgroundColor: badgeBg }]}
+                        activeOpacity={0.7}
+                        onPress={() => router.push('/my-fitness')}
+                    >
+                        <ThemedText style={[styles.historyText, { color: secondaryColor }]}>
+                            HISTORY
+                        </ThemedText>
+                    </TouchableOpacity>
+                </View>
+
                 {loading ? (
-                    <ActivityIndicator style={{ padding: 20 }} />
+                    <View style={styles.loadingContainer}>
+                        <ActivityIndicator color={accentColor} />
+                    </View>
                 ) : records.length === 0 ? (
-                    <ThemedText style={{ paddingHorizontal: 20, opacity: 0.6 }}>No records yet</ThemedText>
+                    <View style={[styles.emptyContainer, { backgroundColor: isDark ? '#161618' : '#FAFAFA', borderColor: border }]}>
+                        <IconSymbol name="trophy.fill" size={24} color={secondaryColor} />
+                        <ThemedText style={[styles.emptyText, { color: secondaryColor }]}>
+                            No personal records logged yet
+                        </ThemedText>
+                    </View>
                 ) : (
-                    records.map((record) => (
-                        <Pressable
-                            key={record.id}
-                            style={[styles.recordCard, { backgroundColor: cardBg, borderColor: border }]}
-                            onPress={() => router.push({ pathname: '/record/[id]', params: { id: record.id, name: record.exercise } })}
-                        >
-                            <ThemedText style={[styles.exerciseLabel, { color: secondaryColor }]}>{record.exercise}</ThemedText>
-                            <View style={styles.valueRow}>
-                                <ThemedText style={styles.recordValue}>{record.value}</ThemedText>
-                                {record.unit ? <ThemedText style={[styles.recordUnit, { color: secondaryColor }]}>{record.unit}</ThemedText> : null}
-                            </View>
-                            <ThemedText style={styles.recordDate}>{record.date}</ThemedText>
-                        </Pressable>
-                    ))
+                    <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.scrollContent}
+                    >
+                        {records.map((record) => (
+                            <Pressable
+                                key={record.id}
+                                style={[
+                                    styles.recordCard,
+                                    {
+                                        backgroundColor: isDark ? '#161618' : '#F7F7F8',
+                                        borderColor: border,
+                                    },
+                                ]}
+                                onPress={() =>
+                                    router.push({
+                                        pathname: '/record/[id]',
+                                        params: { id: record.id, name: record.exercise },
+                                    })
+                                }
+                            >
+                                <ThemedText
+                                    style={[styles.exerciseLabel, { color: textColor }]}
+                                    numberOfLines={1}
+                                >
+                                    {record.exercise}
+                                </ThemedText>
+                                <View style={styles.valueRow}>
+                                    <ThemedText style={[styles.recordValue, { color: textColor }]}>
+                                        {record.value}
+                                    </ThemedText>
+                                    {record.unit ? (
+                                        <ThemedText style={[styles.recordUnit, { color: secondaryColor }]}>
+                                            {record.unit}
+                                        </ThemedText>
+                                    ) : null}
+                                </View>
+                                <View style={[styles.metricUnderline, { backgroundColor: accentColor }]} />
+                                <ThemedText style={[styles.recordDate, { color: secondaryColor }]}>
+                                    {record.date}
+                                </ThemedText>
+                            </Pressable>
+                        ))}
+                    </ScrollView>
                 )}
-            </ScrollView>
+            </View>
         </View>
     );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        marginBottom: 30,
+    cardOuterWrapper: {
+        maxWidth: 520,
+        width: '100%',
+        alignSelf: 'center',
+        paddingHorizontal: 12,
+        marginBottom: 14,
+    },
+    islandCard: {
+        borderRadius: 26,
+        padding: 16,
+        borderWidth: 1,
+        elevation: 0,
     },
     header: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        paddingHorizontal: 20,
-        marginBottom: 16,
+        marginBottom: 14,
+    },
+    headerLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    headerDot: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
     },
     sectionTitle: {
-        fontSize: 13,
+        fontSize: 12,
         fontWeight: '800',
+        letterSpacing: 0.6,
+    },
+    historyPill: {
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 12,
+        minHeight: 28,
+        justifyContent: 'center',
+    },
+    historyText: {
+        fontSize: 10,
+        fontWeight: '700',
         letterSpacing: 0.5,
     },
-    historyLink: {
-        fontSize: 11,
-        fontWeight: '700',
-    },
     scrollContent: {
-        paddingHorizontal: 15,
+        gap: 10,
+        paddingRight: 8,
+    },
+    loadingContainer: {
+        padding: 24,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    emptyContainer: {
+        borderRadius: 18,
+        borderWidth: 1,
+        borderStyle: 'dashed',
+        paddingVertical: 20,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+    },
+    emptyText: {
+        fontSize: 12,
+        fontWeight: '500',
     },
     recordCard: {
-        width: 150,
-        padding: 20,
-        borderRadius: 16,
+        width: 125,
+        padding: 14,
+        borderRadius: 20,
         borderWidth: 1,
-        marginHorizontal: 5,
         justifyContent: 'center',
     },
     exerciseLabel: {
-        fontSize: 10,
+        fontSize: 11,
         fontWeight: '700',
-        marginBottom: 12,
+        marginBottom: 8,
     },
     valueRow: {
         flexDirection: 'row',
         alignItems: 'baseline',
-        marginBottom: 12,
     },
     recordValue: {
-        fontSize: 24,
+        fontSize: 22,
         fontWeight: '800',
+        letterSpacing: -0.5,
     },
     recordUnit: {
-        fontSize: 12,
-        fontWeight: '600',
-        marginLeft: 4,
+        fontSize: 11,
+        fontWeight: '700',
+        marginLeft: 3,
+        textTransform: 'uppercase',
+    },
+    metricUnderline: {
+        height: 2.5,
+        width: 22,
+        borderRadius: 2,
+        marginTop: 6,
+        marginBottom: 8,
     },
     recordDate: {
-        fontSize: 10,
+        fontSize: 9.5,
         fontWeight: '600',
-        color: '#C7C7CC', // Stay light grey for subtlety
     },
 });
+

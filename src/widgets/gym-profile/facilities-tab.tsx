@@ -411,10 +411,10 @@ const styles = StyleSheet.create({
         paddingBottom: 32,
     },
     sectionCard: {
-        borderRadius: 16,
+        borderRadius: 20,
         borderWidth: 1,
-        padding: 16,
-        gap: 12,
+        padding: 18,
+        gap: 14,
     },
     headerRow: {
         flexDirection: 'row',
@@ -427,8 +427,9 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     categoryTitle: {
-        fontSize: 15,
-        fontWeight: '700',
+        fontSize: 15.5,
+        fontWeight: '800',
+        letterSpacing: -0.2,
     },
     actionPill: {
         flexDirection: 'row',
@@ -436,11 +437,11 @@ const styles = StyleSheet.create({
         gap: 4,
         paddingHorizontal: 10,
         paddingVertical: 5,
-        borderRadius: 20,
+        borderRadius: 14,
     },
     actionPillText: {
-        fontSize: 11,
-        fontWeight: '700',
+        fontSize: 11.5,
+        fontWeight: '800',
     },
     pillGrid: {
         flexDirection: 'row',
@@ -453,21 +454,21 @@ const styles = StyleSheet.create({
         gap: 6,
         paddingHorizontal: 12,
         paddingVertical: 8,
-        borderRadius: 10,
+        borderRadius: 14,
         borderWidth: 1,
     },
     pillText: {
         fontSize: 13,
-        fontWeight: '600',
+        fontWeight: '700',
     },
     emptyNote: {
         fontSize: 13,
         fontStyle: 'italic',
     },
     deleteBadge: {
-        width: 16,
-        height: 16,
-        borderRadius: 8,
+        width: 18,
+        height: 18,
+        borderRadius: 9,
         backgroundColor: '#FF453A',
         alignItems: 'center',
         justifyContent: 'center',
@@ -475,7 +476,7 @@ const styles = StyleSheet.create({
     },
     modalOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.65)',
+        backgroundColor: 'rgba(0,0,0,0.75)',
         justifyContent: 'center',
         alignItems: 'center',
         padding: 20,
@@ -483,7 +484,7 @@ const styles = StyleSheet.create({
     modalCard: {
         width: '100%',
         maxWidth: 420,
-        borderRadius: 20,
+        borderRadius: 24,
         borderWidth: 1,
         padding: 20,
         gap: 14,
@@ -495,13 +496,13 @@ const styles = StyleSheet.create({
     },
     modalTitle: {
         fontSize: 17,
-        fontWeight: '700',
+        fontWeight: '800',
     },
     addRow: {
         flexDirection: 'row',
         alignItems: 'center',
         borderWidth: 1,
-        borderRadius: 12,
+        borderRadius: 14,
         paddingHorizontal: 8,
         height: 46,
     },
@@ -513,7 +514,7 @@ const styles = StyleSheet.create({
     addBtn: {
         width: 32,
         height: 32,
-        borderRadius: 8,
+        borderRadius: 10,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -532,9 +533,10 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 4,
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 8,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 10,
         borderWidth: 1,
     },
 });
+

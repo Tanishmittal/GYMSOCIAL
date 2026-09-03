@@ -1,4 +1,5 @@
 import { AuthService } from '@/services/auth.service';
+import { supabase } from '@/services/client';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
@@ -35,15 +36,32 @@ export function useLoginPage(initialMode?: 'login' | 'signup') {
         setError(null);
         setLoading(true);
         try {
-            const { error: authError } = isSignUp
-                ? await AuthService.signUp(email, password)
-                : await AuthService.signInWithPassword(email, password);
+            if (isSignUp) {
+                const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+                    email,
+                    password,
+                });
 
-            if (authError) {
-                setError(authError.message);
+                if (signUpError) {
+                    setError(signUpError.message);
+                    return;
+                }
+
+                // If Supabase didn't auto-create a session (e.g. email confirmation required or disabled), try logging in
+                if (!signUpData.session) {
+                    const { error: signInErr } = await AuthService.signInWithPassword(email, password);
+                    if (signInErr) {
+                        setError('Account created! Please check your email to verify your account, or sign in.');
+                    }
+                }
+            } else {
+                const { error: authError } = await AuthService.signInWithPassword(email, password);
+                if (authError) {
+                    setError(authError.message);
+                }
             }
         } catch (e: any) {
-            setError(e.message);
+            setError(e.message || 'Authentication failed. Please try again.');
         } finally {
             setLoading(false);
         }

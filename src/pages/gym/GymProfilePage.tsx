@@ -4,18 +4,28 @@ import { AppShell } from '@/layouts/AppShell';
 import { GymProfileContent } from '@/widgets/gym-profile/gym-profile-content';
 import { GymProfileSkeleton } from '@/widgets/gym-profile/gym-profile-skeleton';
 import React from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, useColorScheme, View } from 'react-native';
 import { useGymProfilePage } from './useGymProfilePage';
 
 export function GymProfilePage() {
+    const isDark = useColorScheme() === 'dark';
     const { gymData, loading, error, refetch } = useGymProfilePage();
     const primaryColor = useThemeColor({}, 'primary');
     const surfaceColor = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
 
+    const backgroundLayer = (
+        <View
+            style={[
+                StyleSheet.absoluteFillObject,
+                { backgroundColor: isDark ? '#000000' : '#FFFFFF' },
+            ]}
+        />
+    );
+
     if (loading && !gymData) {
         return (
-            <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true}>
+            <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true} background={backgroundLayer}>
                 <GymProfileSkeleton />
             </AppShell>
         );
@@ -23,7 +33,7 @@ export function GymProfilePage() {
 
     if (error && !gymData) {
         return (
-            <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true}>
+            <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true} background={backgroundLayer}>
                 <View style={styles.centerContainer}>
                     <ThemedText style={styles.errorText}>
                         {error || 'Gym not found'}
@@ -46,11 +56,12 @@ export function GymProfilePage() {
     }
 
     return (
-        <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true}>
+        <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true} background={backgroundLayer}>
             <GymProfileContent data={gymData} />
         </AppShell>
     );
 }
+
 
 const styles = StyleSheet.create({
     centerContainer: {

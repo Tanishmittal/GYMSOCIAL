@@ -209,9 +209,7 @@ export function PlansTab({ gymId, isOwner, initialPlans, onSelectPlan }: PlansTa
             <View style={styles.headerRow}>
                 <View>
                     <ThemedText style={styles.headingTitle}>Membership & Passes</ThemedText>
-                    <ThemedText style={[styles.headingSubtitle, { color: secondaryText }]}>
-                        Choose the right access tier for your fitness journey
-                    </ThemedText>
+
                 </View>
                 {isOwner && (
                     <TouchableOpacity
@@ -516,22 +514,22 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
-        paddingHorizontal: 12,
-        paddingVertical: 7,
+        paddingHorizontal: 14,
+        paddingVertical: 8,
         borderRadius: 20,
     },
     addPlanButtonText: {
         color: '#FFFFFF',
-        fontSize: 12,
-        fontWeight: '700',
+        fontSize: 12.5,
+        fontWeight: '800',
     },
     planGrid: {
         gap: 14,
     },
     planCard: {
-        borderRadius: 16,
+        borderRadius: 20,
         borderWidth: 1.5,
-        padding: 16,
+        padding: 18,
         position: 'relative',
         overflow: 'hidden',
     },
@@ -539,14 +537,14 @@ const styles = StyleSheet.create({
         position: 'absolute',
         top: 0,
         right: 0,
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderBottomLeftRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 5,
+        borderBottomLeftRadius: 12,
     },
     popularBadgeText: {
         color: '#FFFFFF',
-        fontSize: 9,
-        fontWeight: '800',
+        fontSize: 9.5,
+        fontWeight: '900',
         letterSpacing: 0.5,
     },
     cardHeader: {
@@ -555,8 +553,8 @@ const styles = StyleSheet.create({
         alignItems: 'flex-start',
     },
     planTitle: {
-        fontSize: 16,
-        fontWeight: '700',
+        fontSize: 16.5,
+        fontWeight: '800',
         marginBottom: 4,
     },
     priceRow: {
@@ -565,8 +563,8 @@ const styles = StyleSheet.create({
         gap: 4,
     },
     planPrice: {
-        fontSize: 24,
-        fontWeight: '800',
+        fontSize: 26,
+        fontWeight: '900',
     },
     planPeriod: {
         fontSize: 13,
@@ -578,20 +576,20 @@ const styles = StyleSheet.create({
         marginTop: 4,
     },
     planActionButton: {
-        width: 32,
-        height: 32,
-        borderRadius: 8,
+        width: 34,
+        height: 34,
+        borderRadius: 10,
         borderWidth: 1,
         justifyContent: 'center',
         alignItems: 'center',
     },
     divider: {
         height: 1,
-        marginVertical: 12,
+        marginVertical: 14,
     },
     featureList: {
-        gap: 8,
-        marginBottom: 14,
+        gap: 10,
+        marginBottom: 16,
     },
     featureItem: {
         flexDirection: 'row',
@@ -599,23 +597,23 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     featureText: {
-        fontSize: 13,
+        fontSize: 13.5,
         flex: 1,
     },
     selectButton: {
-        paddingVertical: 10,
-        borderRadius: 12,
+        height: 44,
+        borderRadius: 22,
         borderWidth: 1.5,
         alignItems: 'center',
         justifyContent: 'center',
     },
     selectButtonText: {
         fontSize: 14,
-        fontWeight: '700',
+        fontWeight: '800',
     },
     emptyCard: {
         padding: 32,
-        borderRadius: 16,
+        borderRadius: 20,
         borderWidth: 1,
         alignItems: 'center',
         gap: 10,
@@ -623,28 +621,28 @@ const styles = StyleSheet.create({
     },
     emptyTitle: {
         fontSize: 16,
-        fontWeight: '700',
+        fontWeight: '800',
         marginTop: 4,
     },
     emptyText: {
         fontSize: 13,
         textAlign: 'center',
-        lineHeight: 18,
+        lineHeight: 19,
     },
     emptyButton: {
         marginTop: 10,
         paddingHorizontal: 20,
         paddingVertical: 10,
-        borderRadius: 12,
+        borderRadius: 20,
     },
     emptyButtonText: {
         color: '#FFFFFF',
         fontSize: 13,
-        fontWeight: '700',
+        fontWeight: '800',
     },
     modalOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.65)',
+        backgroundColor: 'rgba(0,0,0,0.75)',
         justifyContent: 'center',
         alignItems: 'center',
         padding: 20,
@@ -652,7 +650,7 @@ const styles = StyleSheet.create({
     modalCard: {
         width: '100%',
         maxWidth: 420,
-        borderRadius: 20,
+        borderRadius: 24,
         borderWidth: 1,
         padding: 20,
     },
@@ -663,16 +661,16 @@ const styles = StyleSheet.create({
     },
     modalTitle: {
         fontSize: 17,
-        fontWeight: '700',
+        fontWeight: '800',
     },
     fieldLabel: {
         fontSize: 12,
-        fontWeight: '600',
+        fontWeight: '700',
     },
     modalInput: {
         height: 44,
         borderWidth: 1,
-        borderRadius: 10,
+        borderRadius: 12,
         paddingHorizontal: 12,
         fontSize: 14,
     },
@@ -682,8 +680,8 @@ const styles = StyleSheet.create({
     },
     currencyChip: {
         flex: 1,
-        height: 36,
-        borderRadius: 8,
+        height: 38,
+        borderRadius: 12,
         borderWidth: 1,
         alignItems: 'center',
         justifyContent: 'center',
@@ -694,15 +692,15 @@ const styles = StyleSheet.create({
     },
     periodChip: {
         flex: 1,
-        height: 36,
-        borderRadius: 8,
+        height: 38,
+        borderRadius: 12,
         borderWidth: 1,
         alignItems: 'center',
         justifyContent: 'center',
     },
     saveBtn: {
         height: 46,
-        borderRadius: 12,
+        borderRadius: 23,
         justifyContent: 'center',
         alignItems: 'center',
         marginTop: 8,
@@ -710,6 +708,7 @@ const styles = StyleSheet.create({
     saveBtnText: {
         color: '#FFFFFF',
         fontSize: 15,
-        fontWeight: '700',
+        fontWeight: '800',
     },
 });
+

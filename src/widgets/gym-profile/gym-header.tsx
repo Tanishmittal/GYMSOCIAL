@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, useColorScheme, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface GymHeaderProps {
@@ -20,10 +20,10 @@ export function GymHeader({
     onShare,
     onEdit,
 }: GymHeaderProps) {
+    const isDark = useColorScheme() === 'dark';
     const router = useRouter();
     const iconColor = '#FFFFFF';
     const backgroundColor = useThemeColor({}, 'background');
-    const primaryColor = useThemeColor({}, 'primary');
     const insets = useSafeAreaInsets();
 
     const hasCustomImage = !!imageUrl && imageUrl.trim().length > 0;
@@ -39,36 +39,45 @@ export function GymHeader({
                 />
             ) : (
                 <LinearGradient
-                    colors={['#e2dbdbff', '#e1dcdcff', '#555050ff']}
+                    colors={
+                        isDark
+                            ? ['#1C1C20', '#141418', '#0D0D10']
+                            : ['#EBEBF0', '#DFE1E6', '#CCD0D8']
+                    }
                     style={styles.placeholderBanner}
                 >
                     <View style={styles.watermarkWrapper}>
-                        <IconSymbol name="dumbbell.fill" size={72} color="rgba(18, 13, 13, 0.94)" />
+                        <IconSymbol
+                            name="dumbbell.fill"
+                            size={72}
+                            color={isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.12)'}
+                        />
                     </View>
                 </LinearGradient>
             )}
 
             {/* Top dark overlay for icon visibility */}
             <LinearGradient
-                colors={['rgba(0,0,0,0.5)', 'transparent']}
+                colors={['rgba(0,0,0,0.6)', 'transparent']}
                 style={styles.topGradient}
             />
 
-            {/* Bottom smoky merge gradient */}
+            {/* Bottom smoky blend gradient */}
             <LinearGradient
-                colors={['transparent', `${backgroundColor}99`, backgroundColor]}
-                locations={[0, 0.6, 1]}
+                colors={['transparent', 'rgba(0,0,0,0.55)', isDark ? '#000000' : backgroundColor]}
+                locations={[0, 0.5, 1]}
                 style={styles.bottomGradient}
             />
 
-            <View style={[styles.topBar, { top: Math.max(insets.top, 20) }]}>
+            <View style={[styles.topBar, { top: Math.max(insets.top + 4, 16) }]}>
                 {/* Left Side: Back Button */}
                 <TouchableOpacity
                     onPress={() => router.back()}
                     style={styles.iconButton}
-                    activeOpacity={0.8}
+                    activeOpacity={0.7}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                    <IconSymbol name="chevron.left" size={22} color={iconColor} />
+                    <IconSymbol name="chevron.left" size={20} color={iconColor} />
                 </TouchableOpacity>
 
                 <View style={styles.spacer} />
@@ -79,9 +88,10 @@ export function GymHeader({
                         <TouchableOpacity
                             onPress={onEdit}
                             style={styles.iconButton}
-                            activeOpacity={0.8}
+                            activeOpacity={0.7}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         >
-                            <IconSymbol name="pencil" size={18} color={iconColor} />
+                            <IconSymbol name="pencil" size={17} color={iconColor} />
                         </TouchableOpacity>
                     )}
 
@@ -89,9 +99,10 @@ export function GymHeader({
                         <TouchableOpacity
                             onPress={onShare}
                             style={styles.iconButton}
-                            activeOpacity={0.8}
+                            activeOpacity={0.7}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         >
-                            <IconSymbol name="square.and.arrow.up" size={20} color={iconColor} />
+                            <IconSymbol name="square.and.arrow.up" size={18} color={iconColor} />
                         </TouchableOpacity>
                     )}
                 </View>
@@ -102,7 +113,7 @@ export function GymHeader({
 
 const styles = StyleSheet.create({
     container: {
-        height: 280,
+        height: 290,
         width: '100%',
         position: 'relative',
     },
@@ -117,7 +128,8 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     watermarkWrapper: {
-        opacity: 0.8,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     topGradient: {
         position: 'absolute',
@@ -131,7 +143,7 @@ const styles = StyleSheet.create({
         bottom: 0,
         left: 0,
         right: 0,
-        height: 90,
+        height: 110,
     },
     topBar: {
         position: 'absolute',
@@ -141,6 +153,9 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingHorizontal: 16,
         zIndex: 10,
+        maxWidth: 520,
+        width: '100%',
+        alignSelf: 'center',
     },
     spacer: {
         flex: 1,
@@ -151,11 +166,14 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     iconButton: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
-        backgroundColor: 'rgba(0,0,0,0.4)',
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.18)',
         justifyContent: 'center',
         alignItems: 'center',
     },
 });
+

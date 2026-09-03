@@ -3,12 +3,12 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { PeopleTab } from '@/widgets/gym-profile/people-tab';
 import { ReviewsSection } from '@/widgets/gym-profile/reviews-section';
-import { PostGrid } from '@/widgets/shared/post-grid';
 import * as Haptics from 'expo-haptics';
+
 import React, { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-const SUB_TABS = ['Posts', 'People', 'Reviews'] as const;
+const SUB_TABS = ['People', 'Reviews'] as const;
 type CommunitySubTab = (typeof SUB_TABS)[number];
 
 interface CommunityTabProps {
@@ -35,8 +35,8 @@ export function CommunityTab({
     onApproveRequest,
     onRejectRequest,
     onRemoveMember,
-}: CommunityTabProps) {
-    const [subTab, setSubTab] = useState<CommunitySubTab>('Posts');
+    }: CommunityTabProps) {
+    const [subTab, setSubTab] = useState<CommunitySubTab>('People');
 
     const primaryColor = useThemeColor({}, 'primary');
     const backgroundColor = useThemeColor({}, 'background');
@@ -59,7 +59,6 @@ export function CommunityTab({
                     const isActive = subTab === t;
                     let icon = 'bubble.left.and.bubble.right.fill';
                     let count = 0;
-                    if (t === 'Posts') icon = 'square.grid.3x3.fill';
                     if (t === 'People') {
                         icon = 'person.2.fill';
                         count = (initialTrainers?.length || 0) + (members?.length || 0);
@@ -103,11 +102,7 @@ export function CommunityTab({
 
             {/* SUB-TAB CONTENT */}
             <View style={styles.contentArea}>
-                {subTab === 'Posts' && (
-                    <View style={styles.postsWrapper}>
-                        <PostGrid gymId={gymId} />
-                    </View>
-                )}
+
 
                 {subTab === 'People' && (
                     <PeopleTab
@@ -144,7 +139,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         marginHorizontal: 16,
         padding: 4,
-        borderRadius: 12,
+        borderRadius: 24,
         borderWidth: 1,
     },
     subTabButton: {
@@ -154,15 +149,14 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         gap: 6,
         paddingVertical: 8,
-        borderRadius: 8,
+        borderRadius: 20,
     },
     subTabText: {
-        fontSize: 12,
+        fontSize: 12.5,
     },
     contentArea: {
         flex: 1,
     },
-    postsWrapper: {
-        paddingHorizontal: 4,
-    },
 });
+
+

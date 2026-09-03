@@ -1,12 +1,25 @@
 import { ImageViewerModal } from '@/components/ImageViewerModal';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { ProfileService } from '@/services/profile.service';
 import { StorageService } from '@/services/storage.service';
 import * as ImagePicker from 'expo-image-picker';
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import {
+    ActivityIndicator,
+    Alert,
+    Image,
+    Modal,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    TextInput,
+    TouchableOpacity,
+    View,
+} from 'react-native';
 
 interface ProgressPhoto {
     id: string;
@@ -21,6 +34,7 @@ interface ProgressPhotosProps {
 }
 
 export function ProgressPhotos({ userId, onAddPress }: ProgressPhotosProps) {
+    const isDark = useColorScheme() === 'dark';
     const [photos, setPhotos] = useState<ProgressPhoto[]>([]);
     const [loading, setLoading] = useState(true);
     const [isAddModalVisible, setIsAddModalVisible] = useState(false);
@@ -35,6 +49,7 @@ export function ProgressPhotos({ userId, onAddPress }: ProgressPhotosProps) {
     const border = useThemeColor({}, 'border');
     const accentColor = useThemeColor({}, 'accent');
     const primaryColor = useThemeColor({}, 'primary');
+    const badgeBg = useThemeColor({}, 'badgeBg');
 
     const loadPhotos = async () => {
         if (!userId) {
@@ -43,7 +58,7 @@ export function ProgressPhotos({ userId, onAddPress }: ProgressPhotosProps) {
             return;
         }
         setLoading(true);
-        const { data, error } = await ProfileService.getProgressPhotos(userId);
+        const { data } = await ProfileService.getProgressPhotos(userId);
         if (data && data.length > 0) {
             setPhotos(data as ProgressPhoto[]);
         } else {
@@ -80,7 +95,7 @@ export function ProgressPhotos({ userId, onAddPress }: ProgressPhotosProps) {
     const takePhoto = async () => {
         const { status } = await ImagePicker.requestCameraPermissionsAsync();
         if (status !== 'granted') {
-            Alert.alert("Permission", "Camera permission is required");
+            Alert.alert('Permission', 'Camera permission is required');
             return;
         }
 
@@ -100,16 +115,14 @@ export function ProgressPhotos({ userId, onAddPress }: ProgressPhotosProps) {
 
         setIsUploading(true);
         try {
-            // 1. Upload to storage
             const { data: publicUrl, error: uploadError } = await StorageService.uploadImage(
                 'progress_photos',
                 userId,
                 newPhotoUri
             );
             if (uploadError) throw uploadError;
-            if (!publicUrl) throw new Error("Upload failed");
+            if (!publicUrl) throw new Error('Upload failed');
 
-            // 2. Save to DB
             const { error: dbError } = await ProfileService.addProgressPhoto(
                 userId,
                 publicUrl,
@@ -117,62 +130,126 @@ export function ProgressPhotos({ userId, onAddPress }: ProgressPhotosProps) {
             );
             if (dbError) throw dbError;
 
-            // 3. Reset and Refresh
             setIsAddModalVisible(false);
             setNewPhotoUri(null);
             setNewPhotoLabel('');
             loadPhotos();
-            Alert.alert("Success", "Progress photo added!");
+            Alert.alert('Success', 'Progress photo added!');
         } catch (err: any) {
             console.error('Add progress photo error:', err);
-            Alert.alert("Error", err.message || "Failed to add photo");
+            Alert.alert('Error', err.message || 'Failed to add photo');
         } finally {
             setIsUploading(false);
         }
     };
 
     return (
-        <View style={[styles.container, { backgroundColor: cardBg, borderColor: border }]}>
-            <View style={styles.header}>
-                <ThemedText style={[styles.title, { color: textColor }]}>PROGRESS PHOTOS</ThemedText>
-                <Pressable onPress={handleAddPhoto}>
-                    <ThemedText style={[styles.addButton, { color: accentColor }]}>+ Add</ThemedText>
-                </Pressable>
-            </View>
-
-            {loading ? (
-                <View style={styles.loadingContainer}>
-                    <ActivityIndicator color={accentColor} />
-                </View>
-            ) : photos.length === 0 ? (
-                <Pressable
-                    style={[styles.emptyCard, { borderColor: border }]}
-                    onPress={handleAddPhoto}
-                >
-                    <View style={[styles.emptyIconCircle, { backgroundColor: border }]}>
-                        <IconSymbol name="camera.fill" size={22} color={secondaryColor} />
+        <View style={styles.cardOuterWrapper}>
+            <View style={[styles.islandCard, { backgroundColor: cardBg, borderColor: border }]}>
+                {/* Header */}
+                <View style={styles.header}>
+                    <View style={styles.headerLeft}>
+                        <View style={[styles.headerDot, { backgroundColor: accentColor }]} />
+                        <ThemedText style={[styles.title, { color: textColor }]}>
+                            TRANSFORMATION TIMELINE
+                        </ThemedText>
                     </View>
-                    <ThemedText style={[styles.emptyTitle, { color: textColor }]}>Track Your Transformation</ThemedText>
-                    <ThemedText style={[styles.emptySubtitle, { color: secondaryColor }]}>Tap + or click here to upload your first progress photo</ThemedText>
-                </Pressable>
-            ) : (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-                    {photos.map((item, index) => (
+                    <TouchableOpacity
+                        style={[styles.headerPillBtn, { backgroundColor: badgeBg }]}
+                        onPress={handleAddPhoto}
+                        activeOpacity={0.8}
+                    >
+                        <IconSymbol name="plus" size={13} color={primaryColor} />
+                        <ThemedText style={[styles.headerPillText, { color: textColor }]}>
+                            Log
+                        </ThemedText>
+                    </TouchableOpacity>
+                </View>
+
+                {loading ? (
+                    <View style={styles.loadingContainer}>
+                        <ActivityIndicator color={accentColor} />
+                    </View>
+                ) : photos.length === 0 ? (
+                    <Pressable
+                        style={[
+                            styles.emptyCard,
+                            { borderColor: border, backgroundColor: isDark ? '#161618' : '#FAFAFA' },
+                        ]}
+                        onPress={handleAddPhoto}
+                    >
+                        <View style={[styles.emptyIconCircle, { backgroundColor: badgeBg }]}>
+                            <IconSymbol name="camera.fill" size={22} color={accentColor} />
+                        </View>
+                        <ThemedText style={[styles.emptyTitle, { color: textColor }]}>
+                            Track Your Transformation
+                        </ThemedText>
+                        <ThemedText style={[styles.emptySubtitle, { color: secondaryColor }]}>
+                            Snap or upload photos to visualize your physique changes over time
+                        </ThemedText>
+                        <View style={[styles.emptyAddPill, { backgroundColor: primaryColor }]}>
+                            <IconSymbol name="plus" size={13} color={isDark ? '#000000' : '#FFFFFF'} />
+                            <ThemedText style={[styles.emptyAddPillText, { color: isDark ? '#000000' : '#FFFFFF' }]}>
+                                Add First Photo
+                            </ThemedText>
+                        </View>
+                    </Pressable>
+                ) : (
+                    <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.scrollContent}
+                    >
+                        {/* Story-style Add Card */}
                         <TouchableOpacity
-                            key={item.id}
-                            style={styles.photoCard}
-                            activeOpacity={0.85}
-                            onPress={() => setViewerIndex(index)}
+                            style={[
+                                styles.addPhotoCard,
+                                {
+                                    borderColor: border,
+                                    backgroundColor: isDark ? '#161618' : '#F7F7F8',
+                                },
+                            ]}
+                            activeOpacity={0.8}
+                            onPress={handleAddPhoto}
                         >
-                            <Image source={{ uri: item.image }} style={styles.photo} />
-                            <View style={styles.photoOverlay}>
-                                <ThemedText style={styles.photoLabel}>{item.label}</ThemedText>
-                                <ThemedText style={styles.photoDate}>{item.date}</ThemedText>
+                            <View style={[styles.addCircleBadge, { backgroundColor: primaryColor }]}>
+                                <IconSymbol name="plus" size={16} color={isDark ? '#000000' : '#FFFFFF'} />
                             </View>
+                            <ThemedText style={[styles.addCardLabel, { color: textColor }]}>
+                                Log Today
+                            </ThemedText>
                         </TouchableOpacity>
-                    ))}
-                </ScrollView>
-            )}
+
+                        {/* Photo Cards */}
+                        {photos.map((item, index) => (
+                            <TouchableOpacity
+                                key={item.id}
+                                style={[styles.photoCard, { borderColor: border }]}
+                                activeOpacity={0.88}
+                                onPress={() => setViewerIndex(index)}
+                            >
+                                <Image source={{ uri: item.image }} style={styles.photo} resizeMode="cover" />
+
+                                {item.date ? (
+                                    <View style={styles.dateBadge}>
+                                        <ThemedText style={styles.dateBadgeText}>{item.date}</ThemedText>
+                                    </View>
+                                ) : null}
+
+                                <LinearGradient
+                                    colors={['rgba(0,0,0,0.1)', 'transparent', 'rgba(0,0,0,0.88)']}
+                                    locations={[0, 0.4, 1]}
+                                    style={styles.photoOverlay}
+                                >
+                                    <ThemedText style={styles.photoLabel} numberOfLines={1} ellipsizeMode="tail">
+                                        {item.label}
+                                    </ThemedText>
+                                </LinearGradient>
+                            </TouchableOpacity>
+                        ))}
+                    </ScrollView>
+                )}
+            </View>
 
             {/* Fullscreen Image Viewer Modal */}
             <ImageViewerModal
@@ -181,7 +258,6 @@ export function ProgressPhotos({ userId, onAddPress }: ProgressPhotosProps) {
                 initialIndex={viewerIndex ?? 0}
                 onClose={() => setViewerIndex(null)}
             />
-
 
             {/* Add Photo Modal */}
             <Modal
@@ -194,7 +270,11 @@ export function ProgressPhotos({ userId, onAddPress }: ProgressPhotosProps) {
                     <View style={[styles.modalContent, { backgroundColor: cardBg }]}>
                         <View style={styles.modalHeader}>
                             <ThemedText style={styles.modalTitle}>Add Progress Photo</ThemedText>
-                            <TouchableOpacity onPress={() => setIsAddModalVisible(false)}>
+                            <TouchableOpacity
+                                onPress={() => setIsAddModalVisible(false)}
+                                hitSlop={8}
+                                style={styles.closeBtn}
+                            >
                                 <IconSymbol name="xmark" size={20} color={secondaryColor} />
                             </TouchableOpacity>
                         </View>
@@ -202,25 +282,48 @@ export function ProgressPhotos({ userId, onAddPress }: ProgressPhotosProps) {
                         {newPhotoUri ? (
                             <Image source={{ uri: newPhotoUri }} style={styles.modalPreview} />
                         ) : (
-                            <View style={[styles.modalImagePlaceholder, { backgroundColor: border }]}>
-                                <IconSymbol name="camera.fill" size={32} color={secondaryColor} />
+                            <View
+                                style={[
+                                    styles.modalImagePlaceholder,
+                                    { borderColor: border, backgroundColor: isDark ? '#18181B' : '#F9F9FB' },
+                                ]}
+                            >
+                                <IconSymbol name="camera.fill" size={36} color={secondaryColor} />
+                                <ThemedText style={[styles.placeholderText, { color: secondaryColor }]}>
+                                    Select or capture a photo
+                                </ThemedText>
                             </View>
                         )}
 
                         <View style={styles.modalActions}>
-                            <TouchableOpacity style={[styles.modalBtn, { backgroundColor: border }]} onPress={takePhoto}>
+                            <TouchableOpacity
+                                style={[styles.modalBtn, { backgroundColor: badgeBg }]}
+                                onPress={takePhoto}
+                                activeOpacity={0.8}
+                            >
                                 <IconSymbol name="camera.fill" size={18} color={textColor} />
-                                <ThemedText style={styles.modalBtnText}>Camera</ThemedText>
+                                <ThemedText style={[styles.modalBtnText, { color: textColor }]}>Camera</ThemedText>
                             </TouchableOpacity>
-                            <TouchableOpacity style={[styles.modalBtn, { backgroundColor: border }]} onPress={pickImage}>
+                            <TouchableOpacity
+                                style={[styles.modalBtn, { backgroundColor: badgeBg }]}
+                                onPress={pickImage}
+                                activeOpacity={0.8}
+                            >
                                 <IconSymbol name="photo.on.rectangle" size={18} color={textColor} />
-                                <ThemedText style={styles.modalBtnText}>Gallery</ThemedText>
+                                <ThemedText style={[styles.modalBtnText, { color: textColor }]}>Gallery</ThemedText>
                             </TouchableOpacity>
                         </View>
 
                         <TextInput
-                            style={[styles.modalInput, { color: textColor, borderColor: border }]}
-                            placeholder="Label (e.g. Day 30, Leg Day)"
+                            style={[
+                                styles.modalInput,
+                                {
+                                    color: textColor,
+                                    borderColor: border,
+                                    backgroundColor: isDark ? '#18181B' : '#F9F9FB',
+                                },
+                            ]}
+                            placeholder="Label (e.g. Day 30, Bulking Phase, Leg Day)"
                             placeholderTextColor={secondaryColor}
                             value={newPhotoLabel}
                             onChangeText={setNewPhotoLabel}
@@ -229,15 +332,23 @@ export function ProgressPhotos({ userId, onAddPress }: ProgressPhotosProps) {
                         <TouchableOpacity
                             style={[
                                 styles.submitBtn,
-                                { backgroundColor: primaryColor, opacity: !newPhotoUri || isUploading ? 0.7 : 1 }
+                                { backgroundColor: primaryColor, opacity: !newPhotoUri || isUploading ? 0.6 : 1 },
                             ]}
                             onPress={handleSubmitPhoto}
                             disabled={!newPhotoUri || isUploading}
+                            activeOpacity={0.8}
                         >
                             {isUploading ? (
-                                <ActivityIndicator color="#fff" />
+                                <ActivityIndicator color={isDark ? '#000000' : '#FFFFFF'} />
                             ) : (
-                                <ThemedText style={styles.submitBtnText}>Save Progress</ThemedText>
+                                <ThemedText
+                                    style={[
+                                        styles.submitBtnText,
+                                        { color: isDark ? '#000000' : '#FFFFFF' },
+                                    ]}
+                                >
+                                    Save Progress
+                                </ThemedText>
                             )}
                         </TouchableOpacity>
                     </View>
@@ -248,148 +359,150 @@ export function ProgressPhotos({ userId, onAddPress }: ProgressPhotosProps) {
 }
 
 const styles = StyleSheet.create({
-    container: {
+    cardOuterWrapper: {
+        maxWidth: 520,
+        width: '100%',
+        alignSelf: 'center',
+        paddingHorizontal: 12,
+        marginBottom: 14,
+    },
+    islandCard: {
+        borderRadius: 26,
         padding: 16,
+        borderWidth: 1,
+        elevation: 0,
     },
     header: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 16,
+        marginBottom: 14,
+    },
+    headerLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    headerDot: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
     },
     title: {
-        fontSize: 13,
+        fontSize: 12,
         fontWeight: '800',
-        letterSpacing: 0.5,
+        letterSpacing: 0.6,
     },
-    addButton: {
-        fontSize: 13,
+    headerPillBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 14,
+        minHeight: 32,
+    },
+    headerPillText: {
+        fontSize: 12,
         fontWeight: '700',
     },
     scrollContent: {
-        gap: 12,
+        gap: 10,
+        paddingRight: 8,
     },
     loadingContainer: {
-        padding: 20,
+        padding: 24,
         alignItems: 'center',
         justifyContent: 'center',
     },
+    addPhotoCard: {
+        width: 96,
+        height: 132,
+        borderRadius: 20,
+        borderWidth: 1.5,
+        borderStyle: 'dashed',
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: 8,
+    },
+    addCircleBadge: {
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    addCardLabel: {
+        fontSize: 11,
+        fontWeight: '700',
+    },
     photoCard: {
-        width: 120,
-        height: 160,
-        borderRadius: 12,
+        width: 96,
+        height: 132,
+        borderRadius: 20,
         overflow: 'hidden',
         position: 'relative',
+        borderWidth: 1,
+        backgroundColor: '#000000',
     },
     photo: {
         width: '100%',
         height: '100%',
+    },
+    dateBadge: {
+        position: 'absolute',
+        top: 6,
+        right: 6,
+        backgroundColor: 'rgba(0, 0, 0, 0.65)',
+        paddingHorizontal: 6,
+        paddingVertical: 2.5,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.15)',
+        zIndex: 2,
+    },
+    dateBadgeText: {
+        color: '#FFFFFF',
+        fontSize: 9,
+        fontWeight: '700',
+        letterSpacing: 0.2,
     },
     photoOverlay: {
         position: 'absolute',
         bottom: 0,
         left: 0,
         right: 0,
-        padding: 10,
-        backgroundColor: 'rgba(0,0,0,0.5)',
-    },
-    photoLabel: {
-        color: '#fff',
-        fontSize: 12,
-        fontWeight: '700',
-    },
-    photoDate: {
-        color: 'rgba(255,255,255,0.8)',
-        fontSize: 10,
-        fontWeight: '600',
-    },
-    modalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
+        paddingHorizontal: 8,
+        paddingBottom: 8,
+        paddingTop: 24,
         justifyContent: 'flex-end',
     },
-    modalContent: {
-        padding: 24,
-        borderTopLeftRadius: 32,
-        borderTopRightRadius: 32,
-        gap: 20,
-        paddingBottom: 40,
-    },
-    modalHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 8,
-    },
-    modalTitle: {
-        fontSize: 18,
-        fontWeight: 'bold',
-    },
-    modalImagePlaceholder: {
-        height: 250,
-        borderRadius: 20,
-        justifyContent: 'center',
-        alignItems: 'center',
-        borderWidth: 2,
-        borderStyle: 'dashed',
-        borderColor: 'rgba(0,0,0,0.1)',
-    },
-    modalPreview: {
-        height: 250,
-        borderRadius: 20,
-        resizeMode: 'cover',
-    },
-    modalActions: {
-        flexDirection: 'row',
-        gap: 12,
-    },
-    modalBtn: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 14,
-        borderRadius: 12,
-        gap: 8,
-    },
-    modalBtnText: {
-        fontSize: 14,
-        fontWeight: '600',
-    },
-    modalInput: {
-        borderWidth: 1,
-        borderRadius: 12,
-        padding: 16,
-        fontSize: 15,
-    },
-    submitBtn: {
-        paddingVertical: 16,
-        borderRadius: 14,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    submitBtnText: {
-        color: '#fff',
-        fontSize: 16,
-        fontWeight: 'bold',
+    photoLabel: {
+        color: '#FFFFFF',
+        fontSize: 11,
+        fontWeight: '700',
+        lineHeight: 14,
+        textShadowColor: 'rgba(0, 0, 0, 0.8)',
+        textShadowOffset: { width: 0, height: 1 },
+        textShadowRadius: 3,
     },
     emptyCard: {
         borderWidth: 1.5,
         borderStyle: 'dashed',
-        borderRadius: 14,
-        paddingVertical: 24,
+        borderRadius: 20,
+        paddingVertical: 22,
         paddingHorizontal: 16,
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 8,
+        gap: 6,
     },
     emptyIconCircle: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
+        width: 46,
+        height: 46,
+        borderRadius: 23,
         alignItems: 'center',
         justifyContent: 'center',
-        marginBottom: 4,
+        marginBottom: 2,
     },
     emptyTitle: {
         fontSize: 14,
@@ -399,5 +512,99 @@ const styles = StyleSheet.create({
         fontSize: 12,
         textAlign: 'center',
         opacity: 0.8,
+        lineHeight: 17,
+        maxWidth: 260,
+    },
+    emptyAddPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        borderRadius: 16,
+        marginTop: 6,
+        minHeight: 36,
+    },
+    emptyAddPillText: {
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.65)',
+        justifyContent: 'flex-end',
+    },
+    modalContent: {
+        padding: 22,
+        borderTopLeftRadius: 28,
+        borderTopRightRadius: 28,
+        gap: 16,
+        paddingBottom: 36,
+    },
+    modalHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    modalTitle: {
+        fontSize: 17,
+        fontWeight: '800',
+    },
+    closeBtn: {
+        padding: 6,
+    },
+    modalImagePlaceholder: {
+        height: 220,
+        borderRadius: 20,
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderWidth: 2,
+        borderStyle: 'dashed',
+        gap: 8,
+    },
+    placeholderText: {
+        fontSize: 13,
+        fontWeight: '500',
+    },
+    modalPreview: {
+        height: 220,
+        borderRadius: 20,
+        resizeMode: 'cover',
+    },
+    modalActions: {
+        flexDirection: 'row',
+        gap: 10,
+    },
+    modalBtn: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: 44,
+        borderRadius: 16,
+        gap: 8,
+    },
+    modalBtnText: {
+        fontSize: 14,
+        fontWeight: '700',
+    },
+    modalInput: {
+        borderWidth: 1,
+        borderRadius: 16,
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        fontSize: 14,
+        minHeight: 46,
+    },
+    submitBtn: {
+        minHeight: 46,
+        borderRadius: 23,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    submitBtnText: {
+        fontSize: 15,
+        fontWeight: '700',
     },
 });
+
