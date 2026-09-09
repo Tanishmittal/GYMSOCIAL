@@ -235,7 +235,7 @@ export function OnboardingPage() {
                                         style={[styles.textInput, { color: textColor }]}
                                         value={dob}
                                         onChangeText={handleDobChange}
-                                        placeholder="YYYY-MM-DD"
+                                        placeholder="DD-MM-YYYY"
                                         placeholderTextColor="#8E8E93"
                                         keyboardType="numeric"
                                         maxLength={10}
@@ -247,7 +247,7 @@ export function OnboardingPage() {
                                     <Text style={styles.errorText}>{dobError}</Text>
                                 ) : (
                                     <Text style={[styles.helperText, { color: secondaryColor }]}>
-                                        Format: YYYY-MM-DD (Must be at least 13 years old)
+                                        Format: DD-MM-YYYY (Must be at least 13 years old)
                                     </Text>
                                 )}
                             </View>

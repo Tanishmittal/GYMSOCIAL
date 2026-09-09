@@ -110,12 +110,12 @@ export function useOnboardingPage() {
         const digitsOnly = input.replace(/\D/g, '');
         let formatted = '';
 
-        if (digitsOnly.length <= 4) {
+        if (digitsOnly.length <= 2) {
             formatted = digitsOnly;
-        } else if (digitsOnly.length <= 6) {
-            formatted = `${digitsOnly.slice(0, 4)}-${digitsOnly.slice(4)}`;
+        } else if (digitsOnly.length <= 4) {
+            formatted = `${digitsOnly.slice(0, 2)}-${digitsOnly.slice(2)}`;
         } else {
-            formatted = `${digitsOnly.slice(0, 4)}-${digitsOnly.slice(4, 6)}-${digitsOnly.slice(6, 8)}`;
+            formatted = `${digitsOnly.slice(0, 2)}-${digitsOnly.slice(2, 4)}-${digitsOnly.slice(4, 8)}`;
         }
 
         setDob(formatted);
@@ -126,14 +126,14 @@ export function useOnboardingPage() {
             return;
         }
 
-        // Validate complete YYYY-MM-DD
-        const year = parseInt(formatted.slice(0, 4), 10);
-        const month = parseInt(formatted.slice(5, 7), 10);
-        const day = parseInt(formatted.slice(8, 10), 10);
+        // Validate complete DD-MM-YYYY
+        const day = parseInt(formatted.slice(0, 2), 10);
+        const month = parseInt(formatted.slice(3, 5), 10);
+        const year = parseInt(formatted.slice(6, 10), 10);
 
-        if (month < 1 || month > 12 || day < 1 || day > 31) {
+        if (day < 1 || day > 31 || month < 1 || month > 12) {
             setCalculatedAge(null);
-            setDobError('Please enter a valid date');
+            setDobError('Please enter a valid date (DD-MM-YYYY)');
             return;
         }
 
@@ -205,7 +205,7 @@ export function useOnboardingPage() {
         }
 
         if (!dob || dobError || calculatedAge === null) {
-            Alert.alert('Invalid Date of Birth', dobError || 'Please enter a valid date of birth (YYYY-MM-DD).');
+            Alert.alert('Invalid Date of Birth', dobError || 'Please enter a valid date of birth (DD-MM-YYYY).');
             return;
         }
 
@@ -229,6 +229,10 @@ export function useOnboardingPage() {
                 }
             }
 
+            // Convert DD-MM-YYYY to ISO YYYY-MM-DD for database
+            const parts = dob.split('-');
+            const isoDob = parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : dob;
+
             const { error } = await AuthService.completeOnboarding(
                 user.id,
                 {
@@ -236,7 +240,7 @@ export function useOnboardingPage() {
                     username: username.trim().toLowerCase(),
                     avatar_url: avatarUrl,
                     age: calculatedAge ?? undefined,
-                    dob: dob,
+                    dob: isoDob,
                 }
             );
 

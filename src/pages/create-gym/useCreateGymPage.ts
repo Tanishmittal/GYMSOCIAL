@@ -1,15 +1,17 @@
+import { GymDraft, GymDraftService } from '@/services/gym-draft.service';
 import { supabase } from '@/services/client';
-import { GymFormData, GymProfile } from '@/types';
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { GymFormData } from '@/types';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Platform } from 'react-native';
 
-export type Step = 'info' | 'media';
+export type Step = 'info' | 'media' | 'details';
 
-export const STEPS: Step[] = ['info', 'media'];
+export const STEPS: Step[] = ['info', 'media', 'details'];
 export const STEP_TITLES = {
     info: 'Essentials',
     media: 'Visuals',
+    details: 'Offerings & Team',
 };
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -17,12 +19,15 @@ const PHONE_CLEAN_REGEX = /[\s\(\)\-\+\.]/g;
 
 export function useCreateGymPage() {
     const router = useRouter();
+    const { draftId, resume } = useLocalSearchParams<{ draftId?: string; resume?: string }>();
 
     const [currentStepIndex, setCurrentStepIndex] = useState(0);
-    const [isPreviewing, setIsPreviewing] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [userProfile, setUserProfile] = useState<{ name: string; id: string } | null>(null);
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const [isDraftSaved, setIsDraftSaved] = useState(false);
+    const isInitialMount = useRef(true);
+    const activeDraftId = useRef<string>(draftId || `draft_${Date.now()}`);
 
     useEffect(() => {
         const fetchUser = async () => {
@@ -56,6 +61,65 @@ export function useCreateGymPage() {
         events: [],
         faqs: [],
     });
+
+    // If navigated with draftId or resume=true, restore the specific draft
+    useEffect(() => {
+        if (!userProfile?.id) return;
+        if (!draftId && resume !== 'true') return;
+
+        const loadResumeDraft = async () => {
+            let draft: GymDraft | null = null;
+            if (draftId) {
+                draft = await GymDraftService.getDraftById(userProfile.id, draftId);
+                if (draft) {
+                    activeDraftId.current = draft.id;
+                }
+            } else if (resume === 'true') {
+                draft = await GymDraftService.getDraft(userProfile.id);
+                if (draft) {
+                    activeDraftId.current = draft.id;
+                }
+            }
+
+            if (draft) {
+                setFormData(draft.data);
+                if (typeof draft.stepIndex === 'number' && draft.stepIndex < STEPS.length) {
+                    setCurrentStepIndex(draft.stepIndex);
+                }
+            }
+        };
+        loadResumeDraft();
+    }, [userProfile?.id, draftId, resume]);
+
+    // Auto-save draft when meaningful data has been entered
+    useEffect(() => {
+        if (!userProfile?.id) return;
+        if (isInitialMount.current) {
+            isInitialMount.current = false;
+            return;
+        }
+
+        const hasContent = Boolean(
+            formData.name?.trim() ||
+            formData.location?.trim() ||
+            formData.about?.trim() ||
+            formData.logoUrl ||
+            formData.headerUrl ||
+            formData.gallery?.length ||
+            formData.amenities?.length ||
+            formData.pricing?.length ||
+            formData.trainers?.length ||
+            formData.faqs?.length
+        );
+
+        if (hasContent) {
+            const timer = setTimeout(async () => {
+                await GymDraftService.saveDraft(userProfile.id, activeDraftId.current, formData, currentStepIndex);
+                setIsDraftSaved(true);
+            }, 600);
+            return () => clearTimeout(timer);
+        }
+    }, [formData, currentStepIndex, userProfile?.id]);
 
     const currentStep = STEPS[currentStepIndex];
     const isLastStep = currentStepIndex === STEPS.length - 1;
@@ -123,14 +187,12 @@ export function useCreateGymPage() {
         if (currentStepIndex < STEPS.length - 1) {
             setCurrentStepIndex(prev => prev + 1);
         } else {
-            setIsPreviewing(true);
+            handleSubmit();
         }
     };
 
     const handleBack = () => {
-        if (isPreviewing) {
-            setIsPreviewing(false);
-        } else if (currentStepIndex > 0) {
+        if (currentStepIndex > 0) {
             setCurrentStepIndex(prev => prev - 1);
         } else {
             router.back();
@@ -140,7 +202,6 @@ export function useCreateGymPage() {
     const handleSubmit = async () => {
         if (!validateStep('info')) {
             setCurrentStepIndex(0);
-            setIsPreviewing(false);
             return;
         }
 
@@ -178,6 +239,10 @@ export function useCreateGymPage() {
             const result = await GymService.createGym(finalData);
             if (result.error) throw result.error;
 
+            if (userProfile?.id) {
+                await GymDraftService.deleteDraft(userProfile.id, activeDraftId.current);
+            }
+
             if (Platform.OS === 'web') {
                 window.alert('Gym Profile Published!');
                 router.replace('/my-gyms');
@@ -194,75 +259,73 @@ export function useCreateGymPage() {
         }
     };
 
-    const getPreviewData = (): GymProfile => {
-        return {
-            id: 'preview-id',
-            name: formData.name || 'Your Gym Name',
-            location: formData.location || 'Location Address',
-            rating: 5.0,
-            imageUrl: formData.headerUrl || '',
-            headerUrl: formData.headerUrl || '',
-            logoUrl: formData.logoUrl || '',
-            distance: '0 mi',
-            tags: ['Gym'],
-            followers: '0',
-            classesCount: 0,
-            access: formData.hours || 'Standard Hours',
-            about: formData.about || 'Gym overview and mission statement.',
-            gallery: formData.gallery || [],
-            pricing: (formData.pricing || []).map((p, i) => ({
-                id: String(i + 1),
-                title: p.name,
-                price: p.price.startsWith('$') ? p.price : `$${p.price}`,
-                period: p.period,
-                features: [],
-                isPopular: false,
-            })),
-            classes: [],
-            owner: {
-                id: userProfile?.id || 'owner-id',
-                name: userProfile?.name || 'You (Owner)',
-                avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
-            },
-            trainers: (formData.trainers || []).map((t, i) => ({
-                id: i + 1,
-                name: t,
-                specialty: 'Trainer',
-                avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
-            })),
-            events: (formData.events || []).map((e, i) => ({
-                id: `e-${i}`,
-                title: e.title || 'Event',
-                date: e.date || 'Coming Soon',
-                imageUrl: '',
-            })),
-            contact: {
-                phone: formData.contactPhone || '',
-                email: formData.contactEmail || '',
-                website: formData.website || '',
-                instagram: formData.instagram || '',
-                facebook: formData.facebook || '',
-            },
-            faqs: (formData.faqs || []).map((f, i) => ({
-                id: `faq-${i}`,
-                question: f.question || '',
-                answer: f.answer || '',
-            })),
-            amenities: (formData.amenities || []).map((a, i) => ({
-                id: `amenity-${i}`,
-                name: a,
-                icon: 'dumbbell.fill',
-            })),
-            equipment: formData.equipment || [],
-        };
+    const discardDraft = async () => {
+        if (userProfile?.id) {
+            await GymDraftService.deleteDraft(userProfile.id, activeDraftId.current);
+            setIsDraftSaved(false);
+        }
+    };
+
+    const addPlan = (plan: { name: string; price: string; period: string; currency?: string; features?: string[] }) => {
+        setFormData(prev => ({
+            ...prev,
+            pricing: [...(prev.pricing || []), plan],
+        }));
+    };
+
+    const removePlan = (index: number) => {
+        setFormData(prev => ({
+            ...prev,
+            pricing: (prev.pricing || []).filter((_, i) => i !== index),
+        }));
+    };
+
+    const updatePlan = (index: number, plan: any) => {
+        setFormData(prev => ({
+            ...prev,
+            pricing: (prev.pricing || []).map((p, i) => (i === index ? plan : p)),
+        }));
+    };
+
+    const addTrainer = (trainer: { name: string; role: string; avatar?: string }) => {
+        setFormData(prev => ({
+            ...prev,
+            trainers: [...(prev.trainers || []), trainer as any],
+        }));
+    };
+
+    const removeTrainer = (index: number) => {
+        setFormData(prev => ({
+            ...prev,
+            trainers: (prev.trainers || []).filter((_, i) => i !== index),
+        }));
+    };
+
+    const addFaq = (faq: { question: string; answer: string }) => {
+        setFormData(prev => ({
+            ...prev,
+            faqs: [...(prev.faqs || []), faq],
+        }));
+    };
+
+    const removeFaq = (index: number) => {
+        setFormData(prev => ({
+            ...prev,
+            faqs: (prev.faqs || []).filter((_, i) => i !== index),
+        }));
+    };
+
+    const updateFaq = (index: number, faq: { question: string; answer: string }) => {
+        setFormData(prev => ({
+            ...prev,
+            faqs: (prev.faqs || []).map((f, i) => (i === index ? faq : f)),
+        }));
     };
 
     return {
         currentStepIndex,
         currentStep,
         isLastStep,
-        isPreviewing,
-        setIsPreviewing,
         isLoading,
         formData,
         errors,
@@ -271,6 +334,15 @@ export function useCreateGymPage() {
         handleNext,
         handleBack,
         handleSubmit,
-        getPreviewData,
+        addPlan,
+        removePlan,
+        updatePlan,
+        addTrainer,
+        removeTrainer,
+        addFaq,
+        removeFaq,
+        updateFaq,
+        isDraftSaved,
+        discardDraft,
     };
 }

@@ -244,7 +244,11 @@ export const ProfileService = {
         const users = (data || []).map((p: any) => ({
             id: p.id,
             name: p.full_name || p.username || 'User',
+            username: p.username || '',
+            full_name: p.full_name || '',
             avatar: p.avatar_url || '',
+            avatar_url: p.avatar_url || '',
+            isVerified: p.is_verified ?? false,
             followersCount: extractCount(p.followers),
             isTrainer: false,
             mutualCount: 0

@@ -1,4 +1,5 @@
 import { IconSymbol } from '@/elements/icon-symbol';
+import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -87,11 +88,14 @@ export function GymHeader({
                     {isOwner && onEdit && (
                         <TouchableOpacity
                             onPress={onEdit}
-                            style={styles.iconButton}
+                            style={styles.editButton}
                             activeOpacity={0.7}
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         >
-                            <IconSymbol name="pencil" size={17} color={iconColor} />
+                            <IconSymbol name="pencil" size={15} color={iconColor} />
+                            <ThemedText style={styles.editButtonText}>
+                                Edit Gym Profile
+                            </ThemedText>
                         </TouchableOpacity>
                     )}
 
@@ -174,6 +178,23 @@ const styles = StyleSheet.create({
         borderColor: 'rgba(255,255,255,0.18)',
         justifyContent: 'center',
         alignItems: 'center',
+    },
+    editButton: {
+        height: 40,
+        paddingHorizontal: 14,
+        borderRadius: 20,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.18)',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+    },
+    editButtonText: {
+        color: '#FFFFFF',
+        fontSize: 13,
+        fontWeight: '700',
     },
 });
 

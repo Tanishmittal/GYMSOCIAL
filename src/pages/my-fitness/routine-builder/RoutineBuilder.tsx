@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Image } from 'expo-image';
 import { ExerciseMedia } from '@/components/ExerciseMedia';
 import { ExerciseLibrary } from '../exercise-library/ExerciseLibrary';
 import { IconSymbol } from '@/elements/icon-symbol';
@@ -535,7 +534,7 @@ export function RoutineBuilder({ visible, onClose, userId, onSuccess }: RoutineB
                                         <IconSymbol name="dumbbell.fill" size={28} color={secondaryText} />
                                         <ThemedText style={[styles.emptyTitle, { color: textColor }]}>No Exercises on Day {activeDay.day_number}</ThemedText>
                                         <ThemedText style={[styles.emptySub, { color: secondaryText }]}>
-                                            Tap "+ Add Exercises" to browse movements with GIFs and target sets.
+                                            Tap &quot;+ Add Exercises&quot; to browse movements with GIFs and target sets.
                                         </ThemedText>
                                     </View>
                                 ) : (

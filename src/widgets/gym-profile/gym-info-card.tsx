@@ -295,26 +295,7 @@ export function GymInfoCard({
 
 
             {/* 5. PRIMARY ACTION ROW (WIDTH ACCORDING TO CONTENT) */}
-            {isOwner ? (
-                <View style={styles.primaryActionRow}>
-                    <TouchableOpacity
-                        onPress={onPressEdit}
-                        activeOpacity={0.8}
-                        style={[
-                            styles.manageBtn,
-                            {
-                                backgroundColor: isDark ? '#1C1C20' : '#F2F2F7',
-                                borderColor: isDark ? 'rgba(255,255,255,0.1)' : border,
-                            },
-                        ]}
-                    >
-                        <IconSymbol name="pencil" size={14} color={primaryColor} />
-                        <ThemedText style={[styles.manageBtnText, { color: primaryColor }]}>
-                            Edit Gym Profile
-                        </ThemedText>
-                    </TouchableOpacity>
-                </View>
-            ) : (
+            {!isOwner && (
                 <View style={styles.primaryActionRow}>
                     <TouchableOpacity
                         onPress={onPressFollow}
@@ -583,21 +564,6 @@ const styles = StyleSheet.create({
         alignSelf: 'flex-start',
     },
     joinBtnText: {
-        fontSize: 13.5,
-        fontWeight: '800',
-    },
-    manageBtn: {
-        height: 42,
-        paddingHorizontal: 20,
-        borderRadius: 21,
-        borderWidth: 1.5,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 8,
-        alignSelf: 'flex-start',
-    },
-    manageBtnText: {
         fontSize: 13.5,
         fontWeight: '800',
     },

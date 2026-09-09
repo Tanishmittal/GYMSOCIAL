@@ -70,7 +70,7 @@ export function CreatorHubSidebar() {
 
     return (
         <Animated.View
-            entering={SlideInLeft.springify().damping(18).stiffness(140)}
+            entering={SlideInLeft.duration(280)}
             exiting={SlideOutLeft.duration(200)}
             style={[
                 styles.sidebarContainer,

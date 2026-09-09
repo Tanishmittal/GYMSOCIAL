@@ -43,3 +43,4 @@
 - **Preserve Working Logic:** When refactoring, ensure existing features (like Expo Router navigation or existing hooks) remain intact.
 - **Explicit Git Permissions:** Never run `git push` or create unrequested commits without explicit user approval. Always show the diff and confirm before pushing to any remote branches.
 - **Concise & Actionable Output:** Keep explanations clear and link directly to affected files.
+- **Minimize Shell Commands & Avoid Permission Fatigue:** Never use terminal/shell commands (`run_command`, inline `node -e`, `powershell`) to inspect files, images, or metadata when native agent tools (`view_file`, `grep_search`, `find_by_name`, `list_dir`) can do so without prompting. Reserve terminal commands strictly for essential operations (e.g. running tests, type-checking, or dev server commands).

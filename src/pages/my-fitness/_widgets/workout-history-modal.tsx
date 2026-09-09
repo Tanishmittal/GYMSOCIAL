@@ -155,7 +155,7 @@ export function WorkoutHistoryModal({ visible, onClose, userId }: WorkoutHistory
                                             )}
                                             {session.notes && (
                                                 <ThemedText style={styles.notesText} numberOfLines={2}>
-                                                    "{session.notes}"
+                                                    {`"${session.notes}"`}
                                                 </ThemedText>
                                             )}
                                         </View>

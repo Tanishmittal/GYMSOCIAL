@@ -4,10 +4,11 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import Animated, {
+  Easing,
   interpolate,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -98,13 +99,12 @@ function AppLayoutContent() {
   const backgroundColor = useThemeColor({}, 'background');
   const borderColor = useThemeColor({}, 'border');
 
-  const pushDistance = isDesktop ? 380 : Math.min(width * 0.80, 340);
+  const pushDistance = isDesktop ? 380 : Math.min(width * 0.80, 320);
 
   useEffect(() => {
-    progress.value = withSpring(isHubOpen ? 1 : 0, {
-      damping: 18,
-      stiffness: 140,
-      mass: 0.8,
+    progress.value = withTiming(isHubOpen ? 1 : 0, {
+      duration: 280,
+      easing: Easing.out(Easing.cubic),
     });
   }, [isHubOpen]);
 
@@ -117,7 +117,7 @@ function AppLayoutContent() {
     const scale = interpolate(
       progress.value,
       [0, 1],
-      [1, 1]
+      [1, 0.95]
     );
     const rotateY = `${interpolate(progress.value, [0, 1], [0, -15])}deg`;
     const borderRadius = interpolate(progress.value, [0, 1], [0, 24]);
@@ -182,12 +182,12 @@ function AppLayoutContent() {
             activeOpacity={0.92}
             onPress={() => setHubOpen(false)}
           >
-            <View style={{ flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.40)', justifyContent: 'center', paddingLeft: 14 }}>
+            <View style={{ flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.08)', justifyContent: 'center', paddingLeft: 14 }}>
               <View style={{
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 6,
-                backgroundColor: 'rgba(255, 255, 255, 0.20)',
+                backgroundColor: 'rgba(255, 255, 255, 0.29)',
                 paddingVertical: 8,
                 paddingHorizontal: 12,
                 borderRadius: 20,
