@@ -2,14 +2,19 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import * as Haptics from 'expo-haptics';
-import React from 'react';
+import { useNavigation, useRouter } from 'expo-router';
 import { Platform, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
-    const insets = useSafeAreaInsets();
+export function TabBar(props: any) {
+    const { state, descriptors } = props;
+    const safeInsets = useSafeAreaInsets();
+    const insets = props.insets || safeInsets;
+    const router = useRouter();
+    const navHook = useNavigation<any>();
+    const navigation = props.navigation || navHook;
+
     const isDark = useColorScheme() === 'dark';
     const inactiveColor = useThemeColor({}, 'tabIconDefault');
     const backgroundColor = useThemeColor({}, 'card');
@@ -18,7 +23,7 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
     if (Platform.OS === 'web') return null;
 
     // Filter out hidden routes (e.g. href: null or post)
-    const visibleRoutes = state.routes.filter((route) => {
+    const visibleRoutes = state.routes.filter((route: any) => {
         const { options } = descriptors[route.key];
         const href = (options as Record<string, any>)?.href;
         return href !== null && route.name !== 'post';
@@ -39,22 +44,40 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
             ]}
         >
             <View style={styles.dockContainer}>
-                {visibleRoutes.map((route) => {
+                {visibleRoutes.map((route: any) => {
                     const { options } = descriptors[route.key];
                     const isFocused = state.routes[state.index]?.key === route.key;
 
                     const onPress = () => {
                         if (Platform.OS !== 'web') {
-                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
                         }
-                        const event = navigation.emit({
-                            type: 'tabPress',
-                            target: route.key,
-                            canPreventDefault: true,
-                        });
 
-                        if (!isFocused && !event.defaultPrevented) {
-                            navigation.navigate(route.name);
+                        let defaultPrevented = false;
+                        if (navigation?.emit) {
+                            const event = navigation.emit({
+                                type: 'tabPress',
+                                target: route.key,
+                                canPreventDefault: true,
+                            });
+                            defaultPrevented = !!event?.defaultPrevented;
+                        } else if (props.emitter?.emit) {
+                            const event = props.emitter.emit({
+                                type: 'tabPress',
+                                target: route.key,
+                                canPreventDefault: true,
+                            });
+                            defaultPrevented = !!event?.defaultPrevented;
+                        }
+
+                        if (!isFocused && !defaultPrevented) {
+                            if (props.navigateToTab) {
+                                props.navigateToTab(route.key);
+                            } else if (navigation?.navigate) {
+                                navigation.navigate(route.name);
+                            } else {
+                                router.navigate(`/(tabs)/${route.name === 'index' ? '' : route.name}` as any);
+                            }
                         }
                     };
 

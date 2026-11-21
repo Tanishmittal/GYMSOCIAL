@@ -1,5 +1,6 @@
-import { PostPage } from '@/pages/post';
+import { Redirect } from 'expo-router';
+import React from 'react';
 
 export default function PostRoute() {
-    return <PostPage />;
+    return <Redirect href="/create-post" />;
 }

@@ -13,6 +13,7 @@ import Animated, {
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { GlobalErrorBoundaryComponent } from '@/components/ErrorBoundary';
+import { UpdateBanner } from '@/components/UpdateBanner';
 import { ThemedText } from '@/elements/themed-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
@@ -164,6 +165,7 @@ function AppLayoutContent() {
             }}
           />
           <Stack.Screen name="gym/[id]" options={{ headerShown: false, presentation: 'card' }} />
+          <Stack.Screen name="create-post" options={{ presentation: 'modal', headerShown: false }} />
           <Stack.Screen name="create-gym" options={{ presentation: 'modal', headerShown: false }} />
           <Stack.Screen name="book-gym" options={{ presentation: 'modal', headerShown: false }} />
           <Stack.Screen name="log-workout" options={{ presentation: 'modal', headerShown: false }} />
@@ -223,6 +225,7 @@ export default function RootLayout() {
             <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
               <GlobalErrorBoundaryComponent>
                 <AppLayoutContent />
+                <UpdateBanner />
               </GlobalErrorBoundaryComponent>
               <StatusBar style="dark" />
             </ThemeProvider>
