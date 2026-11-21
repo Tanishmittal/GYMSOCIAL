@@ -50,6 +50,11 @@ supabase/.temp/
 scratch/
 scratch*
 preview_assets/
+temp_video_frames/
+Recording*.mp4
+Screen Recording*.mp4
+tsc_output*.txt
+tsc_final_check.txt
 *.lnk
 *.exe
 ChatGPT Image*

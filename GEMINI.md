@@ -29,7 +29,7 @@
 ---
 
 ## 4. UI/UX & Design Standards
-- **Aesthetic:** Dark-mode first, premium fitness app aesthetic (consistent dark background `#000000`/`#121212`, energetic accents, sleek card borders, and subtle gradients).
+- **Aesthetic:** Light-mode first, premium fitness app aesthetic (consistent Light background `#000000`/`#121212`, energetic accents, sleek card borders, and subtle gradients).
 - **State Completeness:** Every screen/feature must support all 3 vital states:
   1. **Loading State:** Smooth activity indicator or skeleton.
   2. **Empty State:** Helpful illustration or message with a clear CTA.
