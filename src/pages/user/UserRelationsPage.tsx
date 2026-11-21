@@ -56,7 +56,7 @@ export function UserRelationsPage() {
                                 No {activeTab} found.
                             </ThemedText>
                         </View>
-                    ) : null
+                    ) : undefined
                 }
             />
         </ThemedView>

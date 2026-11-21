@@ -2,7 +2,6 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import * as Haptics from 'expo-haptics';
-import React from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 const FILTER_ICONS: Record<string, string> = {
@@ -28,7 +27,7 @@ export function FilterChips({ filters, activeFilter, onSelect }: FilterChipsProp
 
     const handleSelect = (filter: string) => {
         if (filter !== activeFilter && Platform.OS !== 'web') {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
         }
         onSelect(filter);
     };

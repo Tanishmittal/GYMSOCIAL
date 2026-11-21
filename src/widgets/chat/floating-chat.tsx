@@ -36,7 +36,7 @@ export function FloatingChat() {
     const [selectedImage, setSelectedImage] = useState<string | null>(null);
     const [isUploading, setIsUploading] = useState(false);
     const [viewerImage, setViewerImage] = useState<string | null>(null);
-    const scrollViewRef = useRef<ScrollView>(null);
+    const scrollViewRef = useRef<any>(null);
 
     // Theme colors
     const primaryColor = useThemeColor({}, 'primary');

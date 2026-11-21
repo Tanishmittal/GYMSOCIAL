@@ -5,7 +5,7 @@ import { PeopleTab } from '@/widgets/gym-profile/people-tab';
 import { ReviewsSection } from '@/widgets/gym-profile/reviews-section';
 import * as Haptics from 'expo-haptics';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 const SUB_TABS = ['People', 'Reviews'] as const;
@@ -35,7 +35,7 @@ export function CommunityTab({
     onApproveRequest,
     onRejectRequest,
     onRemoveMember,
-    }: CommunityTabProps) {
+}: CommunityTabProps) {
     const [subTab, setSubTab] = useState<CommunitySubTab>('People');
 
     const primaryColor = useThemeColor({}, 'primary');
@@ -46,7 +46,7 @@ export function CommunityTab({
 
     const handleSubTabChange = (t: CommunitySubTab) => {
         if (Platform.OS !== 'web') {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
         }
         setSubTab(t);
     };

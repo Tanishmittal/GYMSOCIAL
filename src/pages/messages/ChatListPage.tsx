@@ -45,7 +45,7 @@ export function ChatListPage() {
     const backgroundLayer = (
         <View
             style={[
-                StyleSheet.absoluteFillObject,
+                StyleSheet.absoluteFill,
                 { backgroundColor: isDark ? '#000000' : '#FFFFFF' },
             ]}
         />

@@ -69,7 +69,7 @@ function DesktopHeader() {
                 <TouchableOpacity
                     style={styles.iconButton}
                     onPress={() => {
-                        router.push('/(tabs)/post');
+                        router.push('/create-post');
                     }}
                     accessibilityLabel="Create Post"
                     accessibilityRole="button"
@@ -174,7 +174,7 @@ function MobileHeader() {
                     hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                     onPress={() => {
                         triggerHaptic();
-                        router.push('/(tabs)/post');
+                        router.push('/create-post');
                     }}
                     accessibilityLabel="Create Post"
                     accessibilityRole="button"

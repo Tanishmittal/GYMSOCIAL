@@ -46,7 +46,7 @@ export function ChatDetailPage() {
     } = useChatDetailPage();
 
     const insets = useSafeAreaInsets();
-    const scrollViewRef = useRef<ScrollView>(null);
+    const scrollViewRef = useRef<any>(null);
 
     const primaryColor = useThemeColor({}, 'primary');
     const accentColor = useThemeColor({}, 'accent');

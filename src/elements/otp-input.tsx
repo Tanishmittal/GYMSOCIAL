@@ -9,7 +9,7 @@ interface OTPInputProps {
 
 export function OTPInput({ length = 6, onComplete }: OTPInputProps) {
     const [otp, setOtp] = useState<string[]>(new Array(length).fill(''));
-    const inputs = useRef<(TextInput | null)[]>([]);
+    const inputs = useRef<any[]>([]);
 
     const textColor = useThemeColor({}, 'text');
     const borderColor = useThemeColor({}, 'border');

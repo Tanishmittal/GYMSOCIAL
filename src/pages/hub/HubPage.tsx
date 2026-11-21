@@ -3,7 +3,6 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import React from 'react';
 import {
     ActivityIndicator,
     Alert,
@@ -228,7 +227,7 @@ export function HubPage() {
                             icon="plus.circle.fill"
                             title="Create Post / Story"
                             subtitle="Share updates with your fitness community"
-                            onPress={() => handleNavigate('/(tabs)/post')}
+                            onPress={() => handleNavigate('/create-post')}
                         />
 
                         <HubTile
@@ -254,11 +253,11 @@ export function HubPage() {
 
 const styles = StyleSheet.create({
     overlay: {
-        ...StyleSheet.absoluteFillObject,
+        ...StyleSheet.absoluteFill,
         zIndex: 9999,
     },
     backdrop: {
-        ...StyleSheet.absoluteFillObject,
+        ...StyleSheet.absoluteFill,
         backgroundColor: 'rgba(0, 0, 0, 0.55)',
     },
     floatingSidebar: {

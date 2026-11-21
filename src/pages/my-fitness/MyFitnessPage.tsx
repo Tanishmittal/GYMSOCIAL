@@ -132,7 +132,16 @@ export function MyFitnessPage() {
     return (
         <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true}>
             <View style={{ flex: 1 }}>
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+                <ScrollView
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={[
+                        styles.scrollContent,
+                        {
+                            paddingTop: Math.max(insets.top, 16) + 8,
+                            paddingBottom: Math.max(insets.bottom, 16) + 80,
+                        },
+                    ]}
+                >
                     {/* Header with Live Streak Badge */}
                     <View style={styles.header}>
                         <View style={{ flex: 1 }}>
@@ -425,10 +434,8 @@ export function MyFitnessPage() {
 
 const styles = StyleSheet.create({
     scrollContent: {
-        padding: 16,
-        paddingTop: 8,
+        paddingHorizontal: 16,
         gap: 16,
-        paddingBottom: 96,
     },
     header: {
         flexDirection: 'row',

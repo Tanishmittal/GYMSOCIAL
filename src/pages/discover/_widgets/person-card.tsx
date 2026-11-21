@@ -4,7 +4,6 @@ import { useThemeColor } from '@/hooks/use-theme-color';
 import { useAuth } from '@/services/auth-context';
 import { Profile } from '@/types';
 import * as Haptics from 'expo-haptics';
-import React from 'react';
 import { Platform, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 interface PersonCardProps {
@@ -31,7 +30,7 @@ export function PersonCard({ person, fullWidth, isFollowing = false, onToggleFol
         if (!currentUserId || isSelf) return;
 
         if (Platform.OS !== 'web') {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
         }
 
         onToggleFollow?.(person.id);

@@ -1,4 +1,5 @@
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { useAuth } from '@/services/auth-context';
 import { useRouter } from 'expo-router';
 import React from 'react';
 import {
@@ -60,6 +61,7 @@ export function UserIdentity({
     subtitleStyle,
 }: UserIdentityProps) {
     const router = useRouter();
+    const { user: authUser } = useAuth();
     const secondaryColor = useThemeColor({}, 'secondary');
     const primaryColor = useThemeColor({}, 'primary');
     const cardBg = useThemeColor({}, 'card');
@@ -76,6 +78,12 @@ export function UserIdentity({
         }
 
         if (!user.id) return;
+
+        // If clicking on self anywhere in the app, navigate directly to own Profile tab
+        if (authUser?.id && user.id === authUser.id) {
+            router.push('/(tabs)/profile');
+            return;
+        }
 
         if (user.isGym) {
             router.push({ pathname: '/gym/[id]', params: { id: user.id } });

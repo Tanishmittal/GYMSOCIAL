@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
     },
     gridOverlay: {
-        ...StyleSheet.absoluteFillObject,
+        ...StyleSheet.absoluteFill,
         backgroundColor: '#FFFFFF',
     },
     gridLineV: {

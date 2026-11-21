@@ -67,8 +67,8 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
     const bgColor = useThemeColor({}, 'background');
     const textColor = useThemeColor({}, 'text');
 
-    const equipButtonRef = useRef<View>(null);
-    const muscleButtonRef = useRef<View>(null);
+    const equipButtonRef = useRef<any>(null);
+    const muscleButtonRef = useRef<any>(null);
     const [activeDropdown, setActiveDropdown] = useState<'equipment' | 'muscle' | null>(null);
     const [popoverPos, setPopoverPos] = useState<{ top: number; left: number }>({ top: 220, left: 16 });
 
@@ -140,7 +140,7 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
             setActiveDropdown(null);
             return;
         }
-        equipButtonRef.current?.measureInWindow((x, y, width, height) => {
+        equipButtonRef.current?.measureInWindow((x: number, y: number, width: number, height: number) => {
             if (y && height) {
                 setPopoverPos({
                     top: y + height + 6,
@@ -156,7 +156,7 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
             setActiveDropdown(null);
             return;
         }
-        muscleButtonRef.current?.measureInWindow((x, y, width, height) => {
+        muscleButtonRef.current?.measureInWindow((x: number, y: number, width: number, height: number) => {
             if (y && height) {
                 setPopoverPos({
                     top: y + height + 6,

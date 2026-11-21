@@ -5,12 +5,14 @@ import { ScreenHeader } from '@/widgets/headers';
 import { PersonalRecords } from '@/widgets/profile/personal-records';
 import { ProfileInfo } from '@/widgets/profile/profile-info';
 import { PostGrid } from '@/widgets/shared/post-grid';
+import { useRouter } from 'expo-router';
 import React from 'react';
 import { ActivityIndicator, Alert, Platform, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useUserProfilePage } from './useUserProfilePage';
 
 export function UserProfilePage() {
-    const { id, userData, loading, isFollowing, handleFollow, handleMessage } = useUserProfilePage();
+    const router = useRouter();
+    const { id, userData, loading, isFollowing, isOwner, handleFollow, handleMessage } = useUserProfilePage();
     const { width } = useWindowDimensions();
     const isLargeScreen = width >= 1024;
     const accentColor = useThemeColor({}, 'accent');
@@ -64,8 +66,9 @@ export function UserProfilePage() {
             >
                 <ProfileInfo
                     user={userData}
-                    isOwner={false}
+                    isOwner={isOwner}
                     isFollowing={isFollowing}
+                    onEditProfile={() => router.push('/edit-profile')}
                     onFollow={handleFollow}
                     onMessage={handleMessage}
                 />

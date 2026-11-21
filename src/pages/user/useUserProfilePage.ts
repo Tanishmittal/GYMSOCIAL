@@ -1,3 +1,4 @@
+import { useAuth } from '@/services/auth-context';
 import { ProfileService } from '@/services/profile.service';
 import { SocialService } from '@/services/social.service';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -7,6 +8,8 @@ export function useUserProfilePage() {
     const { id } = useLocalSearchParams();
     const targetUserId = (Array.isArray(id) ? id[0] : id) || '';
     const router = useRouter();
+    const { user: authUser } = useAuth();
+    const isOwner = Boolean(authUser?.id && authUser.id === targetUserId);
     const [userData, setUserData] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [isFollowing, setIsFollowing] = useState(false);
@@ -67,6 +70,7 @@ export function useUserProfilePage() {
         userData,
         loading,
         isFollowing,
+        isOwner,
         handleFollow,
         handleMessage: () => router.push({ pathname: '/messages/[id]', params: { id: targetUserId } }),
     };

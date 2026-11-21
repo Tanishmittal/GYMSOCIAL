@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
         justifyContent: 'flex-end',
     },
     mockGraphLines: {
-        ...StyleSheet.absoluteFillObject,
+        ...StyleSheet.absoluteFill,
         justifyContent: 'space-between',
     },
     graphLine: {
