@@ -18,18 +18,16 @@ import {
     Text,
     TextInput,
     TouchableOpacity,
-    TouchableWithoutFeedback,
     View,
 } from 'react-native';
 import Animated, {
     Extrapolation,
     FadeIn,
     FadeInDown,
-    FadeInUp,
     interpolate,
     useAnimatedStyle,
     useSharedValue,
-    withSpring,
+    withSpring
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLoginPage } from './useLoginPage';
@@ -66,8 +64,8 @@ export function LoginPage({ onClose, initialMode }: { onClose?: () => void; init
     const [showPassword, setShowPassword] = useState(false);
     const [focusedField, setFocusedField] = useState<'email' | 'password' | null>(null);
 
-    const emailInputRef = React.useRef<TextInput>(null);
-    const passwordInputRef = React.useRef<TextInput>(null);
+    const emailInputRef = React.useRef<any>(null);
+    const passwordInputRef = React.useRef<any>(null);
 
     const triggerHaptic = () => {
         try {
@@ -127,35 +125,27 @@ export function LoginPage({ onClose, initialMode }: { onClose?: () => void; init
         handleAuth();
     };
 
-    const showBackButton = Boolean(onClose || (!isWeb && router.canGoBack()));
+    const showBackButton = Boolean(onClose || router.canGoBack());
 
     return (
-        <View style={[isWeb ? styles.webOverlay : styles.container, { backgroundColor: isWeb ? 'rgba(0,0,0,0.6)' : bgColor }]}>
-            {isWeb && (
-                <TouchableWithoutFeedback onPress={handleClose}>
-                    <View style={styles.backdrop} />
-                </TouchableWithoutFeedback>
-            )}
-
+        <View style={[styles.container, { backgroundColor: bgColor }]}>
             {/* Subtle luxury ambient glow at top */}
-            {!isWeb && (
-                <LinearGradient
-                    colors={
-                        isDark
-                            ? ['rgba(255, 107, 0, 0.08)', 'rgba(255, 255, 255, 0.02)', 'transparent']
-                            : ['rgba(255, 107, 0, 0.05)', 'rgba(0, 0, 0, 0.02)', 'transparent']
-                    }
-                    style={styles.ambientGlow}
-                    pointerEvents="none"
-                />
-            )}
+            <LinearGradient
+                colors={
+                    isDark
+                        ? ['rgba(255, 107, 0, 0.08)', 'rgba(255, 255, 255, 0.02)', 'transparent']
+                        : ['rgba(255, 107, 0, 0.05)', 'rgba(0, 0, 0, 0.02)', 'transparent']
+                }
+                style={styles.ambientGlow}
+                pointerEvents="none"
+            />
 
             {/* Back / Close button */}
             {showBackButton && (
                 <View
                     style={[
                         styles.navHeader,
-                        isWeb ? { top: 24, right: 24 } : { top: Math.max(insets.top, 14), left: 20 },
+                        { top: Math.max(insets.top, 14), left: 20 },
                     ]}
                 >
                     <TouchableOpacity
@@ -171,8 +161,8 @@ export function LoginPage({ onClose, initialMode }: { onClose?: () => void; init
                         activeOpacity={0.7}
                     >
                         <Ionicons
-                            name={isWeb ? 'close' : onClose ? 'close' : 'chevron-back'}
-                            size={20}
+                            name={onClose ? 'close' : 'chevron-back'}
+                            size={22}
                             color={textColor}
                         />
                     </TouchableOpacity>
@@ -184,11 +174,8 @@ export function LoginPage({ onClose, initialMode }: { onClose?: () => void; init
                 style={styles.keyboardView}
             >
                 <Animated.View
-                    entering={isWeb ? FadeInUp.duration(300) : FadeIn.duration(400)}
-                    style={[
-                        isWeb ? styles.webModalCard : styles.content,
-                        { backgroundColor: isWeb ? cardBg : 'transparent' },
-                    ]}
+                    entering={FadeIn.duration(400)}
+                    style={styles.content}
                 >
                     <ScrollView
                         contentContainerStyle={[
@@ -214,20 +201,6 @@ export function LoginPage({ onClose, initialMode }: { onClose?: () => void; init
                                 ]}
                             >
                                 <GymSocialLogo variant="icon" size={64} />
-                            </View>
-
-                            {/* Club Sub-Tag */}
-                            <View
-                                style={[
-                                    styles.clubTag,
-                                    {
-                                        backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
-                                        borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
-                                    },
-                                ]}
-                            >
-                                <View style={styles.clubDot} />
-                                <Text style={[styles.clubTagText, { color: secondaryColor }]}>GYMSOCIAL CLUB</Text>
                             </View>
 
                             {/* Main Title & Subtitle */}
@@ -316,8 +289,8 @@ export function LoginPage({ onClose, initialMode }: { onClose?: () => void; init
                                                 focusedField === 'email'
                                                     ? textColor
                                                     : isDark
-                                                    ? 'rgba(255,255,255,0.08)'
-                                                    : 'rgba(0,0,0,0.08)',
+                                                        ? 'rgba(255,255,255,0.08)'
+                                                        : 'rgba(0,0,0,0.08)',
                                         },
                                         focusedField === 'email' && styles.inputWrapperFocused,
                                     ]}
@@ -362,8 +335,8 @@ export function LoginPage({ onClose, initialMode }: { onClose?: () => void; init
                                                 focusedField === 'password'
                                                     ? textColor
                                                     : isDark
-                                                    ? 'rgba(255,255,255,0.08)'
-                                                    : 'rgba(0,0,0,0.08)',
+                                                        ? 'rgba(255,255,255,0.08)'
+                                                        : 'rgba(0,0,0,0.08)',
                                         },
                                         focusedField === 'password' && styles.inputWrapperFocused,
                                     ]}
@@ -560,15 +533,6 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
     },
-    webOverlay: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-        zIndex: 1000,
-    },
-    backdrop: {
-        ...StyleSheet.absoluteFillObject,
-    },
     ambientGlow: {
         position: 'absolute',
         top: 0,
@@ -583,19 +547,6 @@ const styles = StyleSheet.create({
     content: {
         flex: 1,
         width: '100%',
-    },
-    webModalCard: {
-        width: '92%',
-        maxWidth: 460,
-        borderRadius: 32,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 24 },
-        shadowOpacity: 0.3,
-        shadowRadius: 40,
-        elevation: 14,
-        overflow: 'hidden',
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.08)',
     },
     navHeader: {
         position: 'absolute',

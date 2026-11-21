@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
         padding: 16,
     },
     backdrop: {
-        ...StyleSheet.absoluteFillObject,
+        ...StyleSheet.absoluteFill,
     },
     keyboardView: {
         width: '100%',

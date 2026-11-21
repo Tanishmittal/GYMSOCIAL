@@ -1,5 +1,6 @@
 import { AuthService } from '@/services/auth.service';
 import { supabase } from '@/services/client';
+import { getFriendlyErrorMessage } from '@/utils/error-handler';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
@@ -43,7 +44,7 @@ export function useLoginPage(initialMode?: 'login' | 'signup') {
                 });
 
                 if (signUpError) {
-                    setError(signUpError.message);
+                    setError(getFriendlyErrorMessage(signUpError));
                     return;
                 }
 
@@ -57,11 +58,12 @@ export function useLoginPage(initialMode?: 'login' | 'signup') {
             } else {
                 const { error: authError } = await AuthService.signInWithPassword(email, password);
                 if (authError) {
-                    setError(authError.message);
+                    setError(getFriendlyErrorMessage(authError));
                 }
             }
-        } catch (e: any) {
-            setError(e.message || 'Authentication failed. Please try again.');
+        } catch (e: unknown) {
+            console.error('[Auth Error]', e);
+            setError(getFriendlyErrorMessage(e, 'Authentication failed. Please try again.'));
         } finally {
             setLoading(false);
         }
@@ -70,14 +72,14 @@ export function useLoginPage(initialMode?: 'login' | 'signup') {
     const handleGoogleLogin = async () => {
         setLoading(true);
         const { error } = await AuthService.signInWithGoogle();
-        if (error) setError(error.message);
+        if (error) setError(getFriendlyErrorMessage(error));
         setLoading(false);
     };
 
     const handleAppleLogin = async () => {
         setLoading(true);
         const { error } = await AuthService.signInWithApple();
-        if (error) setError(error.message);
+        if (error) setError(getFriendlyErrorMessage(error));
         setLoading(false);
     };
 
