@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, StyleSheet, StyleProp, ViewStyle, Platform } from 'react-native';
 import { Image, ImageContentFit } from 'expo-image';
-import { Video, ResizeMode } from 'expo-av';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import { IconSymbol } from '@/elements/icon-symbol';
 
 interface ExerciseMediaProps {
@@ -9,7 +9,7 @@ interface ExerciseMediaProps {
     posterUri?: string | null;
     style?: StyleProp<ViewStyle>;
     contentFit?: ImageContentFit;
-    resizeMode?: ResizeMode;
+    resizeMode?: any;
     autoplay?: boolean;
     loop?: boolean;
     muted?: boolean;
@@ -23,12 +23,43 @@ export function isVideoUrl(url?: string | null): boolean {
     return lower.endsWith('.mp4') || lower.endsWith('.webm') || lower.endsWith('.mov') || lower.includes('video-preview');
 }
 
+function NativeExerciseVideo({
+    uri,
+    contentFit,
+    autoplay,
+    loop,
+    muted,
+}: {
+    uri: string;
+    contentFit?: ImageContentFit;
+    autoplay: boolean;
+    loop: boolean;
+    muted: boolean;
+}) {
+    const player = useVideoPlayer(uri, (p) => {
+        p.loop = loop;
+        p.muted = muted;
+        if (autoplay) {
+            p.play();
+        }
+    });
+
+    return (
+        <VideoView
+            player={player}
+            style={StyleSheet.absoluteFill}
+            contentFit={contentFit === 'contain' ? 'contain' : 'cover'}
+            nativeControls={false}
+        />
+    );
+}
+
 export const ExerciseMedia: React.FC<ExerciseMediaProps> = ({
     uri,
     posterUri,
     style,
     contentFit = 'cover',
-    resizeMode = ResizeMode.COVER,
+    resizeMode,
     autoplay = true,
     loop = true,
     muted = true,
@@ -76,16 +107,12 @@ export const ExerciseMedia: React.FC<ExerciseMediaProps> = ({
 
         return (
             <View style={[styles.container, style]}>
-                <Video
-                    source={{ uri }}
-                    style={StyleSheet.absoluteFill}
-                    shouldPlay={autoplay}
-                    isLooping={loop}
-                    isMuted={muted}
-                    resizeMode={resizeMode}
-                    posterSource={finalPoster ? { uri: finalPoster } : undefined}
-                    usePoster={!!finalPoster}
-                    onError={() => setHasError(true)}
+                <NativeExerciseVideo
+                    uri={uri}
+                    contentFit={contentFit}
+                    autoplay={autoplay}
+                    loop={loop}
+                    muted={muted}
                 />
             </View>
         );

@@ -7,7 +7,7 @@ import { useAuth } from '@/services/auth-context';
 import { SocialService } from '@/services/social.service';
 import { Post } from '@/types';
 import { sharePost } from '@/utils/share';
-import { ResizeMode, Video } from 'expo-av';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
@@ -35,6 +35,22 @@ interface PostDetailModalProps {
 }
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+
+function PostVideoPlayer({ uri, style }: { uri: string; style: any }) {
+    const player = useVideoPlayer(uri, (p) => {
+        p.loop = true;
+        p.play();
+    });
+
+    return (
+        <VideoView
+            player={player}
+            style={style}
+            contentFit="contain"
+            nativeControls={false}
+        />
+    );
+}
 
 export function PostDetailModal({ visible, onClose, posts, initialIndex, onPostDeleted }: PostDetailModalProps) {
     if (visible) {
@@ -144,13 +160,9 @@ export function PostDetailModal({ visible, onClose, posts, initialIndex, onPostD
                 {/* Main Media */}
                 <View style={styles.mediaContainer}>
                     {currentPost.videoUrl ? (
-                        <Video
-                            source={{ uri: currentPost.videoUrl }}
+                        <PostVideoPlayer
+                            uri={currentPost.videoUrl}
                             style={styles.mainImage}
-                            resizeMode={ResizeMode.CONTAIN}
-                            shouldPlay
-                            isLooping
-                            useNativeControls={false}
                         />
                     ) : currentPost.imageUrl ? (
                         <Image
@@ -429,7 +441,7 @@ const styles = StyleSheet.create({
         textShadowRadius: 4,
     },
     navOverlay: {
-        ...StyleSheet.absoluteFillObject,
+        ...StyleSheet.absoluteFill,
         flexDirection: 'row',
         zIndex: 10,
     },
