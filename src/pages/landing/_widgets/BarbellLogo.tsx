@@ -1,4 +1,6 @@
 import { ThemedText } from '@/elements/themed-text';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useThemeColor } from '@/hooks/use-theme-color';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -9,6 +11,7 @@ import Animated, { FadeInLeft, FadeInRight, ZoomIn, useAnimatedStyle, useSharedV
  */
 export function BarbellLogo() {
     const breathe = useSharedValue(0);
+    const textColor = useThemeColor({}, 'text');
 
     useEffect(() => {
         breathe.value = withRepeat(
@@ -46,7 +49,7 @@ export function BarbellLogo() {
                 entering={ZoomIn.delay(800).duration(800).springify()}
                 style={styles.brandWrapper}
             >
-                <ThemedText style={styles.gymText}>GYMSOCIAL</ThemedText>
+                <ThemedText style={[styles.gymText, { color: textColor }]}>GYMSOCIAL</ThemedText>
             </Animated.View>
 
             {/* Right Plates - One big, one small */}
@@ -63,9 +66,14 @@ export function BarbellLogo() {
 }
 
 function Plate({ h, w, main }: { h: number; w: number; main?: boolean }) {
+    const isDark = useColorScheme() === 'dark';
+    const colors: [string, string, string] = main
+        ? (isDark ? ['#E4E7EC', '#98A2B3', '#667085'] : ['#475467', '#1D2939', '#475467'])
+        : (isDark ? ['#98A2B3', '#475467', '#344054'] : ['#98A2B3', '#667085', '#98A2B3']);
+
     return (
         <LinearGradient
-            colors={main ? ['#98A2B3', '#475467', '#98A2B3'] : ['#98A2B3', '#475467', '#98A2B3']}
+            colors={colors}
             style={{
                 height: h,
                 width: w,
