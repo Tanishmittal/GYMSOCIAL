@@ -327,7 +327,7 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, style }: PostCa
                     </View>
                 ) : null}
 
-                {/* Grouped Pill Engagement Bar (Reference Style) */}
+                {/* Grouped Pill Engagement Bar (Instagram-style) */}
                 <View style={styles.engagementRow}>
                     {/* Left Combined Pill: Like & Comment Counts */}
                     <View style={[styles.groupedPill, { backgroundColor: badgeBg }]}>
@@ -335,14 +335,18 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, style }: PostCa
                             style={styles.pillActionBtn}
                             onPress={handleLike}
                             activeOpacity={0.7}
+                            accessibilityLabel={liked ? "Unlike" : "Like"}
+                            accessibilityRole="button"
                         >
-                            <ThemedText style={styles.flexEmoji}>
-                                {liked ? "💪" : "👊"}
-                            </ThemedText>
+                            <IconSymbol
+                                name={liked ? "heart.fill" : "heart"}
+                                size={18}
+                                color={liked ? "#FF2D55" : secondaryColor}
+                            />
                             <ThemedText
                                 style={[
                                     styles.pillCountText,
-                                    { color: liked ? primaryColor : secondaryColor },
+                                    { color: liked ? "#FF2D55" : secondaryColor },
                                     liked && { fontWeight: '800' }
                                 ]}
                             >
@@ -356,31 +360,24 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, style }: PostCa
                             style={styles.pillActionBtn}
                             onPress={() => setCommentSheetVisible(true)}
                             activeOpacity={0.7}
+                            accessibilityLabel="Comments"
+                            accessibilityRole="button"
                         >
-                            <IconSymbol name="message.fill" size={15} color={secondaryColor} />
+                            <IconSymbol name="chatbubble" size={17} color={secondaryColor} />
                             <ThemedText style={[styles.pillCountText, { color: secondaryColor }]}>
                                 {post.commentsCount}
                             </ThemedText>
                         </TouchableOpacity>
                     </View>
 
-                    {/* Quick Comment Trigger Pill */}
-                    <TouchableOpacity
-                        style={[styles.quickCommentPill, { backgroundColor: badgeBg }]}
-                        onPress={() => setCommentSheetVisible(true)}
-                        activeOpacity={0.7}
-                    >
-                        <ThemedText style={[styles.quickCommentText, { color: secondaryColor }]} numberOfLines={1}>
-                            Comment...
-                        </ThemedText>
-                    </TouchableOpacity>
-
-                    {/* Circular Action Buttons */}
+                    {/* Circular Action Buttons (Share & Bookmark) */}
                     <View style={styles.iconActionsGroup}>
                         <TouchableOpacity
                             style={[styles.circleActionBtn, { backgroundColor: badgeBg }]}
                             onPress={handleShare}
                             activeOpacity={0.7}
+                            accessibilityLabel="Share"
+                            accessibilityRole="button"
                         >
                             <IconSymbol name="share.fill" size={15} color={secondaryColor} />
                         </TouchableOpacity>
@@ -388,6 +385,8 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, style }: PostCa
                             style={[styles.circleActionBtn, { backgroundColor: badgeBg }]}
                             onPress={handleSavePost}
                             activeOpacity={0.7}
+                            accessibilityLabel={saved ? "Unsave" : "Save"}
+                            accessibilityRole="button"
                         >
                             <IconSymbol
                                 name={saved ? "bookmark.fill" : "bookmark"}
@@ -548,8 +547,8 @@ const styles = StyleSheet.create({
     engagementRow: {
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'space-between',
         marginTop: 12,
-        gap: 8,
     },
     groupedPill: {
         flexDirection: 'row',

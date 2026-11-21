@@ -38,7 +38,7 @@ export function CommentSheet({ isVisible, onClose, postTitle, postId, currentUse
     const [posting, setPosting] = useState(false);
     const [replyingTo, setReplyingTo] = useState<{ id: string, name: string } | null>(null);
     const [expandedThreads, setExpandedThreads] = useState<Set<string>>(new Set());
-    const inputRef = React.useRef<TextInput>(null);
+    const inputRef = React.useRef<any>(null);
 
     const cardBg = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
@@ -473,7 +473,7 @@ const styles = StyleSheet.create({
         justifyContent: 'flex-end',
     },
     backdrop: {
-        ...StyleSheet.absoluteFillObject,
+        ...StyleSheet.absoluteFill,
         backgroundColor: 'rgba(0,0,0,0.5)',
     },
     sheetContainer: {

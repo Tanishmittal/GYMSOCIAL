@@ -84,7 +84,7 @@ export function StoryCircle({
                     <LinearGradient
                         colors={['rgba(0,0,0,0.1)', 'transparent', 'rgba(0,0,0,0.85)']}
                         locations={[0, 0.4, 1]}
-                        style={StyleSheet.absoluteFillObject}
+                        style={StyleSheet.absoluteFill}
                     />
                     <View
                         style={[
