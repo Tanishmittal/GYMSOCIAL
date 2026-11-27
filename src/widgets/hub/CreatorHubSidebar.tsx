@@ -4,13 +4,14 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useHubPage } from '@/pages/hub/useHubPage';
 import { useAuth } from '@/services/auth-context';
+import { GymService } from '@/services/gym.service';
+import { ProfileService } from '@/services/profile.service';
 import { useNavigation } from '@/ui-state/navigation-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
-    Alert,
     Platform,
     Pressable,
     ScrollView,
@@ -22,6 +23,51 @@ import {
 import Animated, { FadeInDown, SlideInLeft, SlideOutLeft } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+function GymActivityCounts({ gymId }: { gymId: string }) {
+    const secondaryText = useThemeColor({}, 'secondary');
+    const [counts, setCounts] = useState<(number | null | undefined)[]>([undefined, undefined, undefined]);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        const updateCount = (index: number, count: number | null) => {
+            if (controller.signal.aborted) return;
+            setCounts(previous => previous.map((value, i) => i === index ? count : value));
+        };
+        [
+            GymService.getFollowerCount(gymId, controller.signal),
+            GymService.getActiveMemberCount(gymId, controller.signal),
+            GymService.getPendingRequestCount(gymId, controller.signal),
+        ].forEach((request, index) => {
+            void request.then(
+                result => updateCount(index, result.error ? null : result.count ?? 0),
+                () => updateCount(index, null),
+            );
+        });
+        const timer = setTimeout(() => {
+            controller.abort();
+            setCounts(previous => previous.map(value => value ?? null));
+        }, 8000);
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [gymId]);
+
+    if (counts.every(count => count === undefined)) {
+        return <ThemedText style={[styles.gymMetric, { color: secondaryText }]}>Loading stats…</ThemedText>;
+    }
+    if (counts.every(count => count === null)) {
+        return <ThemedText style={[styles.gymMetric, { color: secondaryText }]}>Stats unavailable</ThemedText>;
+    }
+
+    return (
+        <ThemedText style={[styles.gymMetric, { color: secondaryText }]}>
+            {counts[0] ?? '—'} followers · {counts[1] ?? '—'} subscribers
+            {(counts[2] ?? 0) > 0 ? `\n${counts[2]} pending subscription ${counts[2] === 1 ? 'request' : 'requests'}` : ''}
+        </ThemedText>
+    );
+}
+
 export function CreatorHubSidebar() {
     const { isHubOpen, setHubOpen } = useNavigation();
     const router = useRouter();
@@ -29,6 +75,23 @@ export function CreatorHubSidebar() {
     const { width } = useWindowDimensions();
     const isDesktop = width >= 1024;
     const { user } = useAuth();
+    const userId = user?.id;
+    const [identity, setIdentity] = useState<Awaited<ReturnType<typeof ProfileService.getProfileDetails>>['data']>(undefined);
+    const [profileError, setProfileError] = useState(false);
+    const [profileAttempt, setProfileAttempt] = useState(0);
+
+    useEffect(() => {
+        if (!isHubOpen || !userId) return;
+        let active = true;
+        ProfileService.getProfileDetails(userId).then(({ data }) => {
+            if (!active) return;
+            setProfileError(!data);
+            if (data) setIdentity(data);
+        }).catch(() => {
+            if (active) setProfileError(true);
+        });
+        return () => { active = false; };
+    }, [isHubOpen, userId, profileAttempt]);
 
     const cardColor = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
@@ -38,7 +101,8 @@ export function CreatorHubSidebar() {
     const backgroundColor = useThemeColor({}, 'background');
     const badgeBg = useThemeColor({}, 'badgeBg');
 
-    const { hasGyms, gymCount, loading } = useHubPage();
+    const { myGyms, hasGyms, gymCount, loading, gymsError, loadMyGyms } = useHubPage(isHubOpen);
+    const [gymsExpanded, setGymsExpanded] = useState(false);
 
     if (!isHubOpen) return null;
 
@@ -61,10 +125,10 @@ export function CreatorHubSidebar() {
         }, 150);
     };
 
-    const userMeta = user?.user_metadata;
-    const displayName = userMeta?.full_name || userMeta?.name || userMeta?.username || user?.email?.split('@')[0] || 'Creator';
-    const username = userMeta?.username ? `@${userMeta.username}` : '@athlete';
-    const avatarUrl = userMeta?.avatar_url || userMeta?.avatar;
+    const profile = identity?.id === userId ? identity : null;
+    const displayName = profile?.fullName || (profileError || !userId ? 'Profile unavailable' : 'Loading profile…');
+    const username = profile?.username ? `@${profile.username}` : null;
+    const avatarUrl = profile?.avatarUrl;
 
     const sidebarWidth = isDesktop ? 380 : Math.min(width * 0.80, 340);
 
@@ -111,40 +175,44 @@ export function CreatorHubSidebar() {
                 {/* 2. Creator Profile Card */}
                 <Animated.View entering={FadeInDown.delay(60).duration(280)} style={[styles.profileCard, { backgroundColor: cardColor, borderColor }]}>
                     <View style={styles.profileTopRow}>
-                        <Avatar uri={avatarUrl} name={displayName} size={42} />
+                        <TouchableOpacity
+                            style={[styles.avatarFrame, { backgroundColor: badgeBg, borderColor }]}
+                            accessibilityRole="button"
+                            accessibilityLabel="Open your profile"
+                            onPress={() => handleNavigate('/(tabs)/profile')}
+                        >
+                            <Avatar uri={avatarUrl} name={profile?.fullName || 'Profile'} size={48} />
+                        </TouchableOpacity>
                         <View style={styles.profileDetails}>
                             <ThemedText style={[styles.profileName, { color: textColor }]} numberOfLines={1}>
                                 {displayName}
                             </ThemedText>
-                            <ThemedText style={[styles.profileHandle, { color: secondaryText }]} numberOfLines={1}>
+                            {username && <ThemedText style={[styles.profileHandle, { color: secondaryText }]} numberOfLines={1}>
                                 {username}
-                            </ThemedText>
-                        </View>
-                        <View style={[styles.creatorBadge, { backgroundColor: badgeBg }]}>
-                            <IconSymbol name="checkmark.seal.fill" size={12} color={primaryColor} />
-                            <ThemedText style={[styles.creatorBadgeText, { color: primaryColor }]}>CREATOR</ThemedText>
+                            </ThemedText>}
+                            {profileError && userId && (
+                                <Pressable accessibilityRole="button" onPress={() => {
+                                    setProfileError(false);
+                                    setProfileAttempt(attempt => attempt + 1);
+                                }}>
+                                    <ThemedText style={[styles.profileHandle, { color: primaryColor, fontWeight: '700' }]}>Retry profile</ThemedText>
+                                </Pressable>
+                            )}
                         </View>
                     </View>
 
-                    {/* Stats Metric Strip */}
-                    <View style={[styles.metricStrip, { backgroundColor: badgeBg }]}>
-                        <View style={styles.metricItem}>
-                            <ThemedText style={[styles.metricVal, { color: textColor }]}>
-                                {loading ? '...' : gymCount}
-                            </ThemedText>
-                            <ThemedText style={[styles.metricLabel, { color: secondaryText }]}>Gyms</ThemedText>
+                    {profile && (
+                        <View style={[styles.socialStats, { backgroundColor: badgeBg }]}>
+                            <View style={styles.socialStat}>
+                                <ThemedText style={[styles.statValue, { color: textColor }]}>{profile.followersCount.toLocaleString()}</ThemedText>
+                                <ThemedText style={[styles.profileHandle, { color: secondaryText }]}>Followers</ThemedText>
+                            </View>
+                            <View style={[styles.socialStat, styles.socialStatDivider, { borderColor }]}>
+                                <ThemedText style={[styles.statValue, { color: textColor }]}>{profile.followingCount.toLocaleString()}</ThemedText>
+                                <ThemedText style={[styles.profileHandle, { color: secondaryText }]}>Following</ThemedText>
+                            </View>
                         </View>
-                        <View style={[styles.metricDivider, { backgroundColor: borderColor }]} />
-                        <View style={styles.metricItem}>
-                            <ThemedText style={[styles.metricVal, { color: textColor }]}>Verified</ThemedText>
-                            <ThemedText style={[styles.metricLabel, { color: secondaryText }]}>Portal</ThemedText>
-                        </View>
-                        <View style={[styles.metricDivider, { backgroundColor: borderColor }]} />
-                        <View style={styles.metricItem}>
-                            <ThemedText style={[styles.metricVal, { color: textColor }]}>Pro</ThemedText>
-                            <ThemedText style={[styles.metricLabel, { color: secondaryText }]}>Tier</ThemedText>
-                        </View>
-                    </View>
+                    )}
                 </Animated.View>
 
                 {/* 3. Section: Facility Management */}
@@ -157,12 +225,19 @@ export function CreatorHubSidebar() {
                         <View style={[styles.card, { backgroundColor: cardColor, borderColor, justifyContent: 'center', alignItems: 'center', height: 110 }]}>
                             <ActivityIndicator size="small" color={primaryColor} />
                         </View>
+                    ) : gymsError ? (
+                        <Pressable accessibilityRole="button" onPress={loadMyGyms} style={[styles.card, { backgroundColor: cardColor, borderColor }]}>
+                            <ThemedText>Could not load your gyms. Try again</ThemedText>
+                        </Pressable>
                     ) : (
+                        <View style={[styles.facilityPanel, { backgroundColor: cardColor, borderColor }]}>
                         <Pressable
-                            onPress={() => handleNavigate(hasGyms ? '/my-gyms' : '/business/landing')}
+                            accessibilityRole="button"
+                            accessibilityState={hasGyms ? { expanded: gymsExpanded } : undefined}
+                            onPress={hasGyms ? () => setGymsExpanded(expanded => !expanded) : () => handleNavigate('/business/landing')}
                             style={({ pressed }) => [
-                                styles.card,
-                                { backgroundColor: cardColor, borderColor, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }
+                                styles.facilitySummary,
+                                { opacity: pressed ? 0.8 : 1 }
                             ]}
                         >
                             <View style={styles.cardHeaderRow}>
@@ -182,94 +257,53 @@ export function CreatorHubSidebar() {
                             </ThemedText>
                             <ThemedText style={[styles.cardDesc, { color: secondaryText }]}>
                                 {hasGyms
-                                    ? 'Manage profiles, member check-ins, passes & staff.'
-                                    : 'Create public gym profile, list passes & attract local members.'}
+                                    ? 'Manage profiles, subscriber check-ins, passes & staff.'
+                                    : 'Create public gym profile, list passes & attract local subscribers.'}
                             </ThemedText>
 
                             <View style={[styles.cardFooter, { borderTopColor: borderColor }]}>
                                 <ThemedText style={[styles.cardActionText, { color: primaryColor }]}>
-                                    {hasGyms ? 'Open Gym Manager' : 'Register Facility'}
+                                    {hasGyms ? (gymsExpanded ? 'Hide gyms' : 'Show gyms') : 'Register Facility'}
                                 </ThemedText>
-                                <IconSymbol name="chevron.right" size={14} color={secondaryText} />
+                                <IconSymbol name={hasGyms ? (gymsExpanded ? 'chevron.up' : 'chevron.down') : 'chevron.right'} size={14} color={secondaryText} />
                             </View>
                         </Pressable>
+                        {hasGyms && gymsExpanded && (
+                            <View style={[styles.gymList, { borderColor }]}>
+                                {myGyms.map(gym => (
+                                    <Pressable
+                                        key={gym.id}
+                                        accessibilityRole="button"
+                                        onPress={() => handleNavigate(`/gym/${gym.id}`)}
+                                        style={({ pressed }) => [styles.gymRow, { borderColor, opacity: pressed ? 0.65 : 1 }]}
+                                    >
+                                        <Avatar source={gym.avatar} name={gym.name} size={32} />
+                                        <View style={styles.gymIdentity}>
+                                            <ThemedText style={styles.gymName} numberOfLines={1}>{gym.name}</ThemedText>
+                                            <GymActivityCounts key={`${userId}:${gym.id}`} gymId={gym.id} />
+                                        </View>
+                                        <IconSymbol name="chevron.right" size={14} color={secondaryText} />
+                                    </Pressable>
+                                ))}
+                                <Pressable accessibilityRole="button" style={styles.gymRow} onPress={() => handleNavigate('/business/landing')}>
+                                    <IconSymbol name="plus" size={18} color={primaryColor} />
+                                    <ThemedText style={[styles.gymName, { color: primaryColor }]}>Register another gym</ThemedText>
+                                </Pressable>
+                            </View>
+                        )}
+                        </View>
                     )}
                 </Animated.View>
 
-                {/* 4. Section: Coaching & Trainer Tools */}
-                <Animated.View entering={FadeInDown.delay(180).duration(280)} style={styles.section}>
+                <View style={styles.section}>
                     <ThemedText style={[styles.sectionHeading, { color: secondaryText }]}>
                         COACHING & CERTIFICATION
                     </ThemedText>
-
-                    <Pressable
-                        onPress={() => handleNavigate('/business/trainer-landing')}
-                        style={({ pressed }) => [
-                            styles.card,
-                            { backgroundColor: cardColor, borderColor, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }
-                        ]}
-                    >
-                        <View style={styles.cardHeaderRow}>
-                            <View style={[styles.iconBox, { backgroundColor: badgeBg }]}>
-                                <IconSymbol name="checkmark.seal.fill" size={20} color={primaryColor} />
-                            </View>
-                            <View style={[styles.statusPill, { backgroundColor: badgeBg }]}>
-                                <ThemedText style={[styles.statusPillText, { color: primaryColor }]}>
-                                    VERIFICATION
-                                </ThemedText>
-                            </View>
-                        </View>
-
-                        <ThemedText style={[styles.cardTitle, { color: textColor }]}>
-                            Trainer Verification & Bio
-                        </ThemedText>
-                        <ThemedText style={[styles.cardDesc, { color: secondaryText }]}>
-                            Verify credentials, get the coach badge, and connect to local facilities.
-                        </ThemedText>
-
-                        <View style={[styles.cardFooter, { borderTopColor: borderColor }]}>
-                            <ThemedText style={[styles.cardActionText, { color: primaryColor }]}>
-                                Apply For Verification
-                            </ThemedText>
-                            <IconSymbol name="chevron.right" size={14} color={secondaryText} />
-                        </View>
-                    </Pressable>
-                </Animated.View>
-
-                {/* 5. Section: Creator Marketplace */}
-                <Animated.View entering={FadeInDown.delay(240).duration(280)} style={styles.section}>
-                    <ThemedText style={[styles.sectionHeading, { color: secondaryText }]}>
-                        COMMERCE & MONETIZATION
-                    </ThemedText>
-
-                    <Pressable
-                        onPress={() => {
-                            Alert.alert('Marketplace', 'GymSocial Creator Marketplace is launching soon! You will be able to sell programs, merchandise & coaching slots directly.');
-                        }}
-                        style={({ pressed }) => [
-                            styles.card,
-                            { backgroundColor: cardColor, borderColor, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }
-                        ]}
-                    >
-                        <View style={styles.cardHeaderRow}>
-                            <View style={[styles.iconBox, { backgroundColor: badgeBg }]}>
-                                <IconSymbol name="bag.fill" size={20} color={primaryColor} />
-                            </View>
-                            <View style={[styles.statusPill, { backgroundColor: badgeBg }]}>
-                                <ThemedText style={[styles.statusPillText, { color: secondaryText }]}>
-                                    SOON
-                                </ThemedText>
-                            </View>
-                        </View>
-
-                        <ThemedText style={[styles.cardTitle, { color: textColor }]}>
-                            Creator Marketplace
-                        </ThemedText>
-                        <ThemedText style={[styles.cardDesc, { color: secondaryText }]}>
-                            Sell custom workout programs, coaching slots, and gym merchandise.
-                        </ThemedText>
-                    </Pressable>
-                </Animated.View>
+                    <View style={[styles.card, { backgroundColor: cardColor, borderColor }]}>
+                        <ThemedText style={[styles.cardTitle, { color: textColor }]}>Trainer Verification</ThemedText>
+                        <ThemedText style={[styles.cardDesc, { color: secondaryText }]}>Coming soon</ThemedText>
+                    </View>
+                </View>
 
                 {/* Footer Watermark */}
                 <View style={styles.footer}>
@@ -283,6 +317,38 @@ export function CreatorHubSidebar() {
 }
 
 const styles = StyleSheet.create({
+    facilityPanel: {
+        borderWidth: 1,
+        borderRadius: 16,
+    },
+    facilitySummary: {
+        padding: 14,
+        gap: 8,
+    },
+    gymList: {
+        borderTopWidth: StyleSheet.hairlineWidth,
+    },
+    gymRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        minHeight: 48,
+        paddingHorizontal: 14,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: 'transparent',
+    },
+    gymName: {
+        fontSize: 14,
+        fontWeight: '600',
+    },
+    gymIdentity: {
+        flex: 1,
+        paddingVertical: 6,
+    },
+    gymMetric: {
+        fontSize: 11,
+        lineHeight: 16,
+    },
     sidebarContainer: {
         position: 'absolute',
         top: 0,
@@ -332,61 +398,49 @@ const styles = StyleSheet.create({
         gap: 16,
     },
     profileCard: {
-        padding: 14,
+        padding: 16,
         borderRadius: 16,
         borderWidth: 1,
-        gap: 12,
+        gap: 14,
+    },
+    avatarFrame: {
+        padding: 3,
+        borderRadius: 28,
+        borderWidth: 1,
+    },
+    socialStats: {
+        flexDirection: 'row',
+        paddingVertical: 10,
+        borderRadius: 12,
+    },
+    socialStat: {
+        flex: 1,
+        alignItems: 'center',
+        paddingHorizontal: 4,
+    },
+    socialStatDivider: {
+        borderStartWidth: StyleSheet.hairlineWidth,
+    },
+    statValue: {
+        fontSize: 17,
+        fontWeight: '700',
+        fontVariant: ['tabular-nums'],
     },
     profileTopRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
+        gap: 12,
     },
     profileDetails: {
         flex: 1,
     },
     profileName: {
-        fontSize: 15,
+        fontSize: 16,
         fontWeight: '700',
     },
     profileHandle: {
         fontSize: 12,
         marginTop: 1,
-    },
-    creatorBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-        paddingHorizontal: 7,
-        paddingVertical: 4,
-        borderRadius: 6,
-    },
-    creatorBadgeText: {
-        fontSize: 9.5,
-        fontWeight: '800',
-        letterSpacing: 0.4,
-    },
-    metricStrip: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-around',
-        paddingVertical: 8,
-        borderRadius: 10,
-    },
-    metricItem: {
-        alignItems: 'center',
-    },
-    metricVal: {
-        fontSize: 13,
-        fontWeight: '800',
-    },
-    metricLabel: {
-        fontSize: 10.5,
-        marginTop: 2,
-    },
-    metricDivider: {
-        width: 1,
-        height: 18,
     },
     section: {
         gap: 8,

@@ -9,7 +9,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } fro
 import { useTrainerProfilePage } from './useTrainerProfilePage';
 
 export function TrainerProfilePage() {
-    const { trainer, loading, isFollowing, handleFollow, handleBook } = useTrainerProfilePage();
+    const { trainer, loading, isFollowing, handleFollow } = useTrainerProfilePage();
     const accentColor = useThemeColor({}, 'accent');
     const secondaryColor = useThemeColor({}, 'secondary');
     const badgeBg = useThemeColor({}, 'badgeBg');
@@ -80,15 +80,6 @@ export function TrainerProfilePage() {
                     </View>
                 )}
 
-                {/* Actions */}
-                <View style={styles.stickyActions}>
-                    <TouchableOpacity
-                        style={[styles.bookButton, { backgroundColor: accentColor }]}
-                        onPress={handleBook}
-                    >
-                        <ThemedText style={styles.bookButtonText}>Book Consultation</ThemedText>
-                    </TouchableOpacity>
-                </View>
             </ScrollView>
         </ThemedView>
     );
@@ -153,24 +144,4 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: '500',
     },
-    stickyActions: {
-        padding: 20,
-        marginTop: 10,
-    },
-    bookButton: {
-        height: 56,
-        borderRadius: 28,
-        justifyContent: 'center',
-        alignItems: 'center',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
-        elevation: 5,
-    },
-    bookButtonText: {
-        color: '#fff',
-        fontSize: 16,
-        fontWeight: 'bold',
-    }
 });

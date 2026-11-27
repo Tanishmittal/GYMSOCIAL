@@ -17,9 +17,10 @@ interface RecordItem {
 
 interface PersonalRecordsProps {
     userId?: string;
+    isOwner?: boolean;
 }
 
-export function PersonalRecords({ userId }: PersonalRecordsProps) {
+export function PersonalRecords({ userId, isOwner = true }: PersonalRecordsProps) {
     const isDark = useColorScheme() === 'dark';
     const router = useRouter();
     const [records, setRecords] = useState<RecordItem[]>([]);
@@ -56,15 +57,17 @@ export function PersonalRecords({ userId }: PersonalRecordsProps) {
                             PERSONAL RECORDS
                         </ThemedText>
                     </View>
-                    <TouchableOpacity
-                        style={[styles.historyPill, { backgroundColor: badgeBg }]}
-                        activeOpacity={0.7}
-                        onPress={() => router.push('/my-fitness')}
-                    >
-                        <ThemedText style={[styles.historyText, { color: secondaryColor }]}>
-                            HISTORY
-                        </ThemedText>
-                    </TouchableOpacity>
+                    {isOwner && (
+                        <TouchableOpacity
+                            style={[styles.historyPill, { backgroundColor: badgeBg }]}
+                            activeOpacity={0.7}
+                            onPress={() => router.push('/my-fitness')}
+                        >
+                            <ThemedText style={[styles.historyText, { color: secondaryColor }]}>
+                                HISTORY
+                            </ThemedText>
+                        </TouchableOpacity>
+                    )}
                 </View>
 
                 {loading ? (

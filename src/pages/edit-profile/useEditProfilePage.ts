@@ -1,10 +1,13 @@
 import { useAuth } from '@/services/auth-context';
+import { AuthService } from '@/services/auth.service';
 import { ProfileService } from '@/services/profile.service';
 import { StorageService } from '@/services/storage.service';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
+
+export type UsernameStatus = 'idle' | 'checking' | 'available' | 'taken' | 'invalid';
 
 export function useEditProfilePage() {
     const router = useRouter();
@@ -12,35 +15,103 @@ export function useEditProfilePage() {
 
     const [name, setName] = useState('');
     const [username, setUsername] = useState('');
-    const [title, setTitle] = useState('');
+    const [originalUsername, setOriginalUsername] = useState('');
+    const [usernameStatus, setUsernameStatus] = useState<UsernameStatus>('idle');
+    const [usernameError, setUsernameError] = useState<string | null>(null);
     const [bio, setBio] = useState('');
-    const [website, setWebsite] = useState('');
     const [avatarUrl, setAvatarUrl] = useState('');
-    const [specialties, setSpecialties] = useState<string[]>([]);
-    const [certifications, setCertifications] = useState<string[]>([]);
-    const [isTrainer, setIsTrainer] = useState(false);
+    const [initialLoading, setInitialLoading] = useState(true);
     const [loading, setLoading] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
 
+    const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
     useEffect(() => {
-        if (!user) return;
+        return () => {
+            if (debounceTimerRef.current) {
+                clearTimeout(debounceTimerRef.current);
+            }
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!user) {
+            setInitialLoading(false);
+            return;
+        }
 
         const loadProfile = async () => {
-            const { data } = await ProfileService.getProfile(user.id);
-            if (data) {
-                setName(data.name || '');
-                setUsername(data.username || '');
-                setTitle(data.title || '');
-                setBio(data.bio || '');
-                setAvatarUrl(data.avatar || '');
-                setSpecialties(data.specialties || []);
-                setCertifications(data.certifications || []);
-                setIsTrainer(data.isTrainer || false);
+            setInitialLoading(true);
+            try {
+                const { data } = await ProfileService.getProfile(user.id);
+                if (data) {
+                    const loadedUsername = (data.username || '').replace(/^@/, '').toLowerCase();
+                    setName(data.name || '');
+                    setUsername(loadedUsername);
+                    setOriginalUsername(loadedUsername);
+                    setBio(data.bio || '');
+                    setAvatarUrl(data.avatar || '');
+                }
+            } catch (err) {
+                console.error('Failed to load profile for editing:', err);
+            } finally {
+                setInitialLoading(false);
             }
         };
 
         loadProfile();
     }, [user]);
+
+    const handleUsernameChange = (val: string) => {
+        const cleaned = val.toLowerCase().replace(/[^a-z0-9_.]/g, '');
+        setUsername(cleaned);
+
+        if (debounceTimerRef.current) {
+            clearTimeout(debounceTimerRef.current);
+        }
+
+        if (!cleaned) {
+            setUsernameStatus('invalid');
+            setUsernameError('Username is required');
+            return;
+        }
+
+        if (cleaned.length < 3) {
+            setUsernameStatus('invalid');
+            setUsernameError('Username must be at least 3 characters');
+            return;
+        }
+
+        if (cleaned.length > 24) {
+            setUsernameStatus('invalid');
+            setUsernameError('Username cannot exceed 24 characters');
+            return;
+        }
+
+        if (cleaned === originalUsername) {
+            setUsernameStatus('idle');
+            setUsernameError(null);
+            return;
+        }
+
+        setUsernameStatus('checking');
+        setUsernameError(null);
+
+        debounceTimerRef.current = setTimeout(async () => {
+            try {
+                const available = await AuthService.checkUsernameAvailable(cleaned);
+                if (available) {
+                    setUsernameStatus('available');
+                    setUsernameError(null);
+                } else {
+                    setUsernameStatus('taken');
+                    setUsernameError('Username is already taken');
+                }
+            } catch {
+                setUsernameStatus('idle');
+            }
+        }, 400);
+    };
 
     const pickImage = async () => {
         try {
@@ -51,7 +122,7 @@ export function useEditProfilePage() {
                 quality: 0.7,
             });
 
-            if (!result.canceled) {
+            if (!result.canceled && result.assets?.[0]?.uri) {
                 const uri = result.assets[0].uri;
                 setIsUploading(true);
 
@@ -82,47 +153,65 @@ export function useEditProfilePage() {
         }
     };
 
+    const handleSave = async () => {
+        if (!user || loading || isUploading) return;
+
+        const trimmedName = name.trim();
+        const trimmedUsername = username.trim().replace(/^@/, '').toLowerCase();
+
+        if (!trimmedName) {
+            Alert.alert('Invalid Name', 'Please enter your name.');
+            return;
+        }
+        if (!trimmedUsername || trimmedUsername.length < 3 || trimmedUsername.length > 24) {
+            Alert.alert('Invalid Username', 'Username must be between 3 and 24 characters.');
+            return;
+        }
+        if (usernameStatus === 'taken') {
+            Alert.alert('Username Taken', 'Please choose a different username.');
+            return;
+        }
+        if (usernameStatus === 'checking') {
+            return;
+        }
+
+        setLoading(true);
+        try {
+            const { error } = await ProfileService.updateProfile(user.id, {
+                name: trimmedName,
+                username: trimmedUsername,
+                bio: bio.trim(),
+                avatar: avatarUrl,
+            });
+
+            if (error) {
+                Alert.alert('Update Failed', error.message || 'Could not update profile. Please try again.');
+            } else {
+                safelyBack();
+            }
+        } catch (err: any) {
+            Alert.alert('Update Failed', err.message || 'An unexpected error occurred.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
     return {
         name,
         setName,
         username,
-        setUsername,
-        title,
-        setTitle,
+        setUsername: handleUsernameChange,
+        usernameStatus,
+        usernameError,
         bio,
         setBio,
-        website,
-        setWebsite,
         avatarUrl,
         setAvatarUrl,
-        specialties,
-        setSpecialties,
-        certifications,
-        setCertifications,
-        isTrainer,
+        initialLoading,
         loading,
         isUploading,
         pickImage,
-        handleSave: async () => {
-            if (!user) return;
-            setLoading(true);
-            const { error } = await ProfileService.updateProfile(user.id, {
-                name,
-                username,
-                title,
-                bio,
-                avatar: avatarUrl,
-                specialties,
-                certifications
-            } as any);
-
-            if (error) {
-                console.error('Update failed:', error);
-            } else {
-                safelyBack();
-            }
-            setLoading(false);
-        },
+        handleSave,
         handleCancel: safelyBack,
     };
 }

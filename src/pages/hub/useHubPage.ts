@@ -1,44 +1,75 @@
-import { EventService } from '@/services/event.service';
+import { useAuth } from '@/services/auth-context';
 import { GymService } from '@/services/gym.service';
-import { Gym } from '@/types';
 import { useEffect, useState } from 'react';
 
-export function useHubPage() {
-    const [myGyms, setMyGyms] = useState<Gym[]>([]);
-    const [nextEventId, setNextEventId] = useState<string | null>(null);
-    const [loading, setLoading] = useState(true);
+interface ManagedGym {
+    id: string;
+    name: string;
+    avatar: string | undefined;
+}
+
+interface GymLoadResult {
+    ownerId: string;
+    gyms: ManagedGym[] | null;
+    failed: boolean;
+}
+
+const EMPTY_GYMS: ManagedGym[] = [];
+
+export function useHubPage(enabled = true) {
+    const { user, loading: authLoading } = useAuth();
+    const ownerId = user?.id;
+    const [result, setResult] = useState<GymLoadResult | null>(null);
+    const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
-        const loadMyGyms = async () => {
-            try {
-                const { data } = await GymService.getMyGyms();
-                if (data) setMyGyms(data as unknown as Gym[]);
-            } catch (error) {
-                console.error('Failed to load my gyms in hub:', error);
-            } finally {
-                setLoading(false);
-            }
+        if (!enabled || !ownerId) return;
+        const controller = new AbortController();
+        const markFailed = () => setResult(previous => ({
+            ownerId,
+            gyms: previous?.ownerId === ownerId ? previous.gyms : null,
+            failed: true,
+        }));
+        const timer = setTimeout(() => {
+            controller.abort();
+            markFailed();
+        }, 8000);
+
+        void GymService.listManagedGymSummaries(ownerId, controller.signal).then(({ data, error }) => {
+            if (controller.signal.aborted) return;
+            if (error) throw error;
+            const gyms = (data ?? []).map(gym => ({
+                id: gym.id,
+                name: gym.name,
+                avatar: gym.config?.logoUrl || gym.image_url || undefined,
+            }));
+            setResult({ ownerId, gyms, failed: false });
+        }).catch(error => {
+            if (controller.signal.aborted) return;
+            console.error('Failed to load managed gyms:', error);
+            markFailed();
+        }).finally(() => clearTimeout(timer));
+
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
         };
+    }, [enabled, ownerId, attempt]);
 
-        const loadNextEvent = async () => {
-            const { data } = await EventService.getEvents(1);
-            if (data && data.length > 0) {
-                setNextEventId(data[0].id);
-            }
-        };
+    const current = result?.ownerId === ownerId ? result : null;
+    const myGyms = current?.gyms ?? EMPTY_GYMS;
 
-        loadMyGyms();
-        loadNextEvent();
-    }, []);
-
-    const hasGyms = myGyms.length > 0;
-    const gymCount = myGyms.length;
+    const loadMyGyms = () => {
+        setResult(previous => previous?.gyms && previous.ownerId === ownerId ? previous : null);
+        setAttempt(value => value + 1);
+    };
 
     return {
         myGyms,
-        hasGyms,
-        gymCount,
-        nextEventId,
-        loading
+        hasGyms: myGyms.length > 0,
+        gymCount: myGyms.length,
+        loading: enabled && (authLoading || Boolean(ownerId && !current)),
+        gymsError: !ownerId || Boolean(current?.failed && !current.gyms),
+        loadMyGyms,
     };
 }

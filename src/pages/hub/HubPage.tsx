@@ -5,7 +5,6 @@ import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import {
     ActivityIndicator,
-    Alert,
     Platform,
     Pressable,
     ScrollView,
@@ -31,7 +30,7 @@ export function HubPage() {
     const secondaryText = useThemeColor({}, 'secondary');
     const textColor = useThemeColor({}, 'text');
 
-    const { hasGyms, gymCount, loading } = useHubPage();
+    const { hasGyms, gymCount, loading, gymsError, loadMyGyms } = useHubPage();
 
     const triggerHaptic = () => {
         if (Platform.OS !== 'web') {
@@ -132,6 +131,8 @@ export function HubPage() {
                                     Checking business status...
                                 </ThemedText>
                             </View>
+                        ) : gymsError ? (
+                            <HubTile icon="building.2.fill" title="Could not load your gyms" subtitle="Try again" onPress={loadMyGyms} />
                         ) : (
                             <HubTile
                                 icon="building.2.fill"
@@ -144,17 +145,6 @@ export function HubPage() {
                                 onPress={() => handleNavigate(hasGyms ? '/my-gyms' : '/business/landing')}
                             />
                         )}
-
-                        <HubTile
-                            icon="checkmark.seal.fill"
-                            title="Trainer Verification"
-                            subtitle="Verify your credentials & publish coaching routines"
-                            badge="VERIFY"
-                            badgeColor="#8B5CF6"
-                            iconColor="#8B5CF6"
-                            iconBg="rgba(139, 92, 246, 0.1)"
-                            onPress={() => handleNavigate('/business/trainer-landing')}
-                        />
                     </View>
 
                     {/* Section: Fitness & Programs */}
@@ -194,26 +184,6 @@ export function HubPage() {
                             iconColor="#06B6D4"
                             iconBg="rgba(6, 182, 212, 0.1)"
                             onPress={() => handleNavigate('/(tabs)/my-fitness')}
-                        />
-                    </View>
-
-                    {/* Section: Commerce & Creator Tools */}
-                    <View style={styles.section}>
-                        <ThemedText style={[styles.sectionHeading, { color: secondaryText }]}>
-                            SERVICES & COMMERCE
-                        </ThemedText>
-
-                        <HubTile
-                            icon="bag.fill"
-                            title="Marketplace"
-                            subtitle="Sell merchandise, programs & fitness gear"
-                            badge="SOON"
-                            badgeColor="#EC4899"
-                            iconColor="#EC4899"
-                            iconBg="rgba(236, 72, 153, 0.1)"
-                            onPress={() => {
-                                Alert.alert('Marketplace', 'GymSocial Creator Marketplace is coming soon! You will be able to sell merchandise, routines, and products directly.');
-                            }}
                         />
                     </View>
 

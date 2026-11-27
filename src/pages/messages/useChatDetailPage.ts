@@ -16,9 +16,10 @@ export function useChatDetailPage() {
     const [message, setMessage] = useState('');
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [recipient, setRecipient] = useState({
+        id: partnerId,
         name: 'User',
         avatar: '',
-        isOnline: false
+        isOnline: false,
     });
     const [loading, setLoading] = useState(true);
     const [selectedImage, setSelectedImage] = useState<string | null>(null);
@@ -37,6 +38,7 @@ export function useChatDetailPage() {
             if (profileRes.data) {
                 const p = profileRes.data as any;
                 setRecipient({
+                    id: partnerId,
                     name: p.name || p.fullName || p.username || 'User',
                     avatar: p.avatar || p.avatarUrl || '',
                     isOnline: true
@@ -157,7 +159,26 @@ export function useChatDetailPage() {
         await MessageService.sendMessage(user.id, partnerId, text, uploadedUrl || localImg || undefined);
     };
 
+    const sendQuickReaction = async (reactionEmoji: string) => {
+        if (!user?.id || !partnerId || isUploading) return;
+
+        const optimisticMsg: ChatMessage = {
+            id: Date.now().toString(),
+            sender_id: user.id,
+            receiver_id: partnerId,
+            content: reactionEmoji,
+            media_url: null,
+            media_type: null,
+            is_read: false,
+            created_at: new Date().toISOString(),
+        };
+
+        setMessages((prev) => [...prev, optimisticMsg]);
+        await MessageService.sendMessage(user.id, partnerId, reactionEmoji);
+    };
+
     return {
+        partnerId,
         recipient,
         messages,
         message,
@@ -171,6 +192,12 @@ export function useChatDetailPage() {
         pickImageFromLibrary,
         takePhotoWithCamera,
         handleSend,
+        sendQuickReaction,
+        navigateToProfile: () => {
+            if (partnerId) {
+                router.push(`/user/${partnerId}`);
+            }
+        },
         loading,
         userId: user?.id,
         viewerImage,

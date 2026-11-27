@@ -3,9 +3,10 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import React from 'react';
-import { Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 interface ProfileInfoProps {
     user: {
@@ -36,17 +37,18 @@ export function ProfileInfo({
     onMessage,
 }: ProfileInfoProps) {
     const isDark = useColorScheme() === 'dark';
-    const primaryColor = useThemeColor({}, 'primary');
     const secondaryColor = useThemeColor({}, 'secondary');
-    const badgeBg = useThemeColor({}, 'badgeBg');
-    const badgeText = useThemeColor({}, 'badgeText');
     const textColor = useThemeColor({}, 'text');
-    const cardBg = useThemeColor({}, 'card');
-    const borderColor = useThemeColor({}, 'border');
-    const accentColor = useThemeColor({}, 'accent');
     const router = useRouter();
 
+    const triggerHaptic = () => {
+        if (Platform.OS !== 'web') {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
+        }
+    };
+
     const handleRelationsPress = (type: 'followers' | 'following') => {
+        triggerHaptic();
         router.push({
             pathname: '/user/relations',
             params: { type, username: user.username, userId: (user as any).id },
@@ -55,171 +57,277 @@ export function ProfileInfo({
 
     const roleTitle = user.title?.trim() || 'ATHLETE';
     const cleanUsername = user.username.startsWith('@') ? user.username : `@${user.username}`;
+    const hairlineColor = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(15,23,42,0.08)';
 
     return (
-        <View style={styles.cardOuterWrapper}>
-            <View style={[styles.islandCard, { backgroundColor: cardBg, borderColor }]}>
-                {/* Profile Header Row */}
-                <View style={styles.profileHeaderRow}>
-                    <View style={[styles.avatarRing, { borderColor: accentColor }]}>
+        <View style={styles.wrapper}>
+            {/* Top Editorial Identity Block */}
+            <View style={styles.heroRow}>
+                <LinearGradient
+                    colors={
+                        isDark
+                            ? ['#FF5E3A', '#FF9F0A', '#262630']
+                            : ['#0F172A', '#334155', '#CBD5E1']
+                    }
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.avatarGradientRing}
+                >
+                    <View
+                        style={[
+                            styles.avatarInnerGap,
+                            { backgroundColor: isDark ? '#08080A' : '#FAFAFC' },
+                        ]}
+                    >
                         <Avatar
                             uri={user.avatar}
-                            size={72}
+                            name={user.name}
+                            size={82}
                             isVerified={user.isVerified}
                         />
                     </View>
+                </LinearGradient>
 
-                    <View style={styles.headerDetails}>
-                        <View style={styles.nameRow}>
-                            <ThemedText style={[styles.displayName, { color: textColor }]} numberOfLines={1}>
-                                {user.name}
-                            </ThemedText>
-                            {user.isVerified && (
-                                <IconSymbol name="checkmark.seal.fill" size={16} color="#0A84FF" />
-                            )}
-                        </View>
+                <View style={styles.identityCol}>
 
-                        <ThemedText style={[styles.usernameText, { color: secondaryColor }]} numberOfLines={1}>
-                            {cleanUsername}
-                        </ThemedText>
 
-                        {/* Sleek Role / Tier Pill */}
-                        <View style={[styles.tagPill, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)' }]}>
-                            <View style={[styles.tagDot, { backgroundColor: accentColor }]} />
-                            <ThemedText style={[styles.tagPillText, { color: textColor }]}>
-                                {roleTitle.toUpperCase()}
-                            </ThemedText>
-                        </View>
-                    </View>
-                </View>
-
-                {/* Bio Section */}
-                {Boolean(user.bio) && (
-                    <View style={styles.bioContainer}>
-                        <ThemedText style={[styles.bioText, { color: textColor }]}>
-                            {user.bio}
-                        </ThemedText>
-                    </View>
-                )}
-
-                {/* Metric Bar (Followers, Following) */}
-                <View
-                    style={[
-                        styles.metricBar,
-                        { backgroundColor: isDark ? '#18181B' : '#F4F4F5' },
-                    ]}
-                >
-                    <Pressable
-                        style={styles.metricItem}
-                        onPress={() => handleRelationsPress('followers')}
-                        hitSlop={8}
-                    >
-                        <ThemedText style={[styles.metricValueText, { color: textColor }]}>
-                            {user.followers}
-                        </ThemedText>
-                        <ThemedText style={[styles.metricUnitText, { color: secondaryColor }]}>
-                            FOLLOWERS
-                        </ThemedText>
-                        <View style={[styles.metricUnderline, { backgroundColor: accentColor }]} />
-                    </Pressable>
-
-                    <View style={[styles.metricDivider, { backgroundColor: borderColor }]} />
-
-                    <Pressable
-                        style={styles.metricItem}
-                        onPress={() => handleRelationsPress('following')}
-                        hitSlop={8}
-                    >
-                        <ThemedText style={[styles.metricValueText, { color: textColor }]}>
-                            {user.following}
-                        </ThemedText>
-                        <ThemedText style={[styles.metricUnitText, { color: secondaryColor }]}>
-                            FOLLOWING
-                        </ThemedText>
-                        <View style={[styles.metricUnderline, { backgroundColor: primaryColor }]} />
-                    </Pressable>
-                </View>
-
-                {/* Action Buttons Row */}
-                <View style={styles.actionRow}>
-                    {isOwner ? (
-                        <TouchableOpacity
-                            style={[styles.primaryPillBtn, { backgroundColor: primaryColor }]}
-                            onPress={onEditProfile}
-                            activeOpacity={0.8}
+                    <View style={styles.nameRow}>
+                        <ThemedText
+                            style={[styles.displayName, { color: textColor }]}
+                            numberOfLines={1}
                         >
-                            <IconSymbol name="pencil" size={15} color={isDark ? '#000000' : '#FFFFFF'} />
-                            <ThemedText style={[styles.primaryBtnText, { color: isDark ? '#000000' : '#FFFFFF' }]}>
-                                Edit Profile
-                            </ThemedText>
-                        </TouchableOpacity>
-                    ) : (
-                        <>
-                            <TouchableOpacity
-                                style={[
-                                    styles.primaryPillBtn,
-                                    { backgroundColor: isFollowing ? badgeBg : primaryColor },
-                                ]}
-                                onPress={onFollow}
-                                activeOpacity={0.8}
-                            >
-                                <ThemedText
-                                    style={[
-                                        styles.primaryBtnText,
-                                        { color: isFollowing ? badgeText : (isDark ? '#000000' : '#FFFFFF') },
-                                    ]}
-                                >
-                                    {isFollowing ? 'Following' : 'Follow'}
-                                </ThemedText>
-                            </TouchableOpacity>
+                            {user.name}
+                        </ThemedText>
+                        {user.isVerified && (
+                            <IconSymbol name="checkmark.seal.fill" size={18} color="#0A84FF" />
+                        )}
+                    </View>
 
-                            <TouchableOpacity
-                                style={[styles.secondaryPillBtn, { backgroundColor: badgeBg }]}
-                                onPress={onMessage}
-                                activeOpacity={0.8}
-                            >
-                                <IconSymbol name="paperplane.fill" size={14} color={badgeText} />
-                                <ThemedText style={[styles.secondaryBtnText, { color: badgeText }]}>
-                                    Message
-                                </ThemedText>
-                            </TouchableOpacity>
-                        </>
-                    )}
+                    <ThemedText
+                        style={[styles.usernameText, { color: secondaryColor }]}
+                        numberOfLines={1}
+                    >
+                        {cleanUsername}
+                    </ThemedText>
                 </View>
             </View>
-        </View>
 
+            {/* Bio with Subtle Editorial Accent Bar */}
+            {Boolean(user.bio) && (
+                <View
+                    style={[
+                        styles.bioBlock,
+                        {
+                            borderLeftColor: isDark ? '#FF5E3A' : '#0F172A',
+                        },
+                    ]}
+                >
+                    <ThemedText style={[styles.bioText, { color: textColor }]}>
+                        {user.bio}
+                    </ThemedText>
+                </View>
+            )}
+
+            {/* Minimalist Editorial Metrics Strip */}
+            <View
+                style={[
+                    styles.metricsStrip,
+                    {
+                        borderTopColor: hairlineColor,
+                        borderBottomColor: hairlineColor,
+                    },
+                ]}
+            >
+                <Pressable
+                    style={({ pressed }) => [styles.metricCell, pressed && { opacity: 0.65 }]}
+                    onPress={() => handleRelationsPress('followers')}
+                    hitSlop={6}
+                >
+                    <ThemedText style={[styles.metricNumber, { color: textColor }]}>
+                        {user.followers}
+                    </ThemedText>
+                    <ThemedText style={[styles.metricLabel, { color: secondaryColor }]}>
+                        FOLLOWERS
+                    </ThemedText>
+                </Pressable>
+
+                <View style={[styles.metricSeparator, { backgroundColor: hairlineColor }]} />
+
+                <Pressable
+                    style={({ pressed }) => [styles.metricCell, pressed && { opacity: 0.65 }]}
+                    onPress={() => handleRelationsPress('following')}
+                    hitSlop={6}
+                >
+                    <ThemedText style={[styles.metricNumber, { color: textColor }]}>
+                        {user.following}
+                    </ThemedText>
+                    <ThemedText style={[styles.metricLabel, { color: secondaryColor }]}>
+                        FOLLOWING
+                    </ThemedText>
+                </Pressable>
+
+                {user.postsCount !== undefined && (
+                    <>
+                        <View style={[styles.metricSeparator, { backgroundColor: hairlineColor }]} />
+                        <View style={styles.metricCell}>
+                            <ThemedText style={[styles.metricNumber, { color: textColor }]}>
+                                {user.postsCount}
+                            </ThemedText>
+                            <ThemedText style={[styles.metricLabel, { color: secondaryColor }]}>
+                                POSTS
+                            </ThemedText>
+                        </View>
+                    </>
+                )}
+            </View>
+
+            {/* Asymmetric Action Row */}
+            <View style={styles.actionRow}>
+                {isOwner ? (
+                    <TouchableOpacity
+                        style={[
+                            styles.primaryAction,
+                            { backgroundColor: isDark ? '#FFFFFF' : '#0F172A' },
+                        ]}
+                        onPress={() => {
+                            triggerHaptic();
+                            onEditProfile?.();
+                        }}
+                        activeOpacity={0.85}
+                    >
+                        <IconSymbol
+                            name="pencil"
+                            size={15}
+                            color={isDark ? '#000000' : '#FFFFFF'}
+                        />
+                        <ThemedText
+                            style={[
+                                styles.primaryActionText,
+                                { color: isDark ? '#000000' : '#FFFFFF' },
+                            ]}
+                        >
+                            Edit Profile
+                        </ThemedText>
+                    </TouchableOpacity>
+                ) : (
+                    <>
+                        <TouchableOpacity
+                            style={[
+                                styles.primaryAction,
+                                { flex: 1.4 },
+                                isFollowing
+                                    ? {
+                                        backgroundColor: 'transparent',
+                                        borderWidth: 1.5,
+                                        borderColor: isDark ? '#2E2E38' : '#CBD5E1',
+                                    }
+                                    : { backgroundColor: isDark ? '#FFFFFF' : '#0F172A' },
+                            ]}
+                            onPress={() => {
+                                triggerHaptic();
+                                onFollow?.();
+                            }}
+                            activeOpacity={0.85}
+                        >
+                            <IconSymbol
+                                name={isFollowing ? 'checkmark' : 'person.badge.plus'}
+                                size={15}
+                                color={
+                                    isFollowing
+                                        ? textColor
+                                        : isDark
+                                            ? '#000000'
+                                            : '#FFFFFF'
+                                }
+                            />
+                            <ThemedText
+                                style={[
+                                    styles.primaryActionText,
+                                    {
+                                        color: isFollowing
+                                            ? textColor
+                                            : isDark
+                                                ? '#000000'
+                                                : '#FFFFFF',
+                                    },
+                                ]}
+                            >
+                                {isFollowing ? 'Following' : 'Follow'}
+                            </ThemedText>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={[
+                                styles.secondaryAction,
+                                {
+                                    backgroundColor: isDark ? '#16161C' : '#F1F3F7',
+                                    borderColor: isDark ? '#282832' : '#E2E6EE',
+                                },
+                            ]}
+                            onPress={() => {
+                                triggerHaptic();
+                                onMessage?.();
+                            }}
+                            activeOpacity={0.85}
+                        >
+                            <IconSymbol name="paperplane.fill" size={15} color={textColor} />
+                            <ThemedText style={[styles.secondaryActionText, { color: textColor }]}>
+                                Message
+                            </ThemedText>
+                        </TouchableOpacity>
+                    </>
+                )}
+            </View>
+        </View>
     );
 }
 
 const styles = StyleSheet.create({
-    cardOuterWrapper: {
-        maxWidth: 520,
+    wrapper: {
+        maxWidth: 600,
         width: '100%',
         alignSelf: 'center',
-        paddingHorizontal: 12,
-        marginBottom: 14,
+        paddingHorizontal: 18,
+        paddingTop: 6,
+        marginBottom: 18,
     },
-    islandCard: {
-        borderRadius: 26,
-        padding: 16,
-        borderWidth: 1,
-        elevation: 0,
-    },
-    profileHeaderRow: {
+    heroRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 14,
+        gap: 16,
     },
-    avatarRing: {
-        borderWidth: 2,
-        borderRadius: 42,
-        padding: 2,
+    avatarGradientRing: {
+        padding: 2.5,
+        borderRadius: 48,
     },
-    headerDetails: {
+    avatarInnerGap: {
+        padding: 2.5,
+        borderRadius: 45,
+    },
+    identityCol: {
         flex: 1,
         justifyContent: 'center',
-        gap: 3,
+    },
+    roleChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        alignSelf: 'flex-start',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+        gap: 5,
+        marginBottom: 6,
+    },
+    rolePulse: {
+        width: 5,
+        height: 5,
+        borderRadius: 2.5,
+        backgroundColor: '#FF5E3A',
+    },
+    roleChipText: {
+        fontSize: 10,
+        fontWeight: '800',
+        letterSpacing: 1,
     },
     nameRow: {
         flexDirection: 'row',
@@ -227,120 +335,90 @@ const styles = StyleSheet.create({
         gap: 6,
     },
     displayName: {
-        fontSize: 18,
-        fontWeight: '800',
-        letterSpacing: -0.3,
+        fontSize: 23,
+        fontWeight: '900',
+        letterSpacing: -0.6,
     },
     usernameText: {
-        fontSize: 13,
+        fontSize: 13.5,
         fontWeight: '500',
+        marginTop: 1,
     },
-    tagPill: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        alignSelf: 'flex-start',
-        paddingHorizontal: 9,
-        paddingVertical: 4,
-        borderRadius: 12,
-        marginTop: 4,
-        gap: 5,
-    },
-    tagDot: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
-    },
-    tagPillText: {
-        fontSize: 10,
-        fontWeight: '700',
-        letterSpacing: 0.6,
-    },
-    bioContainer: {
-        marginTop: 12,
-        paddingHorizontal: 2,
+    bioBlock: {
+        marginTop: 16,
+        paddingLeft: 12,
+        borderLeftWidth: 2,
     },
     bioText: {
-        fontSize: 13.5,
-        lineHeight: 19,
+        fontSize: 14,
+        lineHeight: 20,
         fontWeight: '400',
     },
-    metricBar: {
+    metricsStrip: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-around',
-        borderRadius: 18,
-        paddingVertical: 11,
-        paddingHorizontal: 14,
-        marginTop: 14,
-        marginBottom: 12,
+        marginTop: 18,
+        marginBottom: 16,
+        paddingVertical: 12,
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderBottomWidth: StyleSheet.hairlineWidth,
     },
-    metricItem: {
-        alignItems: 'center',
+    metricCell: {
         flex: 1,
-        minHeight: 44,
+        alignItems: 'flex-start',
         justifyContent: 'center',
+        minHeight: 44,
+        paddingHorizontal: 4,
     },
-    metricValueText: {
-        fontSize: 16,
-        fontWeight: '800',
-        letterSpacing: -0.3,
+    metricNumber: {
+        fontSize: 20,
+        fontWeight: '900',
+        letterSpacing: -0.5,
     },
-    metricUnitText: {
+    metricLabel: {
         fontSize: 10,
         fontWeight: '700',
-        letterSpacing: 0.6,
+        letterSpacing: 0.9,
         marginTop: 2,
     },
-    metricUnderline: {
-        height: 2.5,
-        width: 24,
-        borderRadius: 2,
-        marginTop: 4,
-    },
-    metricDivider: {
-        width: 1,
-        height: 24,
-        opacity: 0.5,
+    metricSeparator: {
+        width: StyleSheet.hairlineWidth,
+        height: 28,
+        marginHorizontal: 12,
     },
     actionRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
+        gap: 10,
     },
-    primaryPillBtn: {
+    primaryAction: {
         flex: 1,
-        minHeight: 44,
-        borderRadius: 22,
+        minHeight: 46,
+        borderRadius: 14,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        paddingHorizontal: 16,
+    },
+    primaryActionText: {
+        fontWeight: '800',
+        fontSize: 14,
+        letterSpacing: -0.1,
+    },
+    secondaryAction: {
+        flex: 1,
+        minHeight: 46,
+        borderRadius: 14,
+        borderWidth: 1,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 7,
         paddingHorizontal: 16,
     },
-    primaryBtnText: {
+    secondaryActionText: {
         fontWeight: '700',
         fontSize: 14,
-    },
-    secondaryPillBtn: {
-        flex: 1,
-        minHeight: 44,
-        borderRadius: 22,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 6,
-        paddingHorizontal: 16,
-    },
-    secondaryBtnText: {
-        fontWeight: '700',
-        fontSize: 14,
-    },
-    circleActionBtn: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        justifyContent: 'center',
-        alignItems: 'center',
     },
 });
-

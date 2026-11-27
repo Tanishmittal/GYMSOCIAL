@@ -29,8 +29,10 @@ export function ArenaPage() {
         searchQuery,
         setSearchQuery,
         challenges,
+        challengesError,
         userJoinedIds,
         events,
+        eventsError,
         loading,
         refreshing,
         handleRefresh,
@@ -114,6 +116,10 @@ export function ArenaPage() {
     );
 
     const renderChallengesTab = () => {
+        if (challengesError && challenges.length === 0) {
+            return renderLoadError('Could not load challenges. Check your connection and try again.');
+        }
+
         if (challenges.length === 0) {
             return (
                 <View style={styles.emptyState}>
@@ -188,6 +194,10 @@ export function ArenaPage() {
     };
 
     const renderEventsTab = () => {
+        if (eventsError && events.length === 0) {
+            return renderLoadError('Could not load events. Check your connection and try again.');
+        }
+
         if (events.length === 0) {
             return (
                 <View style={styles.emptyState}>
@@ -266,6 +276,21 @@ export function ArenaPage() {
             </View>
         );
     };
+
+    const renderLoadError = (message: string) => (
+        <View style={styles.emptyState}>
+            <IconSymbol name="xmark.circle.fill" size={40} color="#B42318" />
+            <ThemedText style={styles.emptyTitle}>Unable to load</ThemedText>
+            <ThemedText style={[styles.emptySubtitle, { color: secondaryColor }]}>{message}</ThemedText>
+            <TouchableOpacity
+                style={[styles.retryButton, { backgroundColor: primaryColor }]}
+                onPress={handleRefresh}
+                activeOpacity={0.8}
+            >
+                <ThemedText style={styles.retryButtonText}>Try again</ThemedText>
+            </TouchableOpacity>
+        </View>
+    );
 
     return (
         <AppShell hideHeaderOnMobile={true} ignoreSafeArea={false}>
@@ -539,5 +564,16 @@ const styles = StyleSheet.create({
         fontSize: 13,
         textAlign: 'center',
         lineHeight: 18,
+    },
+    retryButton: {
+        paddingHorizontal: 18,
+        paddingVertical: 10,
+        borderRadius: 10,
+        marginTop: 4,
+    },
+    retryButtonText: {
+        color: '#FFFFFF',
+        fontSize: 14,
+        fontWeight: '700',
     },
 });

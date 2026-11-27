@@ -53,7 +53,6 @@ export function useTrainerProfilePage() {
         loading,
         isFollowing,
         handleFollow,
-        handleBook: () => router.push({ pathname: '/book-gym', params: { trainer: id as string } }),
         handleBack: () => {
             if (router.canGoBack()) {
                 router.back();

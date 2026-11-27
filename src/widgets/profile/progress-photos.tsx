@@ -30,10 +30,11 @@ interface ProgressPhoto {
 
 interface ProgressPhotosProps {
     userId?: string;
+    isOwner?: boolean;
     onAddPress?: () => void;
 }
 
-export function ProgressPhotos({ userId, onAddPress }: ProgressPhotosProps) {
+export function ProgressPhotos({ userId, isOwner = true, onAddPress }: ProgressPhotosProps) {
     const isDark = useColorScheme() === 'dark';
     const [photos, setPhotos] = useState<ProgressPhoto[]>([]);
     const [loading, setLoading] = useState(true);
@@ -154,16 +155,18 @@ export function ProgressPhotos({ userId, onAddPress }: ProgressPhotosProps) {
                             TRANSFORMATION TIMELINE
                         </ThemedText>
                     </View>
-                    <TouchableOpacity
-                        style={[styles.headerPillBtn, { backgroundColor: badgeBg }]}
-                        onPress={handleAddPhoto}
-                        activeOpacity={0.8}
-                    >
-                        <IconSymbol name="plus" size={13} color={primaryColor} />
-                        <ThemedText style={[styles.headerPillText, { color: textColor }]}>
-                            Log
-                        </ThemedText>
-                    </TouchableOpacity>
+                    {isOwner && (
+                        <TouchableOpacity
+                            style={[styles.headerPillBtn, { backgroundColor: badgeBg }]}
+                            onPress={handleAddPhoto}
+                            activeOpacity={0.8}
+                        >
+                            <IconSymbol name="plus" size={13} color={primaryColor} />
+                            <ThemedText style={[styles.headerPillText, { color: textColor }]}>
+                                Log
+                            </ThemedText>
+                        </TouchableOpacity>
+                    )}
                 </View>
 
                 {loading ? (
@@ -176,23 +179,28 @@ export function ProgressPhotos({ userId, onAddPress }: ProgressPhotosProps) {
                             styles.emptyCard,
                             { borderColor: border, backgroundColor: isDark ? '#161618' : '#FAFAFA' },
                         ]}
-                        onPress={handleAddPhoto}
+                        onPress={isOwner ? handleAddPhoto : undefined}
+                        disabled={!isOwner}
                     >
                         <View style={[styles.emptyIconCircle, { backgroundColor: badgeBg }]}>
                             <IconSymbol name="camera.fill" size={22} color={accentColor} />
                         </View>
                         <ThemedText style={[styles.emptyTitle, { color: textColor }]}>
-                            Track Your Transformation
+                            {isOwner ? 'Track Your Transformation' : 'No Transformation Photos'}
                         </ThemedText>
                         <ThemedText style={[styles.emptySubtitle, { color: secondaryColor }]}>
-                            Snap or upload photos to visualize your physique changes over time
+                            {isOwner
+                                ? 'Snap or upload photos to visualize your physique changes over time'
+                                : 'This user has not shared any transformation photos yet.'}
                         </ThemedText>
-                        <View style={[styles.emptyAddPill, { backgroundColor: primaryColor }]}>
-                            <IconSymbol name="plus" size={13} color={isDark ? '#000000' : '#FFFFFF'} />
-                            <ThemedText style={[styles.emptyAddPillText, { color: isDark ? '#000000' : '#FFFFFF' }]}>
-                                Add First Photo
-                            </ThemedText>
-                        </View>
+                        {isOwner && (
+                            <View style={[styles.emptyAddPill, { backgroundColor: primaryColor }]}>
+                                <IconSymbol name="plus" size={13} color={isDark ? '#000000' : '#FFFFFF'} />
+                                <ThemedText style={[styles.emptyAddPillText, { color: isDark ? '#000000' : '#FFFFFF' }]}>
+                                    Add First Photo
+                                </ThemedText>
+                            </View>
+                        )}
                     </Pressable>
                 ) : (
                     <ScrollView
@@ -201,24 +209,26 @@ export function ProgressPhotos({ userId, onAddPress }: ProgressPhotosProps) {
                         contentContainerStyle={styles.scrollContent}
                     >
                         {/* Story-style Add Card */}
-                        <TouchableOpacity
-                            style={[
-                                styles.addPhotoCard,
-                                {
-                                    borderColor: border,
-                                    backgroundColor: isDark ? '#161618' : '#F7F7F8',
-                                },
-                            ]}
-                            activeOpacity={0.8}
-                            onPress={handleAddPhoto}
-                        >
-                            <View style={[styles.addCircleBadge, { backgroundColor: primaryColor }]}>
-                                <IconSymbol name="plus" size={16} color={isDark ? '#000000' : '#FFFFFF'} />
-                            </View>
-                            <ThemedText style={[styles.addCardLabel, { color: textColor }]}>
-                                Log Today
-                            </ThemedText>
-                        </TouchableOpacity>
+                        {isOwner && (
+                            <TouchableOpacity
+                                style={[
+                                    styles.addPhotoCard,
+                                    {
+                                        borderColor: border,
+                                        backgroundColor: isDark ? '#161618' : '#F7F7F8',
+                                    },
+                                ]}
+                                activeOpacity={0.8}
+                                onPress={handleAddPhoto}
+                            >
+                                <View style={[styles.addCircleBadge, { backgroundColor: primaryColor }]}>
+                                    <IconSymbol name="plus" size={16} color={isDark ? '#000000' : '#FFFFFF'} />
+                                </View>
+                                <ThemedText style={[styles.addCardLabel, { color: textColor }]}>
+                                    Log Today
+                                </ThemedText>
+                            </TouchableOpacity>
+                        )}
 
                         {/* Photo Cards */}
                         {photos.map((item, index) => (

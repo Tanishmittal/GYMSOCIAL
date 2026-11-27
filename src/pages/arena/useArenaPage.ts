@@ -13,6 +13,8 @@ export function useArenaPage() {
     const [challenges, setChallenges] = useState<any[]>([]);
     const [userChallenges, setUserChallenges] = useState<any[]>([]);
     const [events, setEvents] = useState<any[]>([]);
+    const [challengesError, setChallengesError] = useState(false);
+    const [eventsError, setEventsError] = useState(false);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
 
@@ -25,22 +27,22 @@ export function useArenaPage() {
                 EventService.getEvents(30),
             ]);
 
-            if (challengesRes.data) {
-                setChallenges(challengesRes.data);
-            }
+            setChallengesError(!!challengesRes.error);
+            if (challengesRes.data) setChallenges(challengesRes.data);
             if (userChallengesRes?.data) {
                 setUserChallenges(userChallengesRes.data);
             }
-            if (eventsRes.data) {
-                setEvents(eventsRes.data);
-            }
+            setEventsError(!!eventsRes.error);
+            if (eventsRes.data) setEvents(eventsRes.data);
         } catch (error) {
             console.error('Error loading Arena data:', error);
+            setChallengesError(true);
+            setEventsError(true);
         } finally {
             setLoading(false);
             setRefreshing(false);
         }
-    }, [user?.id]);
+    }, [user]);
 
     useFocusEffect(
         useCallback(() => {
@@ -79,9 +81,11 @@ export function useArenaPage() {
         searchQuery,
         setSearchQuery,
         challenges: filteredChallenges,
+        challengesError,
         userChallenges,
         userJoinedIds,
         events: filteredEvents,
+        eventsError,
         loading,
         refreshing,
         handleRefresh,
