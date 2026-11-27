@@ -1,0 +1,71 @@
+# EAS Build Ignore File
+# When present, EAS CLI uses this file instead of .gitignore
+
+# Git internal metadata (Prevents bundling 15+ MB git history/packs into upload)
+.git/
+.github/
+
+# Dependencies
+node_modules/
+
+# Expo build artifacts and local cache
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native builds (EAS builds fresh via prebuild in the cloud)
+ios/
+android/
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro & Logs
+.metro-health-check*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+*.log
+*.txt
+
+# OS & Secrets
+.DS_Store
+*.pem
+.env
+.env*.local
+
+# TypeScript build info
+*.tsbuildinfo
+
+# Database & Migrations (not needed for mobile binary build)
+supabase/
+*.sql
+
+# Store Marketing Assets & High-Res Screenshots (saves ~8+ MB upload)
+store-assets/
+hero-video.mp4
+*.mp4
+ChatGPT Image*
+
+# Documentation & Tooling Configs
+*.md
+.vscode/
+scratch/
+scratch*
+preview_assets/
+temp_video_frames/
+privacy-policy.html
+*.lnk
+*.exe
+
+# Tests
+**/__tests__/
+**/*.test.ts
+**/*.test.tsx
+**/*.spec.ts
+**/*.spec.tsx
