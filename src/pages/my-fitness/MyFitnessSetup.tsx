@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import Animated, { FadeInRight, FadeOutLeft } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { parseFitnessBasics } from './fitness-basics';
 
 interface MyFitnessSetupProps {
     userId: string;
@@ -33,6 +34,8 @@ export function MyFitnessSetup({ userId, onComplete }: MyFitnessSetupProps) {
 
     const [step, setStep] = useState(1);
     const [loading, setLoading] = useState(false);
+    const [showErrors, setShowErrors] = useState(false);
+    const [saveError, setSaveError] = useState(false);
 
     // Form State
     const [age, setAge] = useState('');
@@ -42,16 +45,37 @@ export function MyFitnessSetup({ userId, onComplete }: MyFitnessSetupProps) {
     const [activityLevel, setActivityLevel] = useState<ActivityLevel>('moderate');
     const [goal, setGoal] = useState<FitnessGoal>('maintenance');
 
-    const handleNext = () => setStep(s => s + 1);
+    const { age: ageValue, height: heightValue, weight: weightValue } = parseFitnessBasics(age, height, weight);
+    const ageInvalid = ageValue === null;
+    const heightInvalid = heightValue === null;
+    const weightInvalid = weightValue === null;
+    const invalid = ageInvalid || heightInvalid || weightInvalid;
+    const validationMessage = (message: string) => (
+        <ThemedText accessibilityRole="alert" style={{ color: '#B42318', marginTop: 4 }}>{message}</ThemedText>
+    );
+
+    const handleNext = () => {
+        if (step === 1 && invalid) {
+            setShowErrors(true);
+            return;
+        }
+        setStep(s => s + 1);
+    };
     const handleBack = () => setStep(s => Math.max(1, s - 1));
 
     const handleSave = async () => {
+        if (invalid) {
+            setShowErrors(true);
+            setStep(1);
+            return;
+        }
+        setSaveError(false);
         setLoading(true);
         try {
             const updates = {
-                age: parseInt(age),
-                height: parseFloat(height),
-                weight: parseFloat(weight),
+                age: ageValue,
+                height: heightValue,
+                weight: weightValue,
                 gender,
                 activityLevel,
                 fitnessGoal: goal,
@@ -63,17 +87,14 @@ export function MyFitnessSetup({ userId, onComplete }: MyFitnessSetupProps) {
                 onComplete();
             } else {
                 console.error('Save error:', error);
+                setSaveError(true);
             }
         } catch (err) {
             console.error('Setup error:', err);
+            setSaveError(true);
         } finally {
             setLoading(false);
         }
-    };
-
-    const isNextDisabled = () => {
-        if (step === 1) return !age || !height || !weight;
-        return false;
     };
 
     const renderStep1 = () => (
@@ -91,8 +112,10 @@ export function MyFitnessSetup({ userId, onComplete }: MyFitnessSetupProps) {
                     placeholderTextColor={secondaryText}
                     keyboardType="numeric"
                     value={age}
+                    accessibilityLabel="Age"
                     onChangeText={setAge}
                 />
+                {showErrors && ageInvalid && validationMessage('Enter an age from 13 to 120.')}
             </View>
 
             <View style={styles.row}>
@@ -104,8 +127,10 @@ export function MyFitnessSetup({ userId, onComplete }: MyFitnessSetupProps) {
                         placeholderTextColor={secondaryText}
                         keyboardType="numeric"
                         value={height}
+                        accessibilityLabel="Height in centimeters"
                         onChangeText={setHeight}
                     />
+                    {showErrors && heightInvalid && validationMessage('Enter a height above zero.')}
                 </View>
                 <View style={[styles.inputGroup, { flex: 1 }]}>
                     <ThemedText style={styles.label}>WEIGHT (KG)</ThemedText>
@@ -115,8 +140,10 @@ export function MyFitnessSetup({ userId, onComplete }: MyFitnessSetupProps) {
                         placeholderTextColor={secondaryText}
                         keyboardType="numeric"
                         value={weight}
+                        accessibilityLabel="Weight in kilograms"
                         onChangeText={setWeight}
                     />
+                    {showErrors && weightInvalid && validationMessage('Enter a weight above zero.')}
                 </View>
             </View>
 
@@ -219,9 +246,10 @@ export function MyFitnessSetup({ userId, onComplete }: MyFitnessSetupProps) {
     );
 
     const renderStep4 = () => {
-        const bmr = FitnessCalculator.calculateBMR(parseFloat(weight), parseFloat(height), parseInt(age), gender);
+        if (invalid) return null;
+        const bmr = FitnessCalculator.calculateBMR(weightValue, heightValue, ageValue, gender);
         const tdee = FitnessCalculator.calculateTDEE(bmr, activityLevel);
-        const macros = FitnessCalculator.suggestMacros(tdee, goal, parseFloat(weight));
+        const macros = FitnessCalculator.suggestMacros(tdee, goal, weightValue);
 
         return (
             <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.stepContainer}>
@@ -295,14 +323,15 @@ export function MyFitnessSetup({ userId, onComplete }: MyFitnessSetupProps) {
                 </ScrollView>
 
                 <View style={[styles.footer, { paddingBottom: 4, backgroundColor: bgColor }]}>
+                    {step === 4 && saveError && validationMessage('Could not save your fitness setup. Please try again.')}
                     <TouchableOpacity
                         style={[
                             styles.btn,
-                            { backgroundColor: isNextDisabled() ? secondaryText : primaryColor },
+                            { backgroundColor: primaryColor },
                             loading && { opacity: 0.7 }
                         ]}
                         onPress={step === 4 ? handleSave : handleNext}
-                        disabled={isNextDisabled() || loading}
+                        disabled={loading}
                         activeOpacity={0.8}
                     >
                         {loading ? (
