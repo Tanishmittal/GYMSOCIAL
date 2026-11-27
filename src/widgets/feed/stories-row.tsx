@@ -12,13 +12,20 @@ interface StoriesRowProps {
 }
 
 export function StoriesRow({ stories }: StoriesRowProps) {
-    const [viewerVisible, setViewerVisible] = useState(false);
-    const [selectedIndex, setSelectedIndex] = useState(0);
+    const [playback, setPlayback] = useState<{ stories: Story[]; index: number } | null>(null);
+    const [seenStories, setSeenStories] = useState<Record<string, Set<string>>>({});
     const [currentUserAvatar, setCurrentUserAvatar] = useState<string | undefined>(undefined);
     const [currentUserName, setCurrentUserName] = useState<string | undefined>(undefined);
 
     const router = useRouter();
     const { user } = useAuth();
+    const viewerKey = user?.id ?? 'guest';
+    const markSeen = (id: string) => {
+        setSeenStories(previous => previous[viewerKey]?.has(id) ? previous : {
+            ...previous,
+            [viewerKey]: new Set([...(previous[viewerKey] ?? []), id]),
+        });
+    };
 
     useEffect(() => {
         if (!user) return;
@@ -33,26 +40,30 @@ export function StoriesRow({ stories }: StoriesRowProps) {
         }).catch(() => {});
     }, [user]);
 
-    // Check if the current user has any active story
-    const myStoryIndex = stories.findIndex((s) => s.userId === user?.id);
-    const hasMyStory = myStoryIndex !== -1;
-
-    // Filter out current user's story from the subsequent list if it's already shown in "Your Story"
-    const otherStories = user ? stories.filter((s) => s.userId !== user.id) : stories;
+    // The feed returns newest first. Keep authors in that order and play each group oldest first.
+    const groups = new Map<string, Story[]>();
+    for (const story of stories) {
+        const key = story.userId || story.user.id || story.id;
+        const group = groups.get(key);
+        if (group) group.push(story);
+        else groups.set(key, [story]);
+    }
+    const myStories = user ? groups.get(user.id) : undefined;
+    const otherGroups = [...groups.entries()].filter(([key]) => key !== user?.id);
 
     const handleMyStoryPress = () => {
-        if (hasMyStory) {
-            setSelectedIndex(myStoryIndex);
-            setViewerVisible(true);
+        if (myStories?.length) {
+            setPlayback({ stories: [...myStories].reverse(), index: 0 });
         } else {
             router.push('/post/story');
         }
     };
 
-    const handleOtherStoryPress = (story: Story) => {
-        const fullIndex = stories.findIndex((s) => s.id === story.id);
-        setSelectedIndex(fullIndex !== -1 ? fullIndex : 0);
-        setViewerVisible(true);
+    const handleOtherStoryPress = (groupIndex: number) => {
+        setPlayback({
+            stories: otherGroups.flatMap(([, group]) => [...group].reverse()),
+            index: otherGroups.slice(0, groupIndex).reduce((total, [, group]) => total + group.length, 0),
+        });
     };
 
     return (
@@ -64,7 +75,7 @@ export function StoriesRow({ stories }: StoriesRowProps) {
             >
                 <StoryCircle
                     isAddButton
-                    hasActiveStory={hasMyStory}
+                    hasActiveStory={Boolean(myStories?.length)}
                     user={{
                         name: currentUserName || 'You',
                         avatar: currentUserAvatar || '',
@@ -72,22 +83,26 @@ export function StoriesRow({ stories }: StoriesRowProps) {
                     onPress={handleMyStoryPress}
                     onAddPress={() => router.push('/post/story')}
                 />
-                {otherStories.map((story) => (
+                {otherGroups.map(([key, group], index) => (
                     <StoryCircle
-                        key={story.id}
-                        story={story}
-                        user={story.user}
-                        onPress={() => handleOtherStoryPress(story)}
+                        key={key}
+                        story={group[0]}
+                        user={group[0].user}
+                        isSeen={group.every(story => story.isSeen || seenStories[viewerKey]?.has(story.id))}
+                        onPress={() => handleOtherStoryPress(index)}
                     />
                 ))}
             </ScrollView>
 
-            <StoryViewer
-                isVisible={viewerVisible}
-                stories={stories}
-                initialIndex={selectedIndex}
-                onClose={() => setViewerVisible(false)}
-            />
+            {playback && (
+                <StoryViewer
+                    isVisible
+                    stories={playback.stories}
+                    initialIndex={playback.index}
+                    onSeen={markSeen}
+                    onClose={() => setPlayback(null)}
+                />
+            )}
         </>
     );
 }

@@ -4,6 +4,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { SocialService } from '@/services/social.service';
 import { PostDetailModal } from '@/widgets/feed/post-detail-modal';
+import { PersonalRecords } from '@/widgets/profile/personal-records';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
@@ -11,9 +12,11 @@ import { ActivityIndicator, Image, Pressable, StyleSheet, TouchableOpacity, useW
 interface PostGridProps {
     userId?: string;
     gymId?: string;
+    showPRsTab?: boolean;
+    isOwner?: boolean;
 }
 
-export function PostGrid({ userId, gymId }: PostGridProps) {
+export function PostGrid({ userId, gymId, showPRsTab = false, isOwner = true }: PostGridProps) {
     const isDark = useColorScheme() === 'dark';
     const [posts, setPosts] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
@@ -31,14 +34,16 @@ export function PostGrid({ userId, gymId }: PostGridProps) {
     const router = useRouter();
     const { width } = useWindowDimensions();
 
-    const [activeTab, setActiveTab] = useState<'posts' | 'reels' | 'saved'>('posts');
+    const [activeTab, setActiveTab] = useState<'posts' | 'reels' | 'saved' | 'prs'>('posts');
 
-    const contentWidth = Math.min(width, 520);
+    const contentWidth = Math.min(width, 600);
     const gap = 5;
-    const padding = 12;
+    const padding = 16;
     const columnWidth = Math.floor((contentWidth - padding * 2 - gap * 2) / 3);
 
     const loadPosts = useCallback(async () => {
+        if (activeTab === 'prs') return;
+
         let response;
         if (activeTab === 'saved') {
             response = await SocialService.getSavedPosts(userId);
@@ -71,12 +76,17 @@ export function PostGrid({ userId, gymId }: PostGridProps) {
         setPosts((prev) => prev.filter((p) => p.id !== deletedPostId));
     }, []);
 
-    const allTabs: { id: 'posts' | 'reels' | 'saved'; label: string; icon: IconSymbolName }[] = [
+    const allTabs: { id: 'posts' | 'reels' | 'saved' | 'prs'; label: string; icon: IconSymbolName }[] = [
         { id: 'posts', label: 'Posts', icon: 'square.grid.3x3.fill' },
         { id: 'reels', label: 'Reels', icon: 'play.circle.fill' },
         { id: 'saved', label: 'Saved', icon: 'bookmark.fill' },
+        { id: 'prs', label: 'PRs', icon: 'trophy.fill' },
     ];
-    const tabs = gymId ? allTabs.filter((t) => t.id !== 'saved') : allTabs;
+    const tabs = allTabs.filter((t) => {
+        if (t.id === 'saved') return !gymId && isOwner;
+        if (t.id === 'prs') return showPRsTab && Boolean(userId);
+        return true;
+    });
 
     const handlePress = (index: number) => {
         const post = posts[index];
@@ -99,7 +109,7 @@ export function PostGrid({ userId, gymId }: PostGridProps) {
     };
 
     const renderGrid = () => (
-        <View style={[styles.gridContainer, { maxWidth: 520, width: '100%', alignSelf: 'center', paddingHorizontal: padding }]}>
+        <View style={[styles.gridContainer, { maxWidth: 600, width: '100%', alignSelf: 'center', paddingHorizontal: padding }]}>
             {loading ? (
                 <View style={styles.loadingContainer}>
                     <ActivityIndicator size="small" color={accentColor} />
@@ -218,7 +228,11 @@ export function PostGrid({ userId, gymId }: PostGridProps) {
                 </View>
             </View>
 
-            {renderGrid()}
+            {activeTab === 'prs' ? (
+                <PersonalRecords userId={userId} isOwner={isOwner} />
+            ) : (
+                renderGrid()
+            )}
 
             <PostDetailModal
                 visible={viewerVisible}
@@ -237,10 +251,10 @@ const styles = StyleSheet.create({
         marginBottom: 20,
     },
     tabBarWrapper: {
-        maxWidth: 520,
+        maxWidth: 600,
         width: '100%',
         alignSelf: 'center',
-        paddingHorizontal: 12,
+        paddingHorizontal: 16,
         marginBottom: 12,
     },
     capsuleTabBar: {

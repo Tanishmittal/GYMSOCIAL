@@ -12,7 +12,8 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Image, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
+import { Alert, Image, Modal, Pressable, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { CommentSheet } from './comment-sheet';
 import { ActionItem, PostActionMenu } from './post-action-menu';
 
@@ -20,10 +21,13 @@ interface PostCardProps {
     post: Post;
     onCommentPosted?: () => void;
     onPostDeleted?: (postId: string) => void;
+    onUserMuted?: (userId: string) => void;
     style?: StyleProp<ViewStyle>;
+    variant?: 'feed' | 'detail';
 }
 
-export function PostCard({ post, onCommentPosted, onPostDeleted, style }: PostCardProps) {
+export function PostCard({ post, onCommentPosted, onPostDeleted, onUserMuted, style, variant = 'feed' }: PostCardProps) {
+    const isDetail = variant === 'detail';
     const isDark = useColorScheme() === 'dark';
     const textColor = useThemeColor({}, 'text');
     const secondaryColor = useThemeColor({}, 'secondary');
@@ -37,6 +41,25 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, style }: PostCa
     const currentUserId = user?.id ?? null;
     const [isCommentSheetVisible, setCommentSheetVisible] = useState(false);
     const [isActionMenuVisible, setActionMenuVisible] = useState(false);
+    const [failedImageUri, setFailedImageUri] = useState<string | null>(null);
+    const [imageDimensions, setImageDimensions] = useState<{ uri: string; aspectRatio: number } | null>(null);
+    const [viewerUri, setViewerUri] = useState<string | null>(null);
+    const [moderationMessage, setModerationMessage] = useState('');
+    const [moderating, setModerating] = useState(false);
+    const reportKey = currentUserId ? `${currentUserId}:${post.id}` : null;
+    const [reportStatus, setReportStatus] = useState<{ key: string; state: 'reported' | 'available' | 'error' } | null>(null);
+    const reportState = reportStatus?.key === reportKey ? reportStatus?.state : undefined;
+
+    useEffect(() => {
+        if (!isActionMenuVisible || !currentUserId || !reportKey || moderating) return;
+        let active = true;
+        SocialService.getPostReportStatus(post.id, currentUserId).then(({ reported, error }) => {
+            if (active) setReportStatus({ key: reportKey, state: error ? 'error' : reported ? 'reported' : 'available' });
+        }).catch(() => {
+            if (active) setReportStatus({ key: reportKey, state: 'error' });
+        });
+        return () => { active = false; };
+    }, [currentUserId, isActionMenuVisible, moderating, post.id, reportKey]);
 
     // Optimistic Like State
     const [liked, setLiked] = useState(post.hasLiked || false);
@@ -55,6 +78,8 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, style }: PostCa
         setLikesCount(post.likesCount);
         setSaved(post.hasSaved || false);
     }, [post.id, post.hasLiked, post.likesCount, post.hasSaved]);
+
+    const imageFailed = Boolean(post.imageUrl && failedImageUri === post.imageUrl);
 
     useEffect(() => {
         let isMounted = true;
@@ -151,6 +176,9 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, style }: PostCa
     }, [post.gym, post.user?.name, post.user?.avatar, handleGymPress, handleUserPress]);
 
     const postImageSource = React.useMemo(() => post.imageUrl ? { uri: post.imageUrl } : null, [post.imageUrl]);
+    const mediaAspectRatio = imageDimensions?.uri === postImageSource?.uri
+        ? imageDimensions?.aspectRatio ?? 1
+        : 1;
 
     const handleShare = async () => {
         await sharePost(post);
@@ -160,6 +188,29 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, style }: PostCa
         const postUrl = getAppShareUrl(`/post/${post.id}`);
         await Clipboard.setStringAsync(postUrl);
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    };
+
+    const handleModerationAction = async (action: 'report' | 'mute') => {
+        if (!currentUserId || moderating || (action === 'report' && reportState !== 'available')) return;
+        setModerating(true);
+        setModerationMessage('');
+        try {
+            const { error } = action === 'report'
+                ? await SocialService.reportPost(post.id)
+                : await SocialService.muteUser(post.userId);
+            if (error) throw error;
+            if (action === 'mute') onUserMuted?.(post.userId);
+            else {
+                if (reportKey) setReportStatus({ key: reportKey, state: 'reported' });
+                setModerationMessage('Report submitted.');
+            }
+        } catch {
+            setModerationMessage(action === 'report'
+                ? 'Could not submit the report. Please try again.'
+                : 'Could not mute this user. Please try again.');
+        } finally {
+            setModerating(false);
+        }
     };
 
     const confirmDeletePost = () => {
@@ -204,21 +255,25 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, style }: PostCa
         ];
 
         if (!isOwnPost) {
-            actions.push({
+            if (!post.gym) actions.push({
                 label: isFollowing ? 'Unfollow' : 'Follow',
                 icon: isFollowing ? 'person.badge.minus' : 'person.badge.plus',
                 onPress: handleFollow
             });
-            actions.push({
+            if (currentUserId && onUserMuted && !post.gym) actions.push({
                 label: 'Mute User',
                 icon: 'speaker.slash.fill',
-                onPress: () => Alert.alert('User Muted', `You will see fewer posts from ${post.user?.name || 'this user'}.`)
+                onPress: () => { void handleModerationAction('mute'); }
             });
-            actions.push({
-                label: 'Report Post',
+            if (currentUserId) actions.push({
+                label: reportState === 'reported' ? 'Reported'
+                    : reportState === 'error' ? 'Report status unavailable'
+                    : !reportState ? 'Checking report status…' : 'Report Post',
+                disabled: reportState !== 'available' || moderating,
+                confirmation: 'Your report will be sent for review.',
                 icon: 'flag.fill',
                 color: dangerColor,
-                onPress: () => Alert.alert('Post Reported', 'Thank you for keeping our community safe. Our moderation team will review this post.')
+                onPress: () => { void handleModerationAction('report'); }
             });
         } else {
             actions.push({
@@ -232,12 +287,15 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, style }: PostCa
         return actions;
     };
 
-    const locationText = post.location || post.user?.location;
-    const categoryTag = post.gym ? post.gym.name : (post.achievement ? post.achievement : (post.stats && post.stats.length > 0 ? 'Workout' : 'Athlete'));
+    const locationText = post.location?.trim();
+    const categoryTag = post.gym ? null : post.achievement || (post.stats?.length ? 'Workout' : null);
 
     return (
-        <View style={[styles.cardOuterWrapper, style]}>
-            <View style={[styles.islandCard, { backgroundColor: cardBg, borderColor }]}>
+        <View style={[styles.cardOuterWrapper, isDetail && styles.detailWrapper, style]}>
+            <View style={[styles.islandCard, { backgroundColor: cardBg, borderColor }, isDetail && styles.detailCard]}>
+                {moderationMessage ? (
+                    <ThemedText accessibilityLiveRegion="polite" style={{ padding: 12 }}>{moderationMessage}</ThemedText>
+                ) : null}
                 {/* Header */}
                 <View style={styles.header}>
                     <UserIdentity
@@ -257,7 +315,7 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, style }: PostCa
                                 {categoryTag ? (
                                     <View style={[styles.tagPill, { backgroundColor: badgeBg }]}>
                                         <ThemedText style={[styles.tagPillText, { color: textColor }]} numberOfLines={1}>
-                                            {post.gym ? `📍 ${categoryTag}` : `⚡ ${categoryTag}`}
+                                            {`⚡ ${categoryTag}`}
                                         </ThemedText>
                                     </View>
                                 ) : (!isOwnPost && !isFollowing && !displayIdentity.isGym && (
@@ -271,7 +329,10 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, style }: PostCa
                                     </TouchableOpacity>
                                 ))}
                                 <TouchableOpacity
-                                    onPress={() => setActionMenuVisible(true)}
+                                    onPress={() => {
+                                        if (reportState !== 'reported') setReportStatus(null);
+                                        setActionMenuVisible(true);
+                                    }}
                                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                     style={styles.moreButton}
                                 >
@@ -284,8 +345,37 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, style }: PostCa
 
                 {/* Full Width Media Container with Floating Achievement Badge */}
                 {postImageSource && (
-                    <View style={styles.mediaContainer}>
-                        <Image source={postImageSource} style={styles.image} resizeMode="cover" />
+                    <View style={[
+                        styles.mediaContainer,
+                        isDetail && styles.detailMedia,
+                        { backgroundColor: isDetail ? badgeBg : cardBg, aspectRatio: imageFailed ? 1 : mediaAspectRatio },
+                    ]}>
+                        {imageFailed ? (
+                            <View style={styles.imageError}>
+                                <IconSymbol name="photo.fill" size={32} color={secondaryColor} />
+                                <ThemedText style={{ color: secondaryColor }}>Photo unavailable</ThemedText>
+                            </View>
+                        ) : (
+                            <Pressable
+                                style={styles.image}
+                                accessibilityRole="button"
+                                accessibilityLabel="View photo full screen"
+                                onPress={() => setViewerUri(postImageSource.uri)}
+                            >
+                                <Image
+                                    source={postImageSource}
+                                    style={styles.image}
+                                    resizeMode="contain"
+                                    onLoad={({ nativeEvent: { source } }) => {
+                                        const ratio = source ? source.width / source.height : 0;
+                                        if (Number.isFinite(ratio) && ratio > 0) {
+                                            setImageDimensions({ uri: postImageSource.uri, aspectRatio: ratio });
+                                        }
+                                    }}
+                                    onError={() => setFailedImageUri(post.imageUrl || null)}
+                                />
+                            </Pressable>
+                        )}
                         {post.achievement && (
                             <View style={styles.floatingAchievementPill}>
                                 <ThemedText style={styles.achievementEmoji}>🏆</ThemedText>
@@ -327,6 +417,17 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, style }: PostCa
                     </View>
                 ) : null}
 
+                {!!post.taggedPeople?.length && (
+                    <View style={styles.taggedPeople}>
+                        <ThemedText style={{ color: secondaryColor }}>With</ThemedText>
+                        {post.taggedPeople.map(person => (
+                            <Pressable key={person.id} accessibilityRole="link" accessibilityLabel={`Open profile for ${person.name}`}
+                                onPress={() => router.push({ pathname: '/user/[id]', params: { id: person.id } })}>
+                                <ThemedText type="link">{person.name}</ThemedText>
+                            </Pressable>
+                        ))}
+                    </View>
+                )}
                 {/* Grouped Pill Engagement Bar (Instagram-style) */}
                 <View style={styles.engagementRow}>
                     {/* Left Combined Pill: Like & Comment Counts */}
@@ -398,6 +499,21 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, style }: PostCa
                 </View>
             </View>
 
+            {viewerUri && (
+                <Modal visible animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setViewerUri(null)}>
+                    <SafeAreaView style={styles.photoViewer} accessibilityViewIsModal>
+                        <Pressable
+                            style={styles.viewerClose}
+                            accessibilityRole="button"
+                            accessibilityLabel="Close full-screen photo"
+                            onPress={() => setViewerUri(null)}
+                        >
+                            <IconSymbol name="xmark" size={24} color="#fff" />
+                        </Pressable>
+                        <Image source={{ uri: viewerUri }} style={styles.viewerPhoto} resizeMode="contain" accessibilityLabel="Post photo" />
+                    </SafeAreaView>
+                </Modal>
+            )}
             <CommentSheet
                 isVisible={isCommentSheetVisible}
                 onClose={() => setCommentSheetVisible(false)}
@@ -430,6 +546,19 @@ const styles = StyleSheet.create({
         padding: 14,
         borderWidth: 1,
         elevation: 0,
+    },
+    detailWrapper: {
+        width: '100%',
+        maxWidth: 640,
+        paddingHorizontal: 0,
+        marginBottom: 0,
+    },
+    detailCard: {
+        borderRadius: 20,
+        padding: 16,
+    },
+    detailMedia: {
+        borderRadius: 12,
     },
     header: {
         flexDirection: 'row',
@@ -467,16 +596,38 @@ const styles = StyleSheet.create({
     },
     mediaContainer: {
         width: '100%',
-        aspectRatio: 1.05,
         borderRadius: 20,
         overflow: 'hidden',
         position: 'relative',
-        backgroundColor: '#000000',
         marginVertical: 6,
     },
     image: {
         width: '100%',
         height: '100%',
+    },
+    photoViewer: {
+        flex: 1,
+        backgroundColor: '#080808',
+    },
+    viewerClose: {
+        alignSelf: 'flex-end',
+        margin: 8,
+        width: 48,
+        height: 48,
+        borderRadius: 24,
+        backgroundColor: '#222',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    viewerPhoto: {
+        flex: 1,
+        width: '100%',
+    },
+    imageError: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
     },
     floatingAchievementPill: {
         position: 'absolute',
@@ -543,6 +694,13 @@ const styles = StyleSheet.create({
         fontSize: 14,
         lineHeight: 20,
         fontWeight: '400',
+    },
+    taggedPeople: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 8,
+        marginTop: 10,
     },
     engagementRow: {
         flexDirection: 'row',

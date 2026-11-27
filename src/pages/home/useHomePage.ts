@@ -1,20 +1,27 @@
 import { SocialService } from '@/services/social.service';
 import { Post, Story } from '@/types';
 import { useNavigation as useAppNavigation } from '@/ui-state/navigation-context';
-import { useFocusEffect, useNavigation } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
+
+const PAGE_SIZE = 20;
 
 export function useHomePage() {
     const { width } = useWindowDimensions();
     const isLargeScreen = width >= 1024;
-    const navigation = useNavigation();
     const { setHideHeader } = useAppNavigation();
     const [posts, setPosts] = useState<Post[]>([]);
     const [stories, setStories] = useState<Story[]>([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const requestId = useRef(0);
+    const nextPage = useRef(1);
+    const canLoadMore = useRef(false);
+    const loadingMoreRef = useRef(false);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [loadMoreError, setLoadMoreError] = useState(false);
 
     // Ensure header is visible on Home screen whenever focused
     useFocusEffect(
@@ -23,115 +30,110 @@ export function useHomePage() {
         }, [setHideHeader])
     );
 
-    const loadFeed = useCallback(async (isRefresh = false) => {
+    const loadFeed = useCallback(async () => {
+        const id = ++requestId.current;
+        canLoadMore.current = false;
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+        setLoadMoreError(false);
         try {
-            if (!isRefresh) setLoading(true);
             setError(null);
 
             const [feedRes, storiesRes] = await Promise.all([
-                SocialService.getFeed(20, 0),
+                SocialService.getFeed(PAGE_SIZE, 0),
                 SocialService.getStories()
             ]);
 
+            if (id !== requestId.current) return;
+
             if (feedRes.error) {
                 setError(feedRes.error.message || 'Failed to load feed');
-                if (!isRefresh) setPosts([]);
             } else {
                 setPosts(feedRes.data || []);
+                nextPage.current = 1;
+                canLoadMore.current = Boolean(feedRes.hasMore);
             }
 
             if (storiesRes.error) {
                 console.error('Story fetch error reported to hook:', storiesRes.error);
-                // We don't block the whole feed if stories fail, but we'll log it
-            }
-
-            const loadedStories = storiesRes.data || [];
-            if (loadedStories.length < 4) {
-                const demoStories: Story[] = [
-                    {
-                        id: 'demo-1',
-                        userId: 'demo-user-1',
-                        user: {
-                            id: 'demo-user-1',
-                            name: 'Jenny Wilson',
-                            avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-                            username: 'jennywilson',
-                        },
-                        imageUrl: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=600',
-                        timeAgo: '1h ago',
-                        isSeen: false,
-                    },
-                    {
-                        id: 'demo-2',
-                        userId: 'demo-user-2',
-                        user: {
-                            id: 'demo-user-2',
-                            name: 'Alex Lift',
-                            avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
-                            username: 'alexlift',
-                        },
-                        imageUrl: 'https://images.unsplash.com/photo-1574680096145-d05b474e2155?w=600',
-                        timeAgo: '3h ago',
-                        isSeen: false,
-                    },
-                    {
-                        id: 'demo-3',
-                        userId: 'demo-user-3',
-                        user: {
-                            id: 'demo-user-3',
-                            name: 'Marcus PR',
-                            avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150',
-                            username: 'marcuspr',
-                        },
-                        imageUrl: 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=600',
-                        timeAgo: '5h ago',
-                        isSeen: false,
-                    },
-                ];
-                // Keep unique stories
-                const existingIds = new Set(loadedStories.map((s) => s.id));
-                const merged = [...loadedStories, ...demoStories.filter((d) => !existingIds.has(d.id))];
-                setStories(merged);
             } else {
-                setStories(loadedStories);
+                setStories(storiesRes.data || []);
             }
-        } catch (err: any) {
-            setError(err.message || 'An error occurred');
-            if (!isRefresh) setPosts([]);
+        } catch {
+            if (id === requestId.current) setError('Failed to load feed');
         } finally {
-            setLoading(false);
-            setRefreshing(false);
+            if (id === requestId.current) {
+                setLoading(false);
+                setRefreshing(false);
+            }
         }
     }, []);
 
-    useEffect(() => {
-        loadFeed();
-    }, [loadFeed]);
+    const loadMore = useCallback(async () => {
+        if (!canLoadMore.current || loadingMoreRef.current) return;
+        const id = requestId.current;
+        loadingMoreRef.current = true;
+        setLoadingMore(true);
+        setLoadMoreError(false);
+        try {
+            const response = await SocialService.getFeed(PAGE_SIZE, nextPage.current);
+            if (id !== requestId.current) return;
+            if (response.error) throw response.error;
+            nextPage.current += 1;
+            canLoadMore.current = Boolean(response.hasMore);
+            setPosts(previous => {
+                const existingIds = new Set(previous.map(post => post.id));
+                return [...previous, ...(response.data ?? []).filter(post => !existingIds.has(post.id))];
+            });
+        } catch {
+            if (id === requestId.current) setLoadMoreError(true);
+        } finally {
+            if (id === requestId.current) {
+                loadingMoreRef.current = false;
+                setLoadingMore(false);
+            }
+        }
+    }, []);
+
+    useFocusEffect(useCallback(() => {
+        void loadFeed();
+    }, [loadFeed]));
 
     const handleRefresh = () => {
         setRefreshing(true);
-        loadFeed(true);
+        void loadFeed();
     };
 
     const handleCommentPosted = useCallback(() => {
         // Refresh feed after comment is posted
-        loadFeed(true);
+        void loadFeed();
     }, [loadFeed]);
 
     const handlePostDeleted = useCallback((deletedPostId: string) => {
         setPosts((prev) => prev.filter((p) => p.id !== deletedPostId));
-    }, []);
+        void loadFeed();
+    }, [loadFeed]);
+
+    const handleUserMuted = useCallback((userId: string) => {
+        setPosts(previous => previous.filter(post => post.userId !== userId));
+        setStories(previous => previous.filter(story => story.userId !== userId));
+        void loadFeed();
+    }, [loadFeed]);
 
     return {
         posts,
         stories,
         loading,
         refreshing,
+        loadingMore,
+        loadMoreError,
+        loadMore,
         error,
         isLargeScreen,
         handleRefresh,
         handleCommentPosted,
         handlePostDeleted,
+        handleUserMuted,
         loadFeed
     };
 }

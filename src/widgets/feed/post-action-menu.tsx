@@ -11,6 +11,8 @@ export interface ActionItem {
     icon: IconSymbolName;
     color?: string;
     onPress: () => void;
+    confirmation?: string;
+    disabled?: boolean;
 }
 
 interface PostActionMenuProps {
@@ -23,31 +25,62 @@ export function PostActionMenu({ isVisible, onClose, actions }: PostActionMenuPr
     const insets = useSafeAreaInsets();
     const borderColor = useThemeColor({}, 'border');
     const secondaryColor = useThemeColor({}, 'secondary');
+    const cardColor = useThemeColor({}, 'card');
+    const badgeBg = useThemeColor({}, 'badgeBg');
+    const [pendingAction, setPendingAction] = React.useState<ActionItem | null>(null);
+    const close = () => {
+        setPendingAction(null);
+        onClose();
+    };
 
     return (
         <Modal
             visible={isVisible}
             animationType="slide"
             transparent={true}
-            onRequestClose={onClose}
+            onRequestClose={close}
         >
-            <View style={styles.overlay}>
-                <Pressable style={styles.backdrop} onPress={onClose} />
-                <ThemedView style={[styles.sheetContainer, { paddingBottom: insets.bottom + 20 }]}>
+            <View style={[styles.overlay, pendingAction && styles.centeredOverlay]}>
+                <Pressable style={styles.backdrop} onPress={close} accessibilityElementsHidden importantForAccessibility="no" />
+                {pendingAction ? (
+                    <View style={[styles.dialog, { backgroundColor: cardColor, borderColor }]} accessibilityViewIsModal>
+                        <ThemedText accessibilityRole="header" style={styles.dialogTitle}>Report post?</ThemedText>
+                        <ThemedText style={{ color: secondaryColor }}>{pendingAction.confirmation}</ThemedText>
+                        <View style={styles.dialogActions}>
+                            <TouchableOpacity accessibilityRole="button" style={[styles.dialogButton, { backgroundColor: badgeBg }]} onPress={close}>
+                                <ThemedText style={styles.cancelText}>Cancel</ThemedText>
+                            </TouchableOpacity>
+                            <TouchableOpacity accessibilityRole="button" style={[styles.dialogButton, styles.reportButton]} onPress={() => {
+                                const action = pendingAction;
+                                close();
+                                action.onPress();
+                            }}>
+                                <ThemedText style={[styles.cancelText, styles.reportLabel]}>Report</ThemedText>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                ) : <ThemedView style={[styles.sheetContainer, { paddingBottom: insets.bottom + 20 }]}>
                     <View style={styles.handle} />
 
                     <View style={styles.actionList}>
                         {actions.map((action, index) => (
                             <TouchableOpacity
                                 key={index}
+                                disabled={action.disabled}
+                                accessibilityRole="button"
+                                accessibilityState={{ disabled: action.disabled }}
                                 style={[
                                     styles.actionItem,
                                     { borderBottomColor: borderColor },
                                     index === actions.length - 1 && { borderBottomWidth: 0 }
                                 ]}
                                 onPress={() => {
+                                    if (action.confirmation) {
+                                        setPendingAction(action);
+                                        return;
+                                    }
                                     action.onPress();
-                                    onClose();
+                                    close();
                                 }}
                             >
                                 <IconSymbol name={action.icon} size={20} color={action.color || secondaryColor} />
@@ -60,17 +93,51 @@ export function PostActionMenu({ isVisible, onClose, actions }: PostActionMenuPr
 
                     <TouchableOpacity
                         style={[styles.cancelButton, { backgroundColor: 'rgba(150, 150, 150, 0.1)' }]}
-                        onPress={onClose}
+                        onPress={close}
                     >
                         <ThemedText style={styles.cancelText}>Cancel</ThemedText>
                     </TouchableOpacity>
-                </ThemedView>
+                </ThemedView>}
             </View>
         </Modal>
     );
 }
 
 const styles = StyleSheet.create({
+    centeredOverlay: {
+        justifyContent: 'center',
+    },
+    dialog: {
+        alignSelf: 'center',
+        width: '88%',
+        maxWidth: 400,
+        padding: 20,
+        gap: 12,
+        borderWidth: 1,
+        borderRadius: 20,
+    },
+    dialogTitle: {
+        fontSize: 18,
+        fontWeight: '700',
+    },
+    dialogActions: {
+        flexDirection: 'row',
+        gap: 10,
+        marginTop: 8,
+    },
+    dialogButton: {
+        flex: 1,
+        minHeight: 44,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    reportButton: {
+        backgroundColor: '#B42318',
+    },
+    reportLabel: {
+        color: '#fff',
+    },
     overlay: {
         flex: 1,
         justifyContent: 'flex-end',

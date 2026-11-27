@@ -1,5 +1,4 @@
 import { Avatar } from '@/elements/avatar';
-import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { Post } from '@/types';
@@ -75,18 +74,6 @@ export function DiscoverPostCard({ post, forceSingleColumn, preferredColumns, on
                     style={styles.image}
                     resizeMode="cover"
                 />
-                <View style={styles.engagementOverlay}>
-                    <View style={styles.stat}>
-                        <IconSymbol name="hand.raised.fill" size={11} color="white" />
-                        <ThemedText style={styles.statText}>{post.likesCount || 0}</ThemedText>
-                    </View>
-                    {post.commentsCount !== undefined && post.commentsCount > 0 ? (
-                        <View style={styles.stat}>
-                            <IconSymbol name="bubble.left.fill" size={11} color="white" />
-                            <ThemedText style={styles.statText}>{post.commentsCount}</ThemedText>
-                        </View>
-                    ) : null}
-                </View>
             </View>
             <View style={styles.footer}>
                 <Avatar source={post.user?.avatar} size={18} />
@@ -114,29 +101,6 @@ const styles = StyleSheet.create({
     image: {
         width: '100%',
         height: '100%',
-    },
-    engagementOverlay: {
-        position: 'absolute',
-        bottom: 8,
-        left: 8,
-        flexDirection: 'row',
-        gap: 6,
-    },
-    stat: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 3,
-        backgroundColor: 'rgba(0,0,0,0.72)',
-        paddingHorizontal: 7,
-        paddingVertical: 3,
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.18)',
-    },
-    statText: {
-        color: '#FFFFFF',
-        fontSize: 10.5,
-        fontWeight: '800',
     },
     footer: {
         flexDirection: 'row',

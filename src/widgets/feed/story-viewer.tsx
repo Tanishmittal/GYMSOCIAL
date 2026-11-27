@@ -3,12 +3,14 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useAuth } from '@/services/auth-context';
 import { MessageService } from '@/services/message.service';
+import { SocialService } from '@/services/social.service';
 import { Story } from '@/types';
+import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     Animated,
-    Dimensions,
+    useWindowDimensions,
     GestureResponderEvent,
     Image,
     Keyboard,
@@ -23,7 +25,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const { width, height } = Dimensions.get('window');
 const STORY_DURATION = 5000; // 5 seconds per story
 
 interface StoryViewerProps {
@@ -31,15 +32,23 @@ interface StoryViewerProps {
     onClose: () => void;
     stories: Story[];
     initialIndex?: number;
+    onSeen?: (id: string) => void;
 }
 
-export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0 }: StoryViewerProps) {
+export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0, onSeen }: StoryViewerProps) {
+    const router = useRouter();
+    const { width } = useWindowDimensions();
     const insets = useSafeAreaInsets();
     const { user } = useAuth();
     const [currentIndex, setCurrentIndex] = useState(initialIndex);
     const [messageText, setMessageText] = useState('');
     const [sending, setSending] = useState(false);
     const [sentFeedback, setSentFeedback] = useState(false);
+    const [replyError, setReplyError] = useState(false);
+    const [imageStatus, setImageStatus] = useState<'loading' | 'loaded' | 'failed'>('loading');
+    const [imageAttempt, setImageAttempt] = useState(0);
+    const sendingRef = useRef(false);
+    const holdingRef = useRef(false);
 
     const progress = useRef(new Animated.Value(0)).current;
     const isTypingRef = useRef(false);
@@ -47,6 +56,7 @@ export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0 }: S
     const animRef = useRef<Animated.CompositeAnimation | null>(null);
 
     const runProgress = (fromValue: number = 0) => {
+        if (imageStatus !== 'loaded' || sendingRef.current || holdingRef.current || isTypingRef.current) return;
         progress.setValue(fromValue);
         const remainingDuration = Math.max(500, STORY_DURATION * (1 - fromValue));
         animRef.current = Animated.timing(progress, {
@@ -55,7 +65,7 @@ export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0 }: S
             useNativeDriver: false,
         });
         animRef.current.start(({ finished }) => {
-            if (finished && !isTypingRef.current) {
+            if (finished && !isTypingRef.current && !sendingRef.current && !holdingRef.current) {
                 handleNext();
             }
         });
@@ -77,47 +87,54 @@ export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0 }: S
 
     useEffect(() => {
         if (isVisible) {
-            setCurrentIndex(initialIndex);
             pausedProgressRef.current = 0;
             isTypingRef.current = false;
             setMessageText('');
             setSentFeedback(false);
-            runProgress(0);
-        } else {
-            progress.stopAnimation();
-            progress.setValue(0);
+            const activeStory = stories[currentIndex];
+            if (activeStory?.id) {
+                SocialService.recordStoryView(activeStory.id);
+            }
         }
-    }, [isVisible, initialIndex]);
+        return () => progress.stopAnimation();
+    }, [isVisible, currentIndex, stories]);
+
+    useEffect(() => {
+        if (isVisible && imageStatus === 'loaded') runProgress(0);
+    }, [isVisible, imageStatus, currentIndex]);
 
     const handleNext = () => {
+        if (sendingRef.current) return;
         if (currentIndex < stories.length - 1) {
-            setCurrentIndex((prev) => prev + 1);
+            setImageStatus('loading');
+            setReplyError(false);
+            setCurrentIndex(currentIndex + 1);
             pausedProgressRef.current = 0;
             setMessageText('');
-            runProgress(0);
         } else {
             onClose();
         }
     };
 
     const handlePrev = () => {
+        if (sendingRef.current) return;
         if (currentIndex > 0) {
-            setCurrentIndex((prev) => prev - 1);
+            setImageStatus('loading');
+            setReplyError(false);
+            setCurrentIndex(currentIndex - 1);
             pausedProgressRef.current = 0;
             setMessageText('');
-            runProgress(0);
-        } else {
-            onClose();
         }
     };
 
     const handlePress = (e: GestureResponderEvent) => {
+        if (sendingRef.current) return;
         if (isTypingRef.current) {
             Keyboard.dismiss();
-            resumeStory();
+            if (!replyError) resumeStory();
             return;
         }
-        const x = e.nativeEvent.locationX;
+        const x = e.nativeEvent.pageX;
         if (x < width / 3) {
             handlePrev();
         } else {
@@ -128,13 +145,17 @@ export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0 }: S
     const handleSendMessage = async () => {
         const trimmed = messageText.trim();
         const currentStory = stories[currentIndex];
-        if (!trimmed || sending || !user || !currentStory?.user?.id) return;
+        const recipientId = currentStory?.userId || currentStory?.user.id;
+        if (!trimmed || sendingRef.current || !user || !recipientId || recipientId === user.id) return;
 
+        sendingRef.current = true;
+        setReplyError(false);
+        pauseStory();
         setSending(true);
         try {
             const { error } = await MessageService.sendMessage(
                 user.id,
-                currentStory.user.id,
+                recipientId,
                 trimmed,
                 currentStory.imageUrl,
                 'story_reply'
@@ -144,16 +165,15 @@ export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0 }: S
                 setMessageText('');
                 Keyboard.dismiss();
                 setSentFeedback(true);
-                setTimeout(() => {
-                    setSentFeedback(false);
-                }, 2500);
+                sendingRef.current = false;
                 resumeStory();
             } else {
-                console.error('Failed to send story reply message:', error);
+                setReplyError(true);
             }
         } catch (err) {
-            console.error('Error sending story reply:', err);
+            setReplyError(true);
         } finally {
+            sendingRef.current = false;
             setSending(false);
         }
     };
@@ -161,7 +181,21 @@ export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0 }: S
     if (!isVisible || stories.length === 0) return null;
 
     const currentStory = stories[currentIndex];
+    const authorKey = currentStory.userId || currentStory.user.id || currentStory.id;
     const isOwnStory = Boolean(user && (currentStory.userId === user.id || currentStory.user.id === user.id));
+    const authorId = currentStory.userId || currentStory.user.id;
+
+    const openAuthorProfile = () => {
+        if (!authorId) return;
+        progress.stopAnimation();
+        Keyboard.dismiss();
+        onClose();
+        if (isOwnStory) {
+            router.navigate('/(tabs)/profile');
+        } else {
+            router.push({ pathname: '/user/[id]', params: { id: authorId } });
+        }
+    };
 
     return (
         <Modal
@@ -170,15 +204,45 @@ export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0 }: S
             transparent={false}
             onRequestClose={onClose}
         >
-            <Pressable style={styles.container} onPress={handlePress}>
-                {currentStory.imageUrl ? (
+            <View style={styles.container}>
+                <Pressable style={StyleSheet.absoluteFill} onPress={handlePress}
+                    onLongPress={() => {
+                        holdingRef.current = true;
+                        progress.stopAnimation(value => { pausedProgressRef.current = value; });
+                    }}
+                    onPressOut={() => {
+                        if (!holdingRef.current) return;
+                        holdingRef.current = false;
+                        if (!replyError) runProgress(pausedProgressRef.current);
+                    }}>
+                {currentStory.imageUrl && imageStatus !== 'failed' && (
                     <Image
+                        key={`${currentStory.id}:${imageAttempt}`}
                         source={{ uri: currentStory.imageUrl }}
                         style={styles.storyImage}
-                        resizeMode="cover"
+                        resizeMode="contain"
+                        onLoad={() => {
+                            setImageStatus('loaded');
+                            onSeen?.(currentStory.id);
+                        }}
+                        onError={() => setImageStatus('failed')}
                     />
-                ) : (
-                    <View style={[styles.storyImage, styles.storyPlaceholder]} />
+                )}
+                </Pressable>
+                {currentStory.imageUrl && imageStatus === 'loading' && (
+                    <View style={styles.mediaStatus} pointerEvents="none"><ActivityIndicator color="#fff" /></View>
+                )}
+                {(!currentStory.imageUrl || imageStatus === 'failed') && (
+                    <View style={styles.mediaStatus} pointerEvents="box-none">
+                        <ThemedText style={styles.toastText}>Story photo unavailable</ThemedText>
+                        {!!currentStory.imageUrl && <Pressable accessibilityRole="button" style={styles.closeButton} onPress={() => {
+                            setImageAttempt(value => value + 1);
+                            setImageStatus('loading');
+                        }}><ThemedText style={styles.toastText}>Try again</ThemedText></Pressable>}
+                        <Pressable accessibilityRole="button" style={styles.closeButton} onPress={handleNext}>
+                            <ThemedText style={styles.toastText}>Next story</ThemedText>
+                        </Pressable>
+                    </View>
                 )}
 
                 {/* Toast message sent feedback */}
@@ -193,8 +257,8 @@ export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0 }: S
                 <View style={[styles.overlay, { paddingTop: insets.top + 10 }]}>
                     {/* Progress Bars */}
                     <View style={styles.progressRow}>
-                        {stories.map((_, index) => (
-                            <View key={index} style={styles.progressBackground}>
+                        {stories.map((story, index) => (story.userId || story.user.id || story.id) === authorKey && (
+                            <View key={story.id} style={styles.progressBackground}>
                                 <Animated.View
                                     style={[
                                         styles.progressFill,
@@ -214,13 +278,19 @@ export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0 }: S
 
                     {/* Header */}
                     <View style={styles.header}>
-                        <View style={styles.userInfo}>
+                        <Pressable
+                            style={styles.userInfo}
+                            accessibilityRole="button"
+                            accessibilityLabel={isOwnStory ? 'Open your profile' : `Open profile for ${currentStory.user.name}`}
+                            disabled={!authorId}
+                            onPress={openAuthorProfile}
+                        >
                             <Avatar uri={currentStory.user.avatar} size={40} />
                             <View style={styles.userText}>
                                 <ThemedText style={styles.userName}>{currentStory.user.name}</ThemedText>
                                 <ThemedText style={styles.timeAgo}>{currentStory.timeAgo ?? 'Just now'}</ThemedText>
                             </View>
-                        </View>
+                        </Pressable>
                         <TouchableOpacity onPress={onClose} style={styles.closeButton}>
                             <IconSymbol name="xmark" size={24} color="#FFF" />
                         </TouchableOpacity>
@@ -228,12 +298,13 @@ export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0 }: S
                 </View>
 
                 {/* Bottom Bar: Working message box */}
-                {!isOwnStory && (
+                {user && !isOwnStory && (currentStory.userId || currentStory.user.id) && (
                     <KeyboardAvoidingView
                         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
                         style={styles.bottomBarContainer}
                     >
                         <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 12) + 8 }]}>
+                            {replyError && <ThemedText accessibilityRole="alert" style={styles.toastText}>Reply failed. Try sending again.</ThemedText>}
                             <View style={styles.inputWrapper}>
                                 <TextInput
                                     value={messageText}
@@ -243,8 +314,9 @@ export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0 }: S
                                     style={styles.textInput}
                                     onFocus={pauseStory}
                                     onBlur={() => {
-                                        if (!sending) resumeStory();
+                                        if (!sendingRef.current && !replyError) resumeStory();
                                     }}
+                                    editable={!sending}
                                     returnKeyType="send"
                                     onSubmitEditing={handleSendMessage}
                                 />
@@ -265,7 +337,7 @@ export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0 }: S
                         </View>
                     </KeyboardAvoidingView>
                 )}
-            </Pressable>
+            </View>
         </Modal>
     );
 }
@@ -276,11 +348,23 @@ const styles = StyleSheet.create({
         backgroundColor: '#000',
     },
     storyImage: {
-        width: width,
-        height: height,
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        width: '100%',
+        height: '100%',
     },
-    storyPlaceholder: {
-        backgroundColor: '#1a1a1a',
+    mediaStatus: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: 8,
     },
     toastContainer: {
         position: 'absolute',

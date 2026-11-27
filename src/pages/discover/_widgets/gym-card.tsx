@@ -17,6 +17,9 @@ export function GymCard({ gym, fullWidth }: GymCardProps) {
     const cardBg = useThemeColor({}, 'card');
     const secondaryColor = useThemeColor({}, 'secondary');
     const borderColor = useThemeColor({}, 'border');
+    const imageUri = gym.imageUrl || (gym as any).image_url;
+    const [failedImageUri, setFailedImageUri] = React.useState<string | null>(null);
+    const imageFailed = Boolean(imageUri && failedImageUri === imageUri);
 
     const handlePress = () => {
         router.push({ pathname: '/gym/[id]', params: { id: gym.id } });
@@ -24,7 +27,8 @@ export function GymCard({ gym, fullWidth }: GymCardProps) {
 
     const hasDistance = Boolean(gym.distance);
     const hasTags = Boolean(gym.tags && gym.tags.length > 0);
-    const hasRating = gym.rating !== undefined && gym.rating !== null;
+    const rating = Number(gym.rating);
+    const hasRating = Number.isFinite(rating) && rating > 0;
 
     return (
         <TouchableOpacity
@@ -36,12 +40,13 @@ export function GymCard({ gym, fullWidth }: GymCardProps) {
                 fullWidth && styles.fullWidth,
             ]}
         >
-            <View style={[styles.imageContainer, fullWidth && styles.fullWidthImageContainer]}>
-                {gym.imageUrl || (gym as any).image_url ? (
+            <View style={[styles.imageContainer, { backgroundColor: cardBg }, fullWidth && styles.fullWidthImageContainer]}>
+                {imageUri && !imageFailed ? (
                     <Image
-                        source={{ uri: gym.imageUrl || (gym as any).image_url }}
+                        source={{ uri: imageUri }}
                         style={styles.image}
                         resizeMode="cover"
+                        onError={() => setFailedImageUri(imageUri)}
                     />
                 ) : (
                     <View style={styles.imagePlaceholder}>
@@ -114,7 +119,6 @@ const styles = StyleSheet.create({
         width: '100%',
         height: 140,
         position: 'relative',
-        backgroundColor: '#000000',
     },
     fullWidthImageContainer: {
         height: 160,

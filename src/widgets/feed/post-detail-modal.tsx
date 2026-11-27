@@ -67,9 +67,10 @@ export function PostDetailModal({ visible, onClose, posts, initialIndex, onPostD
     const videoPosts = (posts || []).filter(p => p.mediaType === 'video' || p.videoUrl);
     const currentPost = videoPosts && videoPosts[currentIndex] ? videoPosts[currentIndex] : null;
 
-    // Like State
+    // Like & View State
     const [liked, setLiked] = useState(false);
     const [likesCount, setLikesCount] = useState(0);
+    const [viewsCount, setViewsCount] = useState(0);
 
     useEffect(() => {
         if (visible) {
@@ -81,6 +82,13 @@ export function PostDetailModal({ visible, onClose, posts, initialIndex, onPostD
         if (visible && currentPost) {
             setLiked(currentPost.hasLiked || false);
             setLikesCount(currentPost.likesCount || 0);
+            setViewsCount(currentPost.viewsCount || 0);
+
+            SocialService.recordPostView(currentPost.id).then(({ viewsCount: updated }) => {
+                if (updated > 0) {
+                    setViewsCount(updated);
+                }
+            });
         }
     }, [visible, currentPost]);
 
@@ -235,6 +243,13 @@ export function PostDetailModal({ visible, onClose, posts, initialIndex, onPostD
                             <IconSymbol name="share.fill" size={22} color="#ffffff" style={styles.iconShadow} />
                         </View>
                     </TouchableOpacity>
+
+                    <View style={styles.actionItem}>
+                        <View style={styles.iconCircle}>
+                            <IconSymbol name="eye" size={20} color="#ffffff" style={styles.iconShadow} />
+                        </View>
+                        <ThemedText style={styles.actionCount}>{viewsCount}</ThemedText>
+                    </View>
                 </View>
 
                 {/* Bottom Overlay: Content */}

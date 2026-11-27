@@ -7,8 +7,15 @@ import { Alert } from 'react-native';
 
 export function useAddStoryPage() {
     const router = useRouter();
-    const [imageUri, setImageUri] = useState<string | null>(null);
+    const [photo, setPhoto] = useState<{ uri: string; base64?: string | null } | null>(null);
+    const imageUri = photo?.uri ?? null;
     const [isLoading, setIsLoading] = useState(false);
+    const [storyError, setStoryError] = useState('');
+
+    const selectPhoto = (uri: string | null, base64?: string | null) => {
+        setPhoto(uri ? { uri, base64 } : null);
+        setStoryError('');
+    };
 
     const safelyBack = () => {
         if (router.canGoBack()) {
@@ -21,13 +28,14 @@ export function useAddStoryPage() {
     const pickImage = async () => {
         const result = await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ['images'],
-            allowsEditing: true,
-            aspect: [9, 16],
+            allowsEditing: false,
+            base64: true,
             quality: 0.8,
         });
 
         if (!result.canceled) {
-            setImageUri(result.assets[0].uri);
+            const { uri, base64 } = result.assets[0];
+            selectPhoto(uri, base64);
         }
     };
 
@@ -39,29 +47,31 @@ export function useAddStoryPage() {
         }
 
         const result = await ImagePicker.launchCameraAsync({
-            allowsEditing: true,
-            aspect: [9, 16],
+            allowsEditing: false,
+            base64: true,
             quality: 0.8,
         });
 
         if (!result.canceled) {
-            setImageUri(result.assets[0].uri);
+            const { uri, base64 } = result.assets[0];
+            selectPhoto(uri, base64);
         }
     };
 
     const handleSubmit = async () => {
         if (!imageUri) {
-            Alert.alert("Error", "Please select or take a photo for your story");
+            setStoryError('Choose a photo before sharing your story.');
             return;
         }
 
+        setStoryError('');
         setIsLoading(true);
         try {
             // 1. Upload the image to Supabase Storage
             const { data: publicUrl, error: uploadError } = await StorageService.uploadImage(
                 'stories',
                 'uploads',
-                imageUri
+                photo?.base64 ? `data:image/jpeg;base64,${photo.base64}` : imageUri
             );
 
             if (uploadError) throw uploadError;
@@ -71,12 +81,10 @@ export function useAddStoryPage() {
             const { error } = await SocialService.createStory(publicUrl);
             if (error) throw error;
 
-            Alert.alert("Success", "Story shared!", [
-                { text: "OK", onPress: safelyBack }
-            ]);
-        } catch (err: any) {
+            safelyBack();
+        } catch (err) {
             console.error('Error sharing story:', err);
-            Alert.alert("Error", err.message || "Failed to share story");
+            setStoryError('Could not share your story. Please try again.');
         } finally {
             setIsLoading(false);
         }
@@ -84,7 +92,8 @@ export function useAddStoryPage() {
 
     return {
         imageUri,
-        setImageUri,
+        setImageUri: selectPhoto,
+        storyError,
         pickImage,
         takePhoto,
         handleSubmit,

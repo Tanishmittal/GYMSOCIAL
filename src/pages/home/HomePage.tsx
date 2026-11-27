@@ -7,7 +7,7 @@ import { PostCard } from '@/widgets/feed/post-card';
 import { StoriesRow } from '@/widgets/feed/stories-row';
 import { useRouter } from 'expo-router';
 import React, { useMemo } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useHomePage } from './useHomePage';
 
 export function HomePage() {
@@ -19,11 +19,15 @@ export function HomePage() {
         stories,
         loading,
         refreshing,
+        loadingMore,
+        loadMoreError,
+        loadMore,
         error,
         isLargeScreen,
         handleRefresh,
         handleCommentPosted,
         handlePostDeleted,
+        handleUserMuted,
         loadFeed
     } = useHomePage();
 
@@ -67,6 +71,7 @@ export function HomePage() {
                         post={item}
                         onCommentPosted={handleCommentPosted}
                         onPostDeleted={handlePostDeleted}
+                        onUserMuted={handleUserMuted}
                     />
                 )}
                 contentContainerStyle={[
@@ -76,13 +81,22 @@ export function HomePage() {
                 showsVerticalScrollIndicator={false}
                 refreshing={refreshing}
                 onRefresh={handleRefresh}
+                onEndReached={loadMoreError ? undefined : loadMore}
+                onEndReachedThreshold={0.5}
+                ListFooterComponent={loadingMore ? (
+                    <ActivityIndicator style={styles.feedFooter} accessibilityLabel="Loading older posts" />
+                ) : loadMoreError ? (
+                    <Pressable accessibilityRole="button" style={styles.feedFooter} onPress={loadMore}>
+                        <ThemedText type="link">Couldn’t load older posts. Try again</ThemedText>
+                    </Pressable>
+                ) : undefined}
                 ListEmptyComponent={
                     error ? (
                         <EmptyState
                             title={LABELS.HOME.FAILED_LOAD_FEED}
                             description={error}
                             actionLabel={LABELS.COMMON.TRY_AGAIN}
-                            onActionPress={() => loadFeed(true)}
+                            onActionPress={loadFeed}
                         />
                     ) : (
                         <EmptyState
@@ -99,6 +113,10 @@ export function HomePage() {
 }
 
 const styles = StyleSheet.create({
+    feedFooter: {
+        alignItems: 'center',
+        padding: 16,
+    },
     loadingContainer: {
         flex: 1,
         justifyContent: 'center',

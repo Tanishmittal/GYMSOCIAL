@@ -1,11 +1,14 @@
+import { Avatar } from '@/elements/avatar';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { AppShell } from '@/layouts/AppShell';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/services/auth-context';
+import { ProfileService } from '@/services/profile.service';
+import { PostPersonTag } from '@/types';
 import { ScreenHeader } from '@/widgets/headers';
-import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
     ActivityIndicator,
     Image,
@@ -15,24 +18,35 @@ import {
     Pressable,
     ScrollView,
     StyleSheet,
-    Switch,
     TextInput,
     TouchableOpacity,
     View
 } from 'react-native';
 import { usePostPage } from './usePostPage';
 
+type PersonOption = PostPersonTag & { avatar?: string };
+
+function toPersonOption(person: { id: string; username: string | null; full_name: string | null; avatar_url: string | null }): PersonOption {
+    return {
+        id: person.id,
+        name: person.full_name || (person.username ? `@${person.username}` : 'User'),
+        avatar: person.avatar_url ?? undefined,
+    };
+}
+
 export function PostPage() {
     const router = useRouter();
+    const { bottom } = useSafeAreaInsets();
+    const background = useThemeColor({}, 'background');
+    const badgeBg = useThemeColor({}, 'badgeBg');
     const {
         caption,
         setCaption,
         image,
         setImage,
+        postError,
         location,
         setLocation,
-        isPR,
-        setIsPR,
         pickImage,
         takePhoto,
         handleSave,
@@ -56,22 +70,93 @@ export function PostPage() {
     const primaryColor = useThemeColor({}, 'primary');
 
     const [showLocationInput, setShowLocationInput] = useState(false);
-    const [showWorkoutInput, setShowWorkoutInput] = useState(false);
-    const [taggedWorkout, setTaggedWorkout] = useState('');
     const [showPeopleInput, setShowPeopleInput] = useState(false);
-    const [taggedPeople, setTaggedPeople] = useState('');
+    const [peopleTags, setPeopleTags] = useState<PersonOption[]>([]);
+    const [draftTags, setDraftTags] = useState<PersonOption[]>([]);
+    const [suggestedPeople, setSuggestedPeople] = useState<PersonOption[]>([]);
+    const [peopleQuery, setPeopleQuery] = useState('');
+    const [peopleSearch, setPeopleSearch] = useState<{ query: string; results: PersonOption[]; failed: boolean } | null>(null);
     const [isIdentityModalVisible, setIsIdentityModalVisible] = useState(false);
+    const query = peopleQuery.replace(/[^\p{L}\p{N}_. -]/gu, '').trim();
+    const userId = user?.id;
+    const [personalProfile, setPersonalProfile] = useState<{ id: string; fullName: string; username: string; avatarUrl: string } | null>(null);
+    useFocusEffect(useCallback(() => {
+        if (!userId) return;
+        let active = true;
+        ProfileService.getProfileDetails(userId).then(({ data }) => {
+            if (active) setPersonalProfile(data ?? null);
+        }).catch(() => {
+            if (active) setPersonalProfile(null);
+        });
+        return () => { active = false; };
+    }, [userId]));
+    useEffect(() => {
+        if (!showPeopleInput || !userId) return;
+        let active = true;
+        ProfileService.getSuggestedTagPeople(userId).then(({ data, error }) => {
+            if (active && !error) setSuggestedPeople(data.map(toPersonOption));
+        }).catch(() => {});
+        return () => { active = false; };
+    }, [showPeopleInput, userId]);
+    useEffect(() => {
+        if (!showPeopleInput || !userId || query.length < 2) return;
+        let active = true;
+        const timer = setTimeout(async () => {
+            try {
+                const { data, error } = await ProfileService.searchUsers(query, userId, 10);
+                if (active) setPeopleSearch({
+                    query,
+                    failed: Boolean(error),
+                    results: data.map(toPersonOption),
+                });
+            } catch {
+                if (active) setPeopleSearch({ query, failed: true, results: [] });
+            }
+        }, 250);
+        return () => { active = false; clearTimeout(timer); };
+    }, [query, showPeopleInput, userId]);
 
-    // Get selected gym data if any
-    const selectedGym = myGyms.find(g => g.id === selectedGymId);
-    const displayAvatar = selectedGym ? (selectedGym.config?.logoUrl || selectedGym.image_url) : user?.user_metadata?.avatar_url;
-    const displayName = selectedGym ? selectedGym.name : user?.user_metadata?.full_name || 'Me';
+    const profile = personalProfile?.id === userId ? personalProfile : null;
+    const personalIdentity = {
+        id: null,
+        name: profile?.fullName || 'Personal profile',
+        avatar: profile?.avatarUrl,
+        subtitle: profile?.username ? `@${profile.username}` : 'Personal account',
+    };
+    const identities = [
+        personalIdentity,
+        ...myGyms.map(gym => ({
+            id: gym.id,
+            name: gym.name,
+            avatar: gym.config?.logoUrl || gym.image_url,
+            subtitle: 'Gym profile',
+        })),
+    ];
+    const postingIdentity = identities.find(identity => identity.id === selectedGymId) ?? personalIdentity;
+    const { name: displayName, avatar: displayAvatar } = postingIdentity;
+    const unselected = (people: PersonOption[]) => people.filter(person => !draftTags.some(tag => tag.id === person.id));
+    const suggestions = unselected(suggestedPeople);
+    const personIdentity = (person: PersonOption) => (
+        <View style={styles.tagIdentity}>
+            <Avatar source={person.avatar} name={person.name} size={32} />
+            <ThemedText style={{ flex: 1 }} numberOfLines={1}>{person.name}</ThemedText>
+        </View>
+    );
+    const personOption = (person: PersonOption) => (
+        <Pressable key={person.id} accessibilityRole="button" accessibilityLabel={`Tag ${person.name}`}
+            style={styles.tagOption} onPress={() => {
+                setDraftTags(tags => tags.length < 10 && !tags.some(tag => tag.id === person.id) ? [...tags, person] : tags);
+                setPeopleQuery('');
+            }}>
+            {personIdentity(person)}
+            <IconSymbol name="plus" size={16} color={secondaryColor} />
+        </Pressable>
+    );
 
-    const SettingRow = ({ icon, title, value, onPress, hasSwitch, switchValue, onSwitchChange }: any) => (
+    const SettingRow = ({ icon, title, value, onPress }: any) => (
         <TouchableOpacity
             style={[styles.settingRow, { borderBottomColor: border }]}
             onPress={onPress}
-            disabled={hasSwitch}
         >
             <View style={styles.settingLeft}>
                 <View style={[styles.settingIcon, { backgroundColor: primaryColor + '10' }]}>
@@ -80,39 +165,30 @@ export function PostPage() {
                 <ThemedText style={styles.settingTitle}>{title}</ThemedText>
             </View>
             <View style={styles.settingRight}>
-                {hasSwitch ? (
-                    <Switch
-                        value={switchValue}
-                        onValueChange={onSwitchChange}
-                        trackColor={{ true: accentColor }}
-                        thumbColor="#fff"
-                    />
-                ) : (
-                    <>
-                        {value && (
-                            <ThemedText style={[styles.settingValue, { color: secondaryColor }]}>
-                                {value}
-                            </ThemedText>
-                        )}
-                        <IconSymbol name="chevron.right" size={16} color={secondaryColor} />
-                    </>
-                )}
+                {value && <ThemedText style={[styles.settingValue, { color: secondaryColor }]}>{value}</ThemedText>}
+                <IconSymbol name="chevron.right" size={16} color={secondaryColor} />
             </View>
         </TouchableOpacity>
     );
 
     return (
-        <AppShell hideHeaderOnMobile={true} rightSidebar={null} ignoreSafeArea={true}>
+        <View style={{ flex: 1, backgroundColor: background }}>
             <ScreenHeader
                 title="New Post"
                 leftAction="close"
-                rightActions={[
-                    {
-                        label: isLoading ? `${Math.round(uploadProgress * 100)}%` : 'Share',
-                        onPress: handleSave,
-                        kind: 'primary'
-                    } as any
-                ]}
+                rightAccessory={myGyms.length > 0 ? (
+                        <Pressable
+                            style={[styles.identityPill, { backgroundColor: surfaceColor, borderColor: border }]}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Posting as ${displayName}. Change posting identity`}
+                            disabled={isLoading}
+                            onPress={() => setIsIdentityModalVisible(true)}
+                        >
+                            <ThemedText style={styles.pillLabel} numberOfLines={1}>Posting as</ThemedText>
+                            <Avatar source={displayAvatar} name={displayName} size={28} />
+                            <IconSymbol name="chevron.down" size={14} color={secondaryColor} />
+                        </Pressable>
+                ) : null}
             />
 
             <KeyboardAvoidingView
@@ -121,75 +197,58 @@ export function PostPage() {
             >
                 <ScrollView
                     style={styles.container}
+                    keyboardShouldPersistTaps="handled"
                     contentContainerStyle={styles.content}
                     showsVerticalScrollIndicator={false}
                 >
-                    {/* Identity Selector Area */}
-                    {myGyms.length > 0 && (
-                        <View style={styles.headerIdentityArea}>
-                            <Pressable
-                                style={[styles.identityPill, { backgroundColor: surfaceColor, borderColor: border }]}
-                                onPress={() => setIsIdentityModalVisible(true)}
-                            >
-                                <Image
-                                    source={{ uri: displayAvatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100' }}
-                                    style={styles.pillAvatar}
-                                />
-                                <View style={styles.pillTextContent}>
-                                    <ThemedText style={styles.pillLabel}>Posting as</ThemedText>
-                                    <ThemedText style={styles.pillName} numberOfLines={1}>{displayName}</ThemedText>
-                                </View>
-                                <IconSymbol name="chevron.down" size={14} color={secondaryColor} />
-                            </Pressable>
-                        </View>
-                    )}
-
                     {/* Media Selection Area */}
                     <View style={styles.mediaContainer}>
                         {image ? (
-                            <View style={styles.previewWrapper}>
+                            <View style={[styles.previewWrapper, { backgroundColor: badgeBg }]}>
                                 <Image source={{ uri: image }} style={styles.previewImage} />
                                 <View style={styles.mediaOverlay}>
                                     <Pressable style={styles.mediaActionBtn} onPress={pickImage}>
                                         <IconSymbol name="photo.on.rectangle.angled" size={18} color="#fff" />
                                         <ThemedText style={styles.mediaActionText}>Change</ThemedText>
                                     </Pressable>
-                                    <Pressable style={[styles.mediaActionBtn, styles.dangerBtn]} onPress={() => setImage(null)}>
+                                    <Pressable accessibilityRole="button" accessibilityLabel="Remove photo" style={[styles.mediaActionBtn, styles.dangerBtn]} onPress={() => setImage(null)}>
                                         <IconSymbol name="trash.fill" size={18} color="#fff" />
                                     </Pressable>
                                 </View>
                             </View>
                         ) : (
-                            <Pressable
-                                style={[styles.placeholderContainer, { backgroundColor: surfaceColor, borderColor: border }]}
-                                onPress={pickImage}
-                            >
+                            <View style={[styles.placeholderContainer, { backgroundColor: cardBg, borderColor: border }]}>
                                 <View style={[styles.plusCircle, { backgroundColor: accentColor }]}>
                                     <IconSymbol name="plus" size={32} color="#fff" />
                                 </View>
-                                <ThemedText style={styles.placeholderTitle}>Add Photos or Videos</ThemedText>
-                                <ThemedText style={[styles.placeholderSubtitle, { color: secondaryColor }]}>
-                                    Share your progress with the community
-                                </ThemedText>
+                                <ThemedText style={styles.placeholderTitle}>Add a photo</ThemedText>
+
                                 <View style={styles.mediaOptions}>
                                     <Pressable style={[styles.miniAction, { backgroundColor: cardBg }]} onPress={pickImage}>
                                         <IconSymbol name="photo.fill" size={16} color={accentColor} />
-                                        <ThemedText style={styles.miniActionText}>Library</ThemedText>
+                                        <ThemedText style={styles.miniActionText}>Gallery</ThemedText>
                                     </Pressable>
                                     <Pressable style={[styles.miniAction, { backgroundColor: cardBg }]} onPress={takePhoto}>
                                         <IconSymbol name="camera.fill" size={16} color={accentColor} />
                                         <ThemedText style={styles.miniActionText}>Camera</ThemedText>
                                     </Pressable>
                                 </View>
-                            </Pressable>
+                            </View>
                         )}
                     </View>
 
+                    {postError && (
+                        <ThemedText accessibilityRole="alert" style={{ color: '#B42318', marginHorizontal: 20, marginBottom: 12 }}>
+                            {postError}
+                        </ThemedText>
+                    )}
+
                     {/* Caption Section */}
-                    <View style={[styles.captionSection, { borderBottomColor: border }]}>
+                    <View style={[styles.captionSection, { borderColor: border, backgroundColor: cardBg }]}>
                         <TextInput
                             style={[styles.captionInput, { color: textColor }]}
-                            placeholder="Write a caption..."
+                            placeholder="Write a caption…"
+                            accessibilityLabel="Caption"
                             placeholderTextColor={secondaryColor}
                             multiline
                             value={caption}
@@ -199,7 +258,7 @@ export function PostPage() {
                     </View>
 
                     {/* Settings List */}
-                    <View style={styles.settingsSection}>
+                    <View style={[styles.settingsSection, { borderColor: border, backgroundColor: cardBg }]}>
                         <SettingRow
                             icon="location.fill"
                             title="Add Location"
@@ -221,63 +280,46 @@ export function PostPage() {
                         )}
 
                         <SettingRow
-                            icon="dumbbell.fill"
-                            title="Tag Workout"
-                            value={taggedWorkout || "Select Session"}
-                            onPress={() => setShowWorkoutInput(!showWorkoutInput)}
-                        />
-
-                        {showWorkoutInput && (
-                            <View style={[styles.inlineInput, { borderBottomColor: border }]}>
-                                <TextInput
-                                    style={[styles.smallInput, { color: textColor }]}
-                                    placeholder="e.g. Heavy Leg Day / 5x5 Squats"
-                                    placeholderTextColor={secondaryColor}
-                                    value={taggedWorkout}
-                                    onChangeText={setTaggedWorkout}
-                                    autoFocus
-                                />
-                            </View>
-                        )}
-
-                        <SettingRow
-                            icon="star.fill"
-                            title="Mark as PR"
-                            hasSwitch={true}
-                            switchValue={isPR}
-                            onSwitchChange={setIsPR}
-                        />
-
-                        <SettingRow
                             icon="person.2.fill"
                             title="Tag People"
-                            value={taggedPeople || "Add Friends"}
-                            onPress={() => setShowPeopleInput(!showPeopleInput)}
+                            value={peopleTags.length ? String(peopleTags.length) : undefined}
+                            onPress={() => {
+                                setDraftTags(peopleTags);
+                                setPeopleQuery('');
+                                setPeopleSearch(null);
+                                setSuggestedPeople([]);
+                                setShowPeopleInput(true);
+                            }}
                         />
 
-                        {showPeopleInput && (
-                            <View style={[styles.inlineInput, { borderBottomColor: border }]}>
-                                <TextInput
-                                    style={[styles.smallInput, { color: textColor }]}
-                                    placeholder="e.g. @sarah @marcus"
-                                    placeholderTextColor={secondaryColor}
-                                    value={taggedPeople}
-                                    onChangeText={setTaggedPeople}
-                                    autoFocus
-                                />
+                        {peopleTags.length > 0 && (
+                            <View style={styles.tagChips}>
+                                {peopleTags.map(person => (
+                                    <Pressable key={person.id} style={[styles.tagChip, { backgroundColor: badgeBg }]}
+                                        accessibilityRole="button" accessibilityLabel={`Remove tag for ${person.name}`}
+                                        onPress={() => setPeopleTags(tags => tags.filter(tag => tag.id !== person.id))}>
+                                        <ThemedText>{person.name}</ThemedText>
+                                        <IconSymbol name="xmark" size={14} color={secondaryColor} />
+                                    </Pressable>
+                                ))}
                             </View>
                         )}
                     </View>
-
-                    {isLoading && (
-                        <View style={styles.loadingOverlay}>
-                            <ActivityIndicator size="large" color={accentColor} />
-                            <ThemedText style={styles.loadingText}>
-                                {uploadProgress < 1 ? 'Uploading Media...' : 'Creating Post...'}
-                            </ThemedText>
-                        </View>
-                    )}
                 </ScrollView>
+                <View style={[styles.publishFooter, { backgroundColor: cardBg, borderTopColor: border, paddingBottom: Math.max(bottom, 12) }]}>
+                    <Pressable
+                        style={[styles.publishButton, { backgroundColor: isLoading || !image ? badgeBg : primaryColor }]}
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: isLoading || !image, busy: isLoading }}
+                        disabled={isLoading || !image}
+                        onPress={() => handleSave(peopleTags.map(person => person.id))}
+                    >
+                        {isLoading && <ActivityIndicator size="small" color={secondaryColor} />}
+                        <ThemedText style={[styles.publishLabel, { color: isLoading || !image ? secondaryColor : background }]}>
+                            {isLoading ? (uploadProgress < 0.5 ? 'Uploading photo…' : 'Publishing…') : 'Share Post'}
+                        </ThemedText>
+                    </Pressable>
+                </View>
             </KeyboardAvoidingView>
 
             {/* Success Overlay */}
@@ -288,9 +330,6 @@ export function PostPage() {
                             <IconSymbol name="checkmark" size={40} color="#fff" />
                         </View>
                         <ThemedText type="title" style={styles.successTitle}>Post Shared!</ThemedText>
-                        <ThemedText style={[styles.successSubtitle, { color: secondaryColor }]}>
-                            Your progress has been shared with the community.
-                        </ThemedText>
                         <Pressable
                             style={[styles.doneButton, { backgroundColor: accentColor }]}
                             onPress={() => {
@@ -304,74 +343,177 @@ export function PostPage() {
                 </View>
             )}
 
-            {/* Identity Selector Modal */}
+            <Modal visible={showPeopleInput} animationType="slide" transparent onRequestClose={() => setShowPeopleInput(false)}>
+                <KeyboardAvoidingView style={styles.peopleOverlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+                    <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowPeopleInput(false)} accessible={false} />
+                    <View style={[styles.peopleSheet, { backgroundColor: cardBg, paddingBottom: Math.max(bottom, 16) }]} accessibilityViewIsModal>
+                        <View style={styles.peopleHeader}>
+                            <Pressable accessibilityRole="button" onPress={() => setShowPeopleInput(false)} hitSlop={8}>
+                                <ThemedText style={{ color: secondaryColor }}>Cancel</ThemedText>
+                            </Pressable>
+                            <ThemedText accessibilityRole="header" style={styles.peopleTitle}>Tag People</ThemedText>
+                            <Pressable accessibilityRole="button" hitSlop={8} onPress={() => {
+                                setPeopleTags(draftTags);
+                                setShowPeopleInput(false);
+                            }}>
+                                <ThemedText style={{ fontWeight: '700', color: primaryColor }}>Done</ThemedText>
+                            </Pressable>
+                        </View>
+                        <ScrollView keyboardShouldPersistTaps="handled">
+                            <TextInput
+                                style={[styles.smallInput, { color: textColor }]}
+                                placeholder="Search name or username"
+                                placeholderTextColor={secondaryColor}
+                                value={peopleQuery}
+                                onChangeText={setPeopleQuery}
+                                autoFocus
+                                autoCapitalize="none"
+                                accessibilityLabel="Search for people to tag"
+                            />
+                            {draftTags.map(person => (
+                                <Pressable key={person.id} accessibilityRole="button" accessibilityLabel={`Remove tag for ${person.name}`}
+                                    style={styles.tagOption} onPress={() => setDraftTags(tags => tags.filter(tag => tag.id !== person.id))}>
+                                    {personIdentity(person)}
+                                    <IconSymbol name="xmark" size={16} color={secondaryColor} />
+                                </Pressable>
+                            ))}
+                            {draftTags.length >= 10 ? <ThemedText>You can tag up to 10 people.</ThemedText> : query.length >= 2 && (
+                                peopleSearch?.query !== query ? <ActivityIndicator color={primaryColor} />
+                                    : peopleSearch.failed ? <ThemedText accessibilityRole="alert">Could not search for people.</ThemedText>
+                                        : peopleSearch.results.length === 0 ? <ThemedText>No matching profiles.</ThemedText>
+                                            : unselected(peopleSearch.results).map(personOption)
+                            )}
+                            {!peopleQuery.trim() && draftTags.length < 10 && suggestions.length > 0 && (
+                                <>
+                                    <ThemedText accessibilityRole="header" style={styles.suggestionsTitle}>Suggested people</ThemedText>
+                                    {suggestions.map(personOption)}
+                                </>
+                            )}
+
+                        </ScrollView>
+                    </View>
+                </KeyboardAvoidingView>
+            </Modal>
+
             <Modal
                 visible={isIdentityModalVisible}
                 transparent
                 animationType="slide"
                 onRequestClose={() => setIsIdentityModalVisible(false)}
             >
-                <Pressable
-                    style={styles.modalOverlay}
-                    onPress={() => setIsIdentityModalVisible(false)}
-                >
-                    <View style={[styles.modalContent, { backgroundColor: cardBg }]}>
-                        <View style={[styles.modalHeader, { borderBottomColor: border }]}>
-                            <ThemedText style={{ fontSize: 18, fontWeight: '700' }}>Post as...</ThemedText>
-                        </View>
-
-                        <Pressable
-                            style={[styles.identityItem, !selectedGymId && styles.selectedIdentity]}
-                            onPress={() => {
-                                setSelectedGymId(null);
-                                setIsIdentityModalVisible(false);
-                            }}
-                        >
-                            <Image
-                                source={{ uri: user?.user_metadata?.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100' }}
-                                style={styles.modalAvatar}
-                            />
-                            <ThemedText style={styles.identityItemName}>
-                                {user?.user_metadata?.full_name || 'My Profile'} (Me)
-                            </ThemedText>
-                            {!selectedGymId && <IconSymbol name="checkmark" size={20} color={accentColor} />}
-                        </Pressable>
-
-                        {myGyms.map(gym => (
-                            <Pressable
-                                key={gym.id}
-                                style={[styles.identityItem, selectedGymId === gym.id && styles.selectedIdentity]}
-                                onPress={() => {
-                                    setSelectedGymId(gym.id);
-                                    setIsIdentityModalVisible(false);
-                                }}
-                            >
-                                <Image
-                                    source={{ uri: gym.config?.logoUrl || gym.image_url || 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=100' }}
-                                    style={styles.modalAvatar}
-                                />
-                                <ThemedText style={styles.identityItemName}>{gym.name}</ThemedText>
-                                {selectedGymId === gym.id && <IconSymbol name="checkmark" size={20} color={accentColor} />}
+                <View style={styles.peopleOverlay}>
+                    <Pressable style={StyleSheet.absoluteFill} onPress={() => setIsIdentityModalVisible(false)} accessible={false} />
+                    <View style={[styles.identitySheet, { backgroundColor: cardBg, paddingBottom: Math.max(bottom, 16) }]} accessibilityViewIsModal>
+                        <View style={[styles.identityHeader, { borderColor: border }]}>
+                            <ThemedText accessibilityRole="header" style={styles.peopleTitle}>Posting as</ThemedText>
+                            <Pressable style={styles.identityClose} accessibilityRole="button" accessibilityLabel="Close identity picker"
+                                onPress={() => setIsIdentityModalVisible(false)}>
+                                <IconSymbol name="xmark" size={20} color={secondaryColor} />
                             </Pressable>
-                        ))}
+                        </View>
+                        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.identityList}>
+                            {identities.map(identity => {
+                                const selected = identity.id === postingIdentity.id;
+                                return (
+                                    <Pressable
+                                        key={identity.id ?? 'personal'}
+                                        style={[styles.identityItem, { borderColor: selected ? primaryColor : border, backgroundColor: selected ? badgeBg : cardBg }]}
+                                        accessibilityRole="radio"
+                                        accessibilityState={{ checked: selected }}
+                                        onPress={() => {
+                                            setSelectedGymId(identity.id);
+                                            setIsIdentityModalVisible(false);
+                                        }}
+                                    >
+                                        <Avatar source={identity.avatar} name={identity.name} size={40} />
+                                        <View style={styles.identityText}>
+                                            <ThemedText style={styles.identityItemName} numberOfLines={1}>{identity.name}</ThemedText>
+                                            <ThemedText style={[styles.identitySubtitle, { color: secondaryColor }]} numberOfLines={1}>{identity.subtitle}</ThemedText>
+                                        </View>
+                                        {selected && <IconSymbol name="checkmark" size={20} color={primaryColor} />}
+                                    </Pressable>
+                                );
+                            })}
+                        </ScrollView>
                     </View>
-                </Pressable>
+                </View>
             </Modal>
-        </AppShell>
+        </View>
     );
 }
 
 const styles = StyleSheet.create({
+    peopleOverlay: {
+        flex: 1,
+        justifyContent: 'flex-end',
+        backgroundColor: 'rgba(0,0,0,0.45)',
+    },
+    peopleSheet: {
+        height: '70%',
+        width: '100%',
+        maxWidth: 600,
+        alignSelf: 'center',
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+        paddingHorizontal: 20,
+        paddingTop: 18,
+        gap: 12,
+    },
+    peopleHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        minHeight: 44,
+    },
+    peopleTitle: {
+        fontSize: 17,
+        fontWeight: '700',
+    },
+    tagChips: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+        paddingVertical: 12,
+    },
+    tagChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingHorizontal: 10,
+        minHeight: 36,
+        borderRadius: 18,
+    },
+    tagOption: {
+        minHeight: 44,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    tagIdentity: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        marginRight: 12,
+    },
+    suggestionsTitle: {
+        marginTop: 12,
+        fontWeight: '700',
+    },
     container: {
         flex: 1,
     },
     content: {
-        paddingBottom: 40,
+        width: '100%',
+        maxWidth: 600,
+        alignSelf: 'center',
+        paddingHorizontal: 16,
+        paddingVertical: 16,
+        gap: 14,
     },
     mediaContainer: {
         width: '100%',
-        aspectRatio: 1,
-        padding: 16,
+        height: 260,
     },
     previewWrapper: {
         flex: 1,
@@ -413,8 +555,7 @@ const styles = StyleSheet.create({
     placeholderContainer: {
         flex: 1,
         borderRadius: 20,
-        borderWidth: 2,
-        borderStyle: 'dashed',
+        borderWidth: 1,
         justifyContent: 'center',
         alignItems: 'center',
         padding: 24,
@@ -431,11 +572,6 @@ const styles = StyleSheet.create({
         fontSize: 18,
         fontWeight: '700',
         marginBottom: 8,
-    },
-    placeholderSubtitle: {
-        fontSize: 14,
-        textAlign: 'center',
-        marginBottom: 24,
     },
     mediaOptions: {
         flexDirection: 'row',
@@ -466,14 +602,9 @@ const styles = StyleSheet.create({
     },
     captionSection: {
         flexDirection: 'row',
-        padding: 20,
-        gap: 16,
-        borderBottomWidth: 1,
-    },
-    userAvatar: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
+        padding: 14,
+        borderWidth: 1,
+        borderRadius: 16,
     },
     captionInput: {
         flex: 1,
@@ -483,7 +614,29 @@ const styles = StyleSheet.create({
         minHeight: 100,
     },
     settingsSection: {
-        paddingHorizontal: 20,
+        paddingHorizontal: 14,
+        borderWidth: 1,
+        borderRadius: 16,
+    },
+    publishFooter: {
+        borderTopWidth: StyleSheet.hairlineWidth,
+        paddingHorizontal: 16,
+        paddingTop: 12,
+    },
+    publishButton: {
+        width: '100%',
+        maxWidth: 568,
+        alignSelf: 'center',
+        minHeight: 50,
+        borderRadius: 14,
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: 8,
+    },
+    publishLabel: {
+        fontSize: 15,
+        fontWeight: '700',
     },
     settingRow: {
         flexDirection: 'row',
@@ -525,15 +678,6 @@ const styles = StyleSheet.create({
         fontSize: 15,
         padding: 0,
     },
-    loadingOverlay: {
-        marginTop: 40,
-        alignItems: 'center',
-        gap: 12,
-    },
-    loadingText: {
-        fontSize: 14,
-        fontWeight: '600',
-    },
     successWrapper: {
         backgroundColor: 'rgba(0,0,0,0.5)',
         justifyContent: 'center',
@@ -574,12 +718,6 @@ const styles = StyleSheet.create({
         marginBottom: 8,
         textAlign: 'center',
     },
-    successSubtitle: {
-        fontSize: 15,
-        textAlign: 'center',
-        lineHeight: 22,
-        marginBottom: 32,
-    },
     doneButton: {
         width: '100%',
         height: 56,
@@ -609,70 +747,61 @@ const styles = StyleSheet.create({
         fontSize: 12,
         fontWeight: '600',
     },
-    headerIdentityArea: {
-        alignItems: 'center',
-        paddingVertical: 16,
-    },
     identityPill: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 16,
-        paddingVertical: 8,
+        paddingHorizontal: 8,
+        minHeight: 44,
         borderRadius: 30,
         borderWidth: 1,
-        gap: 12,
-        maxWidth: '85%',
-    },
-    pillAvatar: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-    },
-    pillTextContent: {
-        flexShrink: 1,
+        gap: 6,
+        maxWidth: 148,
     },
     pillLabel: {
-        fontSize: 10,
-        opacity: 0.6,
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
+        fontSize: 12,
+        fontWeight: '600',
     },
-    pillName: {
-        fontSize: 14,
-        fontWeight: '700',
-    },
-    modalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
-        justifyContent: 'flex-end',
-    },
-    modalContent: {
+    identitySheet: {
+        width: '100%',
+        maxWidth: 600,
+        alignSelf: 'center',
         borderTopLeftRadius: 24,
         borderTopRightRadius: 24,
-        paddingBottom: 40,
         maxHeight: '80%',
     },
-    modalHeader: {
-        padding: 20,
+    identityHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        paddingHorizontal: 20,
+        paddingVertical: 8,
         alignItems: 'center',
-        borderBottomWidth: 1,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    identityClose: {
+        width: 44,
+        height: 44,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    identityList: {
+        padding: 16,
+        gap: 8,
     },
     identityItem: {
         flexDirection: 'row',
         alignItems: 'center',
         padding: 16,
         gap: 12,
+        borderWidth: 1,
+        borderRadius: 14,
     },
-    selectedIdentity: {
-        backgroundColor: 'rgba(0,0,0,0.05)',
+    identityText: {
+        flex: 1,
     },
-    modalAvatar: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
+    identitySubtitle: {
+        fontSize: 12,
     },
     identityItemName: {
-        flex: 1,
         fontSize: 16,
         fontWeight: '500',
     },

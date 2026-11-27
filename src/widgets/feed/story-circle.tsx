@@ -4,8 +4,39 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { Story } from '@/types';
 import { LinearGradient } from 'expo-linear-gradient';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+
+function ActiveStoryShimmer() {
+    const offset = useSharedValue(-52);
+    const reduceMotion = useReducedMotion();
+
+    useEffect(() => {
+        if (reduceMotion) return;
+        offset.value = withRepeat(withTiming(52, { duration: 2200, easing: Easing.linear }), -1);
+        return () => cancelAnimation(offset);
+    }, [reduceMotion, offset]);
+
+    const shimmer = useAnimatedStyle(() => ({
+        transform: [{ translateX: offset.value }, { rotate: '24deg' }],
+    }));
+
+    if (reduceMotion) return null;
+
+    return (
+        <View style={styles.shimmerMask} pointerEvents="none">
+            <Animated.View style={[styles.shimmerBand, shimmer]}>
+                <LinearGradient
+                    colors={['rgba(139,92,246,0)', 'rgba(196,181,253,0.9)', 'rgba(139,92,246,0)']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={StyleSheet.absoluteFill}
+                />
+            </Animated.View>
+        </View>
+    );
+}
 
 export interface StoryCircleProps {
     story?: Story;
@@ -15,6 +46,7 @@ export interface StoryCircleProps {
     };
     isAddButton?: boolean;
     hasActiveStory?: boolean;
+    isSeen?: boolean;
     onPress?: () => void;
     onAddPress?: () => void;
 }
@@ -24,6 +56,7 @@ export function StoryCircle({
     user,
     isAddButton = false,
     hasActiveStory = false,
+    isSeen = false,
     onPress,
     onAddPress,
 }: StoryCircleProps) {
@@ -45,30 +78,32 @@ export function StoryCircle({
 
     if (isAddButton) {
         return (
-            <TouchableOpacity
-                style={[styles.cardContainer, { backgroundColor: cardBg, borderColor }]}
-                onPress={onPress}
-                activeOpacity={0.8}
-            >
-                <View style={styles.addAvatarWrapper}>
-                    <View
-                        style={[
-                            styles.avatarRing,
-                            hasActiveStory
-                                ? { borderColor: accentColor, }
-                                : { borderColor: 'transparent', },
-                        ]}
-                    >
+            <View style={[styles.cardContainer, { backgroundColor: cardBg, borderColor }]}>
+                <TouchableOpacity
+                    style={styles.ownStoryTarget}
+                    onPress={onPress}
+                    accessibilityRole="button"
+                    accessibilityLabel={hasActiveStory ? 'View your story' : 'Add a story'}
+                    activeOpacity={0.8}
+                >
+                    <View style={styles.avatarRing}>
                         <Avatar source={avatarUrl} name={displayName} size={44} />
+                        {hasActiveStory && <ActiveStoryShimmer />}
                     </View>
-                    <View style={[styles.plusBadge, { backgroundColor: primaryColor }]}>
-                        <IconSymbol name="plus" size={13} color="#FFFFFF" />
-                    </View>
-                </View>
-                <ThemedText style={[styles.cardName, { color: textColor }]} numberOfLines={1}>
-                    Your Story
-                </ThemedText>
-            </TouchableOpacity>
+                    <ThemedText style={[styles.cardName, { color: textColor }]} numberOfLines={1}>
+                        Your Story
+                    </ThemedText>
+                </TouchableOpacity>
+                <TouchableOpacity
+                    style={[styles.plusBadge, { backgroundColor: primaryColor, borderColor: cardBg }]}
+                    onPress={onAddPress ?? onPress}
+                    accessibilityRole="button"
+                    accessibilityLabel="Add a new story"
+                    hitSlop={8}
+                >
+                    <IconSymbol name="plus" size={13} color={cardBg} />
+                </TouchableOpacity>
+            </View>
         );
     }
 
@@ -76,6 +111,8 @@ export function StoryCircle({
         <TouchableOpacity
             style={[styles.cardContainer, { backgroundColor: cardBg, borderColor }]}
             onPress={onPress}
+            accessibilityRole="button"
+            accessibilityLabel={isSeen ? `${displayName}, watched stories` : `${displayName}, unwatched stories`}
             activeOpacity={0.8}
         >
             {storyImage ? (
@@ -89,7 +126,7 @@ export function StoryCircle({
                     <View
                         style={[
                             styles.avatarMiniWrapper,
-                            showRing && { borderColor: accentColor, borderWidth: 0, elevation: 2, },
+                            showRing && { borderColor: isSeen ? secondaryColor : accentColor, borderWidth: 2 },
                         ]}
                     >
                         <Avatar source={avatarUrl} name={displayName} size={26} />
@@ -104,7 +141,7 @@ export function StoryCircle({
                         style={[
                             styles.avatarRing,
                             showRing
-                                ? { borderColor: accentColor, borderWidth: 2 }
+                                ? { borderColor: isSeen ? secondaryColor : accentColor, borderWidth: 2 }
                                 : { borderColor: 'transparent', borderWidth: 2 },
                         ]}
                     >
@@ -131,25 +168,43 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         elevation: 0,
     },
-    addAvatarWrapper: {
-        position: 'relative',
-        marginBottom: 6,
+    ownStoryTarget: {
+        width: '100%',
+        height: '100%',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
     },
     avatarRing: {
         borderRadius: 26,
         padding: 2,
     },
+    shimmerMask: {
+        position: 'absolute',
+        top: 2,
+        left: 2,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        overflow: 'hidden',
+    },
+    shimmerBand: {
+        position: 'absolute',
+        top: -8,
+        left: 8,
+        width: 28,
+        height: 60,
+    },
     plusBadge: {
         position: 'absolute',
-        bottom: -2,
-        right: -2,
+        top: 45,
+        right: 12,
         width: 22,
         height: 22,
         borderRadius: 11,
         justifyContent: 'center',
         alignItems: 'center',
         borderWidth: 2,
-        borderColor: '#FFFFFF',
     },
     cardName: {
         fontSize: 11,

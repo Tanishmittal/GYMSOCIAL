@@ -5,7 +5,7 @@ import { useNavigation } from '@/ui-state/navigation-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Image } from 'react-native';
 
 interface MyGym {
     id: string;
@@ -17,13 +17,18 @@ interface MyGym {
 export function usePostPage() {
     const { setHideHeader } = useNavigation();
     const [caption, setCaption] = useState('');
-    const [image, setImage] = useState<string | null>(null);
+    const [photo, setPhoto] = useState<{ uri: string; base64?: string | null } | null>(null);
+    const image = photo?.uri ?? null;
     const [location, setLocation] = useState('');
-    const [stats, setStats] = useState<{ label: string; value: string }[]>([]);
-    const [isPR, setIsPR] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [uploadProgress, setUploadProgress] = useState(0);
     const [isSuccess, setIsSuccess] = useState(false);
+    const [postError, setPostError] = useState<string | null>(null);
+
+    const selectImage = (uri: string | null, base64?: string | null) => {
+        setPhoto(uri ? { uri, base64 } : null);
+        setPostError(null);
+    };
 
     // Gym identity selection
     const [myGyms, setMyGyms] = useState<MyGym[]>([]);
@@ -51,10 +56,11 @@ export function usePostPage() {
             allowsEditing: true,
             aspect: [1, 1],
             quality: 0.8,
+            base64: true,
         });
 
         if (!result.canceled) {
-            setImage(result.assets[0].uri);
+            selectImage(result.assets[0].uri, result.assets[0].base64);
         }
     };
 
@@ -69,19 +75,22 @@ export function usePostPage() {
             allowsEditing: true,
             aspect: [1, 1],
             quality: 0.8,
+            base64: true,
         });
 
         if (!result.canceled) {
-            setImage(result.assets[0].uri);
+            selectImage(result.assets[0].uri, result.assets[0].base64);
         }
     };
 
-    const handleSave = async () => {
+    const handleSave = async (taggedIds: string[] = []) => {
+        if (isLoading) return;
         if (!image) {
-            Alert.alert("Error", "An image or video is required to share a post");
+            setPostError('Add a photo before sharing your post.');
             return;
         }
 
+        setPostError(null);
         setIsLoading(true);
         let imageUrl = '';
 
@@ -89,25 +98,27 @@ export function usePostPage() {
             // 1. Upload image if exists
             if (image) {
                 setUploadProgress(0.1);
-                const { data, error: uploadError } = await StorageService.uploadImage('posts', 'feed', image);
-                if (uploadError) throw uploadError;
-                imageUrl = data || '';
+                try {
+                    const source = photo?.base64 ? `data:image/jpeg;base64,${photo.base64}` : image;
+                    const { data, error: uploadError } = await StorageService.uploadImage('posts', 'feed', source);
+                    if (uploadError || !data) throw uploadError || new Error('Missing photo URL.');
+                    await new Promise<void>((resolve, reject) => Image.getSize(data, () => resolve(), reject));
+                    imageUrl = data;
+                } catch (error) {
+                    console.error('Could not prepare post photo:', error);
+                    setPostError('Could not load the uploaded photo. Try again or choose a different photo.');
+                    return;
+                }
                 setUploadProgress(0.5);
             }
 
-            // 2. Prepare stats - merge PR marker if needed
-            const finalStats = [...stats];
-            if (isPR) {
-                finalStats.push({ label: 'Personal Record', value: 'Achieved' });
-            }
-
-            // 3. Create post (with optional gym identity)
             const { error } = await SocialService.createPost(
                 caption,
                 imageUrl,
-                finalStats,
+                undefined,
                 location,
-                selectedGymId || undefined
+                selectedGymId || undefined,
+                taggedIds
             );
             if (error) throw error;
 
@@ -116,7 +127,12 @@ export function usePostPage() {
             // Alert removed in favor of isSuccess state
         } catch (err) {
             console.error('Error sharing post:', err);
-            Alert.alert("Error", (err as Error).message || "Failed to share post");
+            const tagColumnMissing = taggedIds.length > 0 && err && typeof err === 'object'
+                && 'code' in err && err.code === 'PGRST204'
+                && 'message' in err && typeof err.message === 'string' && err.message.includes('tagged_people');
+            setPostError(tagColumnMissing
+                ? 'People tags are temporarily unavailable. Remove the tags to share now, or try again later.'
+                : 'Could not share your post. Please try again.');
         } finally {
             setIsLoading(false);
             setUploadProgress(0);
@@ -127,13 +143,10 @@ export function usePostPage() {
         caption,
         setCaption,
         image,
-        setImage,
+        setImage: selectImage,
+        postError,
         location,
         setLocation,
-        stats,
-        setStats,
-        isPR,
-        setIsPR,
         pickImage,
         takePhoto,
         handleSave,

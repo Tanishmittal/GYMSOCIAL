@@ -3,7 +3,6 @@ import { EmptyState } from '@/elements/empty-state';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { AppShell } from '@/layouts/AppShell';
-import React from 'react';
 import { FlatList, RefreshControl, ScrollView, StyleSheet, useColorScheme, View } from 'react-native';
 import { DiscoverPostCard } from './_widgets/discover-post-card';
 import { DiscoverSkeleton } from './_widgets/discover-skeleton';
@@ -47,6 +46,15 @@ export function DiscoverPage() {
         isRefreshing,
         refresh,
     } = useDiscoverPage();
+
+    const topRatedGyms = gyms.filter((gym) => {
+        const rating = Number(gym.rating);
+        return Number.isFinite(rating) && rating > 0;
+    });
+    const featuredGyms = topRatedGyms.length > 0 ? topRatedGyms : gyms;
+    const gymSectionTitle = topRatedGyms.length > 0
+        ? LABELS.DISCOVER.TOP_RATED_GYMS
+        : LABELS.DISCOVER.NEARBY_GYMS;
 
     const renderSearchBar = () => (
         <SearchBar
@@ -144,11 +152,11 @@ export function DiscoverPage() {
                                 {gyms.length > 0 && (
                                     <>
                                         <SectionHeader
-                                            title={LABELS.DISCOVER.TRENDING_NEAR_YOU}
+                                            title={gymSectionTitle}
                                             onSeeAll={() => setActiveFilter('Gyms')}
                                         />
                                         <FlatList
-                                            data={gyms}
+                                            data={featuredGyms}
                                             horizontal
                                             showsHorizontalScrollIndicator={false}
                                             keyExtractor={(item) => item.id}
@@ -161,7 +169,7 @@ export function DiscoverPage() {
                                 {suggestedPeople.length > 0 && (
                                     <>
                                         <SectionHeader
-                                            title="Suggested Athletes & Coaches"
+                                            title="Suggested People"
                                             onSeeAll={() => setActiveFilter('People')}
                                         />
                                         <FlatList
@@ -236,7 +244,7 @@ export function DiscoverPage() {
                             <FlatList
                                 data={gyms}
                                 keyExtractor={(item) => item.id}
-                                ListHeaderComponent={<SectionHeader title={LABELS.DISCOVER.TRENDING_NEAR_YOU} />}
+                                ListHeaderComponent={<SectionHeader title={LABELS.DISCOVER.NEARBY_GYMS} />}
                                 renderItem={({ item }) => <GymCard gym={item} fullWidth />}
                                 contentContainerStyle={[styles.verticalList, { paddingBottom: 100 }]}
                                 refreshControl={
@@ -250,7 +258,7 @@ export function DiscoverPage() {
                                 ListEmptyComponent={
                                     <EmptyState
                                         title="No gyms found"
-                                        description="There are no gyms registered near you yet."
+                                        description="No gyms are listed yet."
                                         actionLabel="Explore All"
                                         onActionPress={() => setActiveFilter('All')}
                                     />

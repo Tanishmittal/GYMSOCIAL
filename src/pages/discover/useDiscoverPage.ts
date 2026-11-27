@@ -4,6 +4,7 @@ import { GymService } from '@/services/gym.service';
 import { ProfileService } from '@/services/profile.service';
 import { SocialService } from '@/services/social.service';
 import { FollowableUser, Gym, Post, Profile, Trainer, Workout } from '@/types';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
 export interface DiscoverChallenge {
@@ -18,7 +19,9 @@ export type DiscoverFilter = (typeof FILTERS)[number];
 
 export function useDiscoverPage() {
     const { user } = useAuth();
-    const [activeFilter, setActiveFilter] = useState<DiscoverFilter>('All');
+    const router = useRouter();
+    const { filter } = useLocalSearchParams<{ filter?: string }>();
+    const [activeFilter, setActiveFilter] = useState<DiscoverFilter>(() => filter === 'People' ? 'People' : 'All');
 
     const [gyms, setGyms] = useState<Gym[]>([]);
     const [trainers, setTrainers] = useState<Trainer[]>([]);
@@ -33,6 +36,13 @@ export function useDiscoverPage() {
     const [loading, setLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [isSearching, setIsSearching] = useState(false);
+
+    useFocusEffect(useCallback(() => {
+        if (filter !== 'People') return;
+        setActiveFilter('People');
+        setSearchQuery('');
+        router.setParams({ filter: '' });
+    }, [filter, router]));
 
     const loadDiscoverData = useCallback(async (isRefresh = false) => {
         if (isRefresh) {
