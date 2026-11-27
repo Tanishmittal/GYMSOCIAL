@@ -6,7 +6,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React from 'react';
 import { StyleSheet, TouchableOpacity, useColorScheme, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface GymHeaderProps {
     imageUrl?: string;
@@ -25,7 +24,6 @@ export function GymHeader({
     const router = useRouter();
     const iconColor = '#FFFFFF';
     const backgroundColor = useThemeColor({}, 'background');
-    const insets = useSafeAreaInsets();
 
     const hasCustomImage = !!imageUrl && imageUrl.trim().length > 0;
 
@@ -70,7 +68,7 @@ export function GymHeader({
                 style={styles.bottomGradient}
             />
 
-            <View style={[styles.topBar, { top: Math.max(insets.top + 4, 16) }]}>
+            <View style={[styles.topBar, { top: 12 }]}>
                 {/* Left Side: Back Button */}
                 <TouchableOpacity
                     onPress={() => router.back()}
@@ -117,7 +115,7 @@ export function GymHeader({
 
 const styles = StyleSheet.create({
     container: {
-        height: 290,
+        height: 218,
         width: '100%',
         position: 'relative',
     },

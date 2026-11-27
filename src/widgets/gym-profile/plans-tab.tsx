@@ -19,7 +19,6 @@ interface PlansTabProps {
     gymId: string;
     isOwner: boolean;
     initialPlans: any[];
-    onSelectPlan?: (plan: any) => void;
 }
 
 export function getPlanFeatures(p: any): string[] {
@@ -67,7 +66,7 @@ export function getPlanFeatures(p: any): string[] {
 
 const CURRENCIES = ['$', '₹', '€', '£', 'A$', 'C$'] as const;
 
-export function PlansTab({ gymId, isOwner, initialPlans, onSelectPlan }: PlansTabProps) {
+export function PlansTab({ gymId, isOwner, initialPlans }: PlansTabProps) {
     const [plans, setPlans] = useState<any[]>(initialPlans || []);
     const [showPlanForm, setShowPlanForm] = useState(false);
     const [isSavingPlan, setIsSavingPlan] = useState(false);
@@ -193,11 +192,11 @@ export function PlansTab({ gymId, isOwner, initialPlans, onSelectPlan }: PlansTa
         };
 
         if (Platform.OS === 'web') {
-            if (window.confirm('Delete this membership plan? This cannot be undone.')) {
+            if (window.confirm('Delete this subscription plan? This cannot be undone.')) {
                 performDelete();
             }
         } else {
-            Alert.alert('Delete Plan', 'Delete this membership plan? This cannot be undone.', [
+            Alert.alert('Delete Plan', 'Delete this subscription plan? This cannot be undone.', [
                 { text: 'Cancel', style: 'cancel' },
                 { text: 'Delete', style: 'destructive', onPress: performDelete },
             ]);
@@ -208,7 +207,7 @@ export function PlansTab({ gymId, isOwner, initialPlans, onSelectPlan }: PlansTa
         <View style={styles.container}>
             <View style={styles.headerRow}>
                 <View>
-                    <ThemedText style={styles.headingTitle}>Membership & Passes</ThemedText>
+                    <ThemedText style={styles.headingTitle}>Subscriptions & Passes</ThemedText>
 
                 </View>
                 {isOwner && (
@@ -228,7 +227,7 @@ export function PlansTab({ gymId, isOwner, initialPlans, onSelectPlan }: PlansTa
             {plans.length > 0 ? (
                 <View style={styles.planGrid}>
                     {plans.map((p: any, index: number) => {
-                        const title = p.title || p.name || 'Membership Pass';
+                        const title = p.title || p.name || 'Subscription Pass';
                         const rawPriceStr = String(p.price || '0');
                         const currency = p.currency || (rawPriceStr.match(/^[^\d\s]+/)?.[0]) || '$';
                         const numericPrice = rawPriceStr.replace(/^[^\d.]+/, '');
@@ -302,39 +301,18 @@ export function PlansTab({ gymId, isOwner, initialPlans, onSelectPlan }: PlansTa
                                     ))}
                                 </View>
 
-                                {!isOwner && (
-                                    <TouchableOpacity
-                                        onPress={() => onSelectPlan && onSelectPlan(p)}
-                                        style={[
-                                            styles.selectButton,
-                                            {
-                                                backgroundColor: isFeatured ? primaryColor : 'transparent',
-                                                borderColor: primaryColor,
-                                            },
-                                        ]}
-                                    >
-                                        <ThemedText
-                                            style={[
-                                                styles.selectButtonText,
-                                                { color: isFeatured ? backgroundColor : primaryColor },
-                                            ]}
-                                        >
-                                            Select Plan
-                                        </ThemedText>
-                                    </TouchableOpacity>
-                                )}
                             </View>
                         );
                     })}
                 </View>
             ) : (
-                <View style={[styles.emptyCard, { backgroundColor: cardBg, borderColor: border }]}>
+                <View style={[styles.emptyCard, { backgroundColor: cardBg }]}>
                     <IconSymbol name="creditcard.fill" size={36} color={secondaryText} />
                     <ThemedText style={styles.emptyTitle}>No Plans Available</ThemedText>
                     <ThemedText style={[styles.emptyText, { color: secondaryText }]}>
                         {isOwner
-                            ? 'Create membership tiers or day passes to let users join.'
-                            : 'This gym has not published any membership tiers yet.'}
+                            ? 'Create subscription tiers or day passes for your gym.'
+                            : 'This gym has not published any subscription tiers yet.'}
                     </ThemedText>
                     {isOwner && (
                         <TouchableOpacity
@@ -365,7 +343,7 @@ export function PlansTab({ gymId, isOwner, initialPlans, onSelectPlan }: PlansTa
                         >
                             <View style={styles.modalHeaderRow}>
                                 <ThemedText style={styles.modalTitle}>
-                                    {planForm.id ? 'Edit Plan' : 'Add Membership Plan'}
+                                    {planForm.id ? 'Edit Plan' : 'Add Subscription Plan'}
                                 </ThemedText>
                                 <TouchableOpacity onPress={() => setShowPlanForm(false)}>
                                     <IconSymbol name="xmark" size={18} color={secondaryText} />
@@ -492,7 +470,6 @@ export function PlansTab({ gymId, isOwner, initialPlans, onSelectPlan }: PlansTa
 
 const styles = StyleSheet.create({
     container: {
-        paddingHorizontal: 16,
         paddingBottom: 32,
         gap: 16,
     },
@@ -600,21 +577,9 @@ const styles = StyleSheet.create({
         fontSize: 13.5,
         flex: 1,
     },
-    selectButton: {
-        height: 44,
-        borderRadius: 22,
-        borderWidth: 1.5,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    selectButtonText: {
-        fontSize: 14,
-        fontWeight: '800',
-    },
     emptyCard: {
         padding: 32,
         borderRadius: 20,
-        borderWidth: 1,
         alignItems: 'center',
         gap: 10,
         marginTop: 12,

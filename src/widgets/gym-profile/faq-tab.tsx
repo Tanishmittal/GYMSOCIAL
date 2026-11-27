@@ -77,7 +77,7 @@ export function FaqTab({ gymId, isOwner, initialFaqs }: FaqTabProps) {
 
     return (
         <View style={styles.tabContent}>
-            <View style={[styles.sectionCard, { backgroundColor: cardBg, borderColor: border }]}>
+            <View style={[styles.sectionCard, { backgroundColor: cardBg }]}>
                 <View style={styles.headerRow}>
                     <View style={styles.titleWithIcon}>
                         <IconSymbol name="questionmark.circle.fill" size={16} color={primaryColor} />
@@ -251,7 +251,6 @@ const styles = StyleSheet.create({
     },
     sectionCard: {
         borderRadius: 18,
-        borderWidth: 1,
         padding: 16,
         gap: 14,
     },

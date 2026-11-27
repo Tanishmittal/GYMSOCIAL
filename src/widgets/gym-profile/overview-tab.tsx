@@ -33,6 +33,7 @@ interface OverviewTabProps {
     rating?: number;
     faqs: any[];
     onNavigateTab: (tab: 'Plans' | 'Facilities' | 'Community') => void;
+    onOpenReviews: () => void;
     onAddPhoto?: () => void;
 }
 
@@ -48,6 +49,7 @@ export function OverviewTab({
     rating,
     faqs: initialFaqs,
     onNavigateTab,
+    onOpenReviews,
     onAddPhoto,
 }: OverviewTabProps) {
     const [faqs, setFaqs] = useState<any[]>(initialFaqs || []);
@@ -145,12 +147,12 @@ export function OverviewTab({
         <View style={styles.container}>
             {/* 1. MEMBERSHIP PLANS CAROUSEL */}
             {plans && plans.length > 0 ? (
-                <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
+                <View style={[styles.card, { backgroundColor: cardBg }]}>
                     <View style={styles.sectionHeaderRow}>
                         <View style={styles.titleWithIcon}>
                             <IconSymbol name="creditcard.fill" size={16} color={primaryColor} />
                             <ThemedText style={styles.cardTitle}>
-                                Membership Plans ({plans.length})
+                                Subscription Plans ({plans.length})
                             </ThemedText>
                         </View>
                         <TouchableOpacity
@@ -167,7 +169,7 @@ export function OverviewTab({
                     {plans.length <= 3 ? (
                         <View style={styles.plansRow}>
                             {plans.map((p: any, idx: number) => {
-                                const planTitle = p.title || p.name || 'Membership';
+                                const planTitle = p.title || p.name || 'Subscription';
                                 const rawPriceStr = String(p.price || '0');
                                 const currency = p.currency || (rawPriceStr.match(/^[^\d\s]+/)?.[0]) || '$';
                                 const numericPrice = rawPriceStr.replace(/^[^\d.]+/, '');
@@ -227,7 +229,7 @@ export function OverviewTab({
                             contentContainerStyle={styles.plansScroll}
                         >
                             {plans.map((p: any, idx: number) => {
-                                const planTitle = p.title || p.name || 'Membership';
+                                const planTitle = p.title || p.name || 'Subscription';
                                 const rawPriceStr = String(p.price || '0');
                                 const currency = p.currency || (rawPriceStr.match(/^[^\d\s]+/)?.[0]) || '$';
                                 const numericPrice = rawPriceStr.replace(/^[^\d.]+/, '');
@@ -285,7 +287,7 @@ export function OverviewTab({
             ) : null}
 
             {/* 2. POPULAR AMENITIES & EQUIPMENT CHIPS */}
-            <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
+            <View style={[styles.card, { backgroundColor: cardBg }]}>
                 <View style={styles.sectionHeaderRow}>
                     <View style={styles.titleWithIcon}>
                         <IconSymbol name="sparkles" size={16} color={primaryColor} />
@@ -341,7 +343,7 @@ export function OverviewTab({
 
             {/* 3. PHOTO GALLERY PREVIEW STRIP */}
             {gallery && gallery.length > 0 ? (
-                <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
+                <View style={[styles.card, { backgroundColor: cardBg }]}>
                     <View style={styles.sectionHeaderRow}>
                         <View style={styles.titleWithIcon}>
                             <IconSymbol name="photo.on.rectangle.angled" size={16} color={primaryColor} />
@@ -394,7 +396,7 @@ export function OverviewTab({
 
             {/* 4. TRAINER SPOTLIGHT */}
             {topTrainers.length > 0 && (
-                <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
+                <View style={[styles.card, { backgroundColor: cardBg }]}>
                     <View style={styles.sectionHeaderRow}>
                         <View style={styles.titleWithIcon}>
                             <IconSymbol name="person.2.fill" size={16} color={primaryColor} />
@@ -444,7 +446,7 @@ export function OverviewTab({
             )}
 
             {/* 5. REVIEWS & RATING HIGHLIGHT */}
-            <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
+            <View style={[styles.card, { backgroundColor: cardBg }]}>
                 <View style={styles.sectionHeaderRow}>
                     <View style={styles.titleWithIcon}>
                         <IconSymbol name="star.fill" size={16} color="#FFB800" />
@@ -453,7 +455,7 @@ export function OverviewTab({
                         </ThemedText>
                     </View>
                     <TouchableOpacity
-                        onPress={() => onNavigateTab('Community')}
+                        onPress={onOpenReviews}
                         style={styles.seeAllLink}
                     >
                         <ThemedText style={[styles.seeAllText, { color: primaryColor }]}>
@@ -493,7 +495,7 @@ export function OverviewTab({
             </View>
 
             {/* 6. FAQ ACCORDION SECTION */}
-            <View style={[styles.card, { backgroundColor: cardBg, borderColor: border }]}>
+            <View style={[styles.card, { backgroundColor: cardBg }]}>
                 <View style={styles.sectionHeaderRow}>
                     <View style={styles.titleWithIcon}>
                         <IconSymbol name="questionmark.circle.fill" size={16} color={primaryColor} />
@@ -653,14 +655,12 @@ export function OverviewTab({
 
 const styles = StyleSheet.create({
     container: {
-        paddingHorizontal: 16,
         paddingBottom: 32,
         gap: 14,
     },
     card: {
         borderRadius: 20,
-        borderWidth: 1,
-        padding: 16,
+        paddingVertical: 16,
         gap: 14,
     },
     sectionHeaderRow: {

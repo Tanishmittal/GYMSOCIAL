@@ -78,10 +78,6 @@ export function EventDetailPage() {
         if (data) setEvent(data);
     };
 
-    const handleAddToCalendar = () => {
-        Alert.alert('Coming soon', 'Calendar integration is not available yet.');
-    };
-
     if (loading) {
         return (
             <ThemedView style={[styles.container, styles.center]}>
@@ -208,12 +204,6 @@ export function EventDetailPage() {
                             </ThemedText>
                         </TouchableOpacity>
 
-                        <TouchableOpacity
-                            style={[styles.calendarButton, { borderColor }]}
-                            onPress={handleAddToCalendar}
-                        >
-                            <IconSymbol name="calendar" size={20} color={textColor} />
-                        </TouchableOpacity>
                     </View>
                 </View>
             </ScrollView>
@@ -318,13 +308,5 @@ const styles = StyleSheet.create({
     rsvpText: {
         fontSize: 16,
         fontWeight: 'bold',
-    },
-    calendarButton: {
-        width: 50,
-        height: 50,
-        borderRadius: 12,
-        borderWidth: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
     },
 });

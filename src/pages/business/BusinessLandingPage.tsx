@@ -107,7 +107,7 @@ export function BusinessLandingPage() {
                                     Digital Passes & QR Check-Ins
                                 </ThemedText>
                                 <ThemedText style={[styles.featureDesc, { color: secondaryText }]}>
-                                    Sell guest passes and monthly memberships with instant sub-second QR code verification.
+                                    Sell guest passes and monthly subscriptions with instant sub-second QR code verification.
                                 </ThemedText>
                             </View>
                         </View>

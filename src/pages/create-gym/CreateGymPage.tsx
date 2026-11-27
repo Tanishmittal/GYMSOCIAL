@@ -960,7 +960,7 @@ export function CreateGymPage() {
                             <Pressable style={[styles.modalCard, { backgroundColor: cardColor, borderColor }]} onPress={e => e.stopPropagation()}>
                                 <View style={styles.modalHeaderRow}>
                                     <ThemedText style={styles.modalTitle}>
-                                        {editingPlanIndex !== null ? 'Edit Membership Plan' : 'Add Membership Plan'}
+                                        {editingPlanIndex !== null ? 'Edit Subscription Plan' : 'Add Subscription Plan'}
                                     </ThemedText>
                                     <TouchableOpacity onPress={() => setShowPlanModal(false)}>
                                         <IconSymbol name="xmark" size={18} color={secondaryText} />

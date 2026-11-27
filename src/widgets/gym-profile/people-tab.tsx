@@ -4,13 +4,13 @@ import { ThemedText } from '@/elements/themed-text';
 import { UserIdentity } from '@/elements/user-identity';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { GymService } from '@/services/gym.service';
-import { ProfileService } from '@/services/profile.service';
+import { formatTimeAgo } from '@/utils/date';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-    ActivityIndicator,
     Alert,
+    KeyboardAvoidingView,
     Modal,
     Platform,
     Pressable,
@@ -20,6 +20,7 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
+import { StaffProfilePicker, type StaffProfile } from './staff-profile-picker';
 
 const PRESET_ROLES = ['Coach', 'Head Coach', 'Trainer', 'Personal Trainer', 'Physio', 'Nutritionist', 'Manager', 'Owner'];
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -30,9 +31,9 @@ interface PeopleTabProps {
     initialTrainers: any[];
     members: any[];
     pendingRequests: any[];
-    onApproveRequest: (id: string) => void;
-    onRejectRequest: (id: string) => void;
-    onRemoveMember: (id: string) => void;
+    onApproveRequest: (id: string) => Promise<void>;
+    onRejectRequest: (id: string) => Promise<void>;
+    onRemoveMember: (id: string) => Promise<void>;
 }
 
 export function PeopleTab({
@@ -46,11 +47,49 @@ export function PeopleTab({
     onRemoveMember,
 }: PeopleTabProps) {
     const [trainers, setTrainers] = useState<any[]>(initialTrainers || []);
-    const [trainerInput, setTrainerInput] = useState('');
-    const [roleInput, setRoleInput] = useState('Coach');
-    const [searchResults, setSearchResults] = useState<any[]>([]);
-    const [isSearching, setIsSearching] = useState(false);
+    const [selectedRole, setSelectedRole] = useState('Coach');
+    const [customRole, setCustomRole] = useState('');
+    const roleInput = selectedRole === 'custom' ? customRole.trim() : selectedRole;
     const [showTrainerModal, setShowTrainerModal] = useState(false);
+    const [removeTarget, setRemoveTarget] = useState<{ id: string; name: string } | null>(null);
+    const [removingMember, setRemovingMember] = useState(false);
+    const [removeFailed, setRemoveFailed] = useState(false);
+    const removeLock = useRef(false);
+    const closeRemoveMember = () => {
+        if (!removeLock.current) setRemoveTarget(null);
+    };
+    const confirmRemoveMember = async () => {
+        if (!isOwner || !removeTarget || removeLock.current) return;
+        removeLock.current = true;
+        setRemovingMember(true);
+        setRemoveFailed(false);
+        try {
+            await onRemoveMember(removeTarget.id);
+            setRemoveTarget(null);
+        } catch {
+            setRemoveFailed(true);
+        } finally {
+            removeLock.current = false;
+            setRemovingMember(false);
+        }
+    };
+    const [pendingDecision, setPendingDecision] = useState<{ id: string; action: 'approve' | 'reject' } | null>(null);
+    const [decisionError, setDecisionError] = useState<string | null>(null);
+    const decisionLock = useRef(false);
+    const decideRequest = async (id: string, action: 'approve' | 'reject') => {
+        if (decisionLock.current) return;
+        decisionLock.current = true;
+        setPendingDecision({ id, action });
+        setDecisionError(null);
+        try {
+            await (action === 'approve' ? onApproveRequest(id) : onRejectRequest(id));
+        } catch {
+            setDecisionError(id);
+        } finally {
+            decisionLock.current = false;
+            setPendingDecision(null);
+        }
+    };
 
     // Stay in sync when the parent refreshes gym data (e.g. after editing)
     useEffect(() => {
@@ -63,12 +102,13 @@ export function PeopleTab({
     const border = useThemeColor({}, 'border');
     const secondaryText = useThemeColor({}, 'secondary');
     const textColor = useThemeColor({}, 'text');
+    const badgeBg = useThemeColor({}, 'badgeBg');
     const errorColor = '#FF453A';
     const router = useRouter();
 
     const triggerHaptic = (type: Haptics.ImpactFeedbackStyle = Haptics.ImpactFeedbackStyle.Light) => {
         if (Platform.OS !== 'web') {
-            Haptics.impactAsync(type).catch(() => {});
+            Haptics.impactAsync(type).catch(() => { });
         }
     };
 
@@ -76,28 +116,21 @@ export function PeopleTab({
     const trainerAvatar = (t: any) => (typeof t === 'string' ? undefined : t.avatar || t.avatar_url);
     const trainerUserId = (t: any) => (typeof t === 'string' ? undefined : t.userId || t.id);
     const trainerRole = (t: any) => (typeof t === 'string' ? 'Coach' : t.role || t.specialty || 'Coach');
-
-    // Live search GYMSOCIAL profiles when typing
-    useEffect(() => {
-        const query = trainerInput.trim();
-        if (query.length < 2) {
-            setSearchResults([]);
-            setIsSearching(false);
-            return;
+    const staffSaveLock = useRef(false);
+    const saveStaff = async (next: any[]) => {
+        if (staffSaveLock.current) throw new Error('Staff update already in progress.');
+        staffSaveLock.current = true;
+        try {
+            const { error } = await GymService.updateConfig(gymId, { trainers: next });
+            if (error) throw error;
+            setTrainers(next);
+        } finally {
+            staffSaveLock.current = false;
         }
-
-        const timer = setTimeout(async () => {
-            setIsSearching(true);
-            const { data } = await ProfileService.searchUsers(query, undefined, 5);
-            setSearchResults(data || []);
-            setIsSearching(false);
-        }, 250);
-
-        return () => clearTimeout(timer);
-    }, [trainerInput]);
+    };
 
     // Add coach from registered GYMSOCIAL user
-    const addRegisteredUserCoach = async (user: any) => {
+    const addRegisteredUserCoach = async (user: StaffProfile) => {
         triggerHaptic(Haptics.ImpactFeedbackStyle.Medium);
         const coachObj = {
             id: `trainer-${user.id}`,
@@ -109,19 +142,11 @@ export function PeopleTab({
         };
 
         const next = [...trainers.filter(t => trainerUserId(t) !== user.id && t.id !== coachObj.id), coachObj];
-        const { error } = await GymService.updateConfig(gymId, { trainers: next });
-        if (error) {
-            Alert.alert('Error', 'Failed to link this profile as staff.');
-            return;
-        }
-        setTrainers(next);
-        setTrainerInput('');
-        setSearchResults([]);
+        await saveStaff(next);
     };
 
     // Add custom coach (text only)
-    const addCustomTrainer = async () => {
-        const name = trainerInput.trim();
+    const addCustomTrainer = async (name: string) => {
         if (!name) return;
         triggerHaptic();
         const customObj = {
@@ -131,14 +156,7 @@ export function PeopleTab({
             avatar: undefined,
         };
         const next = [...trainers, customObj];
-        const { error } = await GymService.updateConfig(gymId, { trainers: next });
-        if (error) {
-            Alert.alert('Error', 'Failed to add staff member.');
-            return;
-        }
-        setTrainers(next);
-        setTrainerInput('');
-        setSearchResults([]);
+        await saveStaff(next);
     };
 
     const removeTrainer = async (trainerItem: any, index?: number) => {
@@ -149,12 +167,11 @@ export function PeopleTab({
             if (index !== undefined && idx === index) return false;
             return true;
         });
-        const { error } = await GymService.updateConfig(gymId, { trainers: next });
-        if (error) {
+        try {
+            await saveStaff(next);
+        } catch {
             Alert.alert('Error', 'Failed to remove staff member.');
-            return;
         }
-        setTrainers(next);
     };
 
     return (
@@ -162,13 +179,11 @@ export function PeopleTab({
             <View style={{ gap: 20 }}>
                 {/* 1. PENDING REQUESTS (OWNER ONLY) */}
                 {isOwner && pendingRequests.length > 0 && (
-                    <View style={[styles.sectionCard, { backgroundColor: cardBg, borderColor: primaryColor }]}>
+                    <View style={[styles.sectionCard, { backgroundColor: cardBg }]}>
                         <View style={styles.headerRow}>
                             <View style={styles.titleWithIcon}>
-                                <IconSymbol name="bell.fill" size={16} color={primaryColor} />
-                                <ThemedText style={[styles.categoryTitle, { color: primaryColor }]}>
-                                    Pending Requests ({pendingRequests.length})
-                                </ThemedText>
+                                <ThemedText accessibilityRole="header" style={styles.categoryTitle}>Subscription requests</ThemedText>
+                                <ThemedText style={[styles.requestCount, { backgroundColor: badgeBg }]}>{pendingRequests.length}</ThemedText>
                             </View>
                         </View>
                         <View style={{ gap: 10 }}>
@@ -177,7 +192,7 @@ export function PeopleTab({
                                     key={req.id}
                                     style={[
                                         styles.requestCard,
-                                        { backgroundColor: 'rgba(255,255,255,0.03)', borderColor: border },
+                                        { backgroundColor, borderColor: border },
                                     ]}
                                 >
                                     <UserIdentity
@@ -185,35 +200,26 @@ export function PeopleTab({
                                         size={42}
                                         user={{
                                             id: req.user?.id,
-                                            name: req.user?.full_name || 'Athlete',
+                                            name: req.user?.full_name || 'Member',
                                             avatar: req.user?.avatar_url,
                                         }}
-                                        subtitle={
-                                            <ThemedText style={[styles.requestMeta, { color: secondaryText }]}>
-                                                Requested to join this gym
-                                            </ThemedText>
-                                        }
-                                        rightAction={
-                                            <View style={styles.requestActions}>
-                                                <TouchableOpacity
-                                                    onPress={() => onRejectRequest(req.id)}
-                                                    style={[styles.smallBtn, { borderColor: border }]}
-                                                >
-                                                    <IconSymbol name="xmark" size={13} color={secondaryText} />
-                                                </TouchableOpacity>
-                                                <TouchableOpacity
-                                                    onPress={() => onApproveRequest(req.id)}
-                                                    style={[
-                                                        styles.smallBtn,
-                                                        { backgroundColor: primaryColor, borderColor: primaryColor },
-                                                    ]}
-                                                >
-                                                    <IconSymbol name="checkmark" size={13} color={backgroundColor} />
-                                                </TouchableOpacity>
-                                            </View>
-                                        }
-                                        style={{ flex: 1 }}
+                                        subtitle={req.updated_at || req.created_at ? formatTimeAgo(req.updated_at || req.created_at) : undefined}
                                     />
+                                    {decisionError === req.id && (
+                                        <ThemedText accessibilityRole="alert" style={{ color: secondaryText }}>Could not update this request. Try again.</ThemedText>
+                                    )}
+                                    <View style={styles.requestActions}>
+                                        <TouchableOpacity accessibilityRole="button" disabled={Boolean(pendingDecision)}
+                                            onPress={() => decideRequest(req.id, 'reject')}
+                                            style={[styles.requestButton, { borderColor: border }]}>
+                                            <ThemedText style={styles.requestButtonLabel}>{pendingDecision?.id === req.id && pendingDecision?.action === 'reject' ? 'Declining…' : 'Decline'}</ThemedText>
+                                        </TouchableOpacity>
+                                        <TouchableOpacity accessibilityRole="button" disabled={Boolean(pendingDecision)}
+                                            onPress={() => decideRequest(req.id, 'approve')}
+                                            style={[styles.requestButton, { backgroundColor: primaryColor, borderColor: primaryColor }]}>
+                                            <ThemedText style={[styles.requestButtonLabel, { color: backgroundColor }]}>{pendingDecision?.id === req.id && pendingDecision?.action === 'approve' ? 'Approving…' : 'Approve'}</ThemedText>
+                                        </TouchableOpacity>
+                                    </View>
                                 </View>
                             ))}
                         </View>
@@ -221,7 +227,7 @@ export function PeopleTab({
                 )}
 
                 {/* 2. TRAINERS & COACHES */}
-                <View style={[styles.sectionCard, { backgroundColor: cardBg, borderColor: border }]}>
+                <View style={[styles.sectionCard, { backgroundColor: cardBg }]}>
                     <View style={styles.headerRow}>
                         <View style={styles.titleWithIcon}>
                             <IconSymbol name="person.2.fill" size={16} color={primaryColor} />
@@ -244,18 +250,21 @@ export function PeopleTab({
 
                     {trainers.length > 0 ? (
                         <View style={styles.peopleGrid}>
-                        {trainers.map((t: any, i: number) => {
-                            const name = trainerName(t);
-                            const avatar = trainerAvatar(t);
-                            const uid = trainerUserId(t);
-                            const role = trainerRole(t);
-                            const isLinked = !!uid && typeof uid === 'string' && UUID_REGEX.test(uid);
+                            {trainers.map((t: any, i: number) => {
+                                const name = trainerName(t);
+                                const avatar = trainerAvatar(t);
+                                const uid = trainerUserId(t);
+                                const role = trainerRole(t);
+                                const isLinked = !!uid && typeof uid === 'string' && UUID_REGEX.test(uid);
 
-                            return (
-                                <TouchableOpacity
-                                    key={t.id || uid || `${name}-${i}`}
-                                    style={styles.personItem}
-                                    activeOpacity={isLinked ? 0.7 : 1}
+                                return (
+                                    <TouchableOpacity
+                                        key={t.id || uid || `${name}-${i}`}
+                                        style={styles.personItem}
+                                        activeOpacity={isLinked ? 0.7 : 1}
+                                        disabled={!isLinked}
+                                        accessibilityRole={isLinked ? 'link' : undefined}
+                                        accessibilityLabel={isLinked ? `Open GymSocial profile for ${name}` : undefined}
                                         onPress={() => {
                                             if (isLinked) {
                                                 router.push({
@@ -265,13 +274,14 @@ export function PeopleTab({
                                             }
                                         }}
                                     >
-                                        <Avatar
-                                            name={name}
-                                            uri={avatar}
-                                            size={54}
-                                            isVerified={isLinked}
-                                            style={{ marginBottom: 6 }}
-                                        />
+                                        <View style={styles.staffAvatar}>
+                                            <Avatar name={name} uri={avatar} size={54} />
+                                            {isLinked && (
+                                                <View style={[styles.staffProfileLink, { backgroundColor: badgeBg, borderColor: cardBg }]}>
+                                                    <IconSymbol name="link" size={12} color={primaryColor} />
+                                                </View>
+                                            )}
+                                        </View>
                                         <ThemedText numberOfLines={1} style={styles.peopleName}>
                                             {name}
                                         </ThemedText>
@@ -305,12 +315,12 @@ export function PeopleTab({
                 </View>
 
                 {/* 3. ACTIVE MEMBERS */}
-                <View style={[styles.sectionCard, { backgroundColor: cardBg, borderColor: border }]}>
+                <View style={[styles.sectionCard, { backgroundColor: cardBg }]}>
                     <View style={styles.headerRow}>
                         <View style={styles.titleWithIcon}>
                             <IconSymbol name="figure.run" size={16} color={primaryColor} />
                             <ThemedText style={styles.categoryTitle}>
-                                Active Community ({members.length})
+                                Subscribers ({members.length})
                             </ThemedText>
                         </View>
                     </View>
@@ -318,52 +328,86 @@ export function PeopleTab({
                     {members.length > 0 ? (
                         <View style={styles.peopleGrid}>
                             {members.map((m: any) => (
-                                <TouchableOpacity
-                                    key={m.id}
-                                    style={styles.personItem}
-                                    onPress={() =>
-                                        router.push({
-                                            pathname: '/user/[id]' as any,
-                                            params: { id: m.user?.id },
-                                        })
-                                    }
-                                >
-                                    <Avatar
-                                        name={m.user?.full_name || m.user?.username}
-                                        uri={m.user?.avatar_url}
-                                        size={54}
-                                        isVerified={m.user?.is_verified}
-                                        style={{ marginBottom: 6 }}
-                                    />
-                                    <ThemedText numberOfLines={1} style={styles.peopleName}>
-                                        {m.user?.full_name || 'Athlete'}
-                                    </ThemedText>
-                                    <ThemedText style={[styles.peopleRole, { color: secondaryText }]}>
-                                        Member
-                                    </ThemedText>
-                                </TouchableOpacity>
+                                <View key={m.id} style={styles.personItem}>
+                                    <TouchableOpacity
+                                        style={styles.memberIdentity}
+                                        onPress={() =>
+                                            router.push({
+                                                pathname: '/user/[id]' as any,
+                                                params: { id: m.user?.id },
+                                            })
+                                        }
+                                    >
+                                        <Avatar
+                                            name={m.user?.full_name || m.user?.username}
+                                            uri={m.user?.avatar_url}
+                                            size={54}
+                                            isVerified={m.user?.is_verified}
+                                            style={{ marginBottom: 6 }}
+                                        />
+                                        <ThemedText numberOfLines={1} style={styles.peopleName}>
+                                            {m.user?.full_name || 'Athlete'}
+                                        </ThemedText>
+                                        <ThemedText style={[styles.peopleRole, { color: secondaryText }]}>
+                                            Subscriber
+                                        </ThemedText>
+                                    </TouchableOpacity>
+                                    {isOwner && (
+                                        <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${m.user?.full_name || 'subscriber'}`}
+                                            style={styles.memberMenu} onPress={() => {
+                                                setRemoveFailed(false);
+                                                setRemoveTarget({ id: m.id, name: m.user?.full_name || m.user?.username || 'this subscriber' });
+                                            }}>
+                                            <IconSymbol name="trash" size={17} color={errorColor} />
+                                        </Pressable>
+                                    )}
+                                </View>
                             ))}
                         </View>
                     ) : (
                         <ThemedText style={[styles.emptyNote, { color: secondaryText }]}>
                             {isOwner
-                                ? 'No active members yet. When athletes request to join your gym, their pending requests will appear above for your approval.'
-                                : 'No members have joined yet. Be the first to join!'}
+                                ? 'No active subscribers yet.'
+                                : 'No subscribers yet.'}
                         </ThemedText>
                     )}
                 </View>
             </View>
 
+            {isOwner && removeTarget && (
+                <Modal transparent animationType="fade" visible onRequestClose={closeRemoveMember}>
+                    <View style={styles.modalOverlay}>
+                        <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={closeRemoveMember} />
+                        <View style={[styles.removeDialog, { backgroundColor: cardBg }]} accessibilityViewIsModal>
+                            <ThemedText accessibilityRole="header" style={styles.modalTitle}>Remove {removeTarget.name}?</ThemedText>
+                            <ThemedText style={{ color: secondaryText }}>Their gym subscription ends immediately. They can request to subscribe again.</ThemedText>
+                            {removeFailed && <ThemedText accessibilityRole="alert" style={{ color: errorColor }}>Could not remove this subscriber. Try again.</ThemedText>}
+                            <View style={styles.requestActions}>
+                                <Pressable accessibilityRole="button" disabled={removingMember} onPress={closeRemoveMember}
+                                    style={[styles.requestButton, { borderColor: border }]}>
+                                    <ThemedText style={styles.requestButtonLabel}>Cancel</ThemedText>
+                                </Pressable>
+                                <Pressable accessibilityRole="button" disabled={removingMember} onPress={confirmRemoveMember}
+                                    style={[styles.requestButton, { backgroundColor: '#B42318', borderColor: '#B42318' }]}>
+                                    <ThemedText style={[styles.requestButtonLabel, { color: '#fff' }]}>{removingMember ? 'Removing…' : 'Remove'}</ThemedText>
+                                </Pressable>
+                            </View>
+                        </View>
+                    </View>
+                </Modal>
+            )}
+
             {/* MODAL: MANAGE COACHES & LINK USERS */}
             {isOwner && showTrainerModal && (
-                <Modal visible={showTrainerModal} transparent animationType="fade">
-                    <Pressable
+                <Modal visible={showTrainerModal} transparent animationType="fade" onRequestClose={() => setShowTrainerModal(false)}>
+                    <KeyboardAvoidingView
                         style={styles.modalOverlay}
-                        onPress={() => setShowTrainerModal(false)}
+                        behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
                     >
-                        <Pressable
+                        <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={() => setShowTrainerModal(false)} />
+                        <View
                             style={[styles.modalCard, { backgroundColor: cardBg, borderColor: border }]}
-                            onPress={e => e.stopPropagation()}
+                            accessibilityViewIsModal
                         >
                             <View style={styles.modalHeaderRow}>
                                 <ThemedText style={styles.modalTitle}>Manage Coaches & Staff</ThemedText>
@@ -372,110 +416,72 @@ export function PeopleTab({
                                 </TouchableOpacity>
                             </View>
 
-                            {/* Role / Title Selector */}
-                            <ThemedText style={styles.suggestLabel}>Staff Role / Title</ThemedText>
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 6 }}>
+                            <ScrollView
+                                style={styles.staffModalScroll}
+                                keyboardShouldPersistTaps="handled"
+                                contentContainerStyle={styles.staffModalContent}
+                            >
+                                {/* Role / Title Selector */}
+                                <ThemedText accessibilityRole="header" style={styles.suggestLabel}>Role on this gym profile</ThemedText>
                                 <View style={styles.roleChipRow}>
-                                    {PRESET_ROLES.map(role => {
-                                        const isSelected = roleInput.toLowerCase() === role.toLowerCase();
+                                    {[...PRESET_ROLES, 'custom'].map(role => {
+                                        const isSelected = selectedRole === role;
+                                        const isCustom = role === 'custom';
                                         return (
                                             <TouchableOpacity
                                                 key={role}
-                                                onPress={() => setRoleInput(role)}
+                                                accessibilityRole="button"
+                                                accessibilityState={{ selected: isSelected }}
+                                                onPress={() => setSelectedRole(role)}
                                                 style={[
                                                     styles.roleChip,
+                                                    isCustom && styles.customRoleChip,
                                                     {
-                                                        backgroundColor: isSelected ? primaryColor : 'rgba(255,255,255,0.04)',
-                                                        borderColor: isSelected ? primaryColor : border,
+                                                        backgroundColor: isCustom || !isSelected ? 'transparent' : primaryColor,
+                                                        borderColor: isSelected || isCustom ? primaryColor : border,
                                                     },
                                                 ]}
                                             >
+                                                {isCustom && <IconSymbol name={isSelected ? 'checkmark' : 'plus'} size={14} color={primaryColor} />}
                                                 <ThemedText
                                                     style={[
                                                         styles.roleChipText,
-                                                        { color: isSelected ? backgroundColor : secondaryText },
+                                                        { color: isCustom ? primaryColor : isSelected ? backgroundColor : secondaryText },
                                                     ]}
                                                 >
-                                                    {role}
+                                                    {isCustom ? 'Custom role' : role}
                                                 </ThemedText>
                                             </TouchableOpacity>
                                         );
                                     })}
                                 </View>
-                            </ScrollView>
 
-                            <View style={[styles.roleInputRow, { borderColor: border, backgroundColor: 'rgba(0,0,0,0.04)' }]}>
-                                <TextInput
-                                    style={[styles.roleCustomInput, { color: textColor }]}
-                                    placeholder="Or type custom role (e.g. Boxing Coach)..."
-                                    placeholderTextColor={secondaryText}
-                                    value={roleInput}
-                                    onChangeText={setRoleInput}
-                                />
-                            </View>
-
-                            {/* Search or Type Name Input */}
-                            <ThemedText style={[styles.suggestLabel, { marginTop: 8 }]}>Staff Name or Account</ThemedText>
-                            <View style={[styles.addRow, { borderColor: border, backgroundColor: 'rgba(0,0,0,0.04)' }]}>
-                                <TextInput
-                                    style={[styles.addInput, { color: textColor }]}
-                                    placeholder="Search by name, @username, or type custom..."
-                                    placeholderTextColor={secondaryText}
-                                    value={trainerInput}
-                                    onChangeText={setTrainerInput}
-                                    onSubmitEditing={addCustomTrainer}
-                                    blurOnSubmit={false}
-                                />
-                                {isSearching ? (
-                                    <ActivityIndicator size="small" color={primaryColor} style={{ marginRight: 10 }} />
-                                ) : (
-                                    <TouchableOpacity
-                                        onPress={addCustomTrainer}
-                                        style={[styles.addBtn, { backgroundColor: primaryColor }]}
-                                    >
-                                        <IconSymbol name="plus" size={16} color={backgroundColor} />
-                                    </TouchableOpacity>
+                                {selectedRole === 'custom' && (
+                                    <View style={[styles.roleInputRow, { borderColor: border, backgroundColor: 'rgba(0,0,0,0.04)' }]}>
+                                        <TextInput
+                                            style={[styles.roleCustomInput, { color: textColor }]}
+                                            accessibilityLabel="Staff role"
+                                            placeholder="Custom role, e.g. Boxing Coach"
+                                            placeholderTextColor={secondaryText}
+                                            value={customRole}
+                                            onChangeText={setCustomRole}
+                                            maxLength={60}
+                                        />
+                                    </View>
                                 )}
-                            </View>
 
-                            {/* Live GYMSOCIAL User Suggestions */}
-                            {searchResults.length > 0 && (
-                                <View style={[styles.suggestionsBox, { borderColor: border, backgroundColor: cardBg }]}>
-                                    <ThemedText style={styles.suggestBoxLabel}>LINK AS {roleInput.toUpperCase() || 'STAFF'}:</ThemedText>
-                                    {searchResults.map(user => (
-                                        <TouchableOpacity
-                                            key={user.id}
-                                            style={[styles.suggestionItem, { borderBottomColor: 'rgba(255,255,255,0.06)' }]}
-                                            onPress={() => addRegisteredUserCoach(user)}
-                                        >
-                                            <UserIdentity
-                                                layout="row"
-                                                size={34}
-                                                user={{
-                                                    id: user.id,
-                                                    name: user.full_name || user.username,
-                                                    username: user.username,
-                                                    avatar: user.avatar_url,
-                                                    isTrainer: user.is_trainer,
-                                                }}
-                                                disablePress
-                                                rightAction={
-                                                    <View style={[styles.linkBadge, { backgroundColor: 'rgba(255,94,58,0.15)' }]}>
-                                                        <ThemedText style={[styles.linkBadgeText, { color: primaryColor }]}>
-                                                            + Link
-                                                        </ThemedText>
-                                                    </View>
-                                                }
-                                                style={{ flex: 1 }}
-                                            />
-                                        </TouchableOpacity>
-                                    ))}
+                                <StaffProfilePicker
+                                    role={roleInput}
+                                    linkedIds={new Set(trainers.map(trainerUserId).filter(Boolean))}
+                                    onLink={addRegisteredUserCoach}
+                                    onAddName={addCustomTrainer}
+                                />
+
+                                {/* Current Staff List */}
+                                <View style={[styles.staffRosterHeader, { borderColor: border }]}>
+                                    <ThemedText accessibilityRole="header" style={styles.suggestLabel}>Current staff ({trainers.length})</ThemedText>
                                 </View>
-                            )}
-
-                            {/* Current Staff List */}
-                            <ThemedText style={styles.suggestLabel}>Current Staff ({trainers.length})</ThemedText>
-                            <ScrollView style={{ maxHeight: 160 }} showsVerticalScrollIndicator={false}>
+                                {trainers.length === 0 && <ThemedText style={{ color: secondaryText }}>No staff added yet.</ThemedText>}
                                 <View style={{ gap: 8 }}>
                                     {trainers.map((t: any, i: number) => {
                                         const name = trainerName(t);
@@ -499,7 +505,7 @@ export function PeopleTab({
                                                         id: isLinked ? uid : undefined,
                                                         name: name,
                                                         avatar: avatar,
-                                                        isVerified: isLinked,
+
                                                     }}
                                                     disablePress
                                                     subtitle={
@@ -511,7 +517,7 @@ export function PeopleTab({
                                                             </View>
                                                             {isLinked ? (
                                                                 <ThemedText style={[styles.verifiedBadge, { color: primaryColor }]}>
-                                                                    Verified Profile
+                                                                    Linked profile
                                                                 </ThemedText>
                                                             ) : (
                                                                 <ThemedText style={[styles.unlinkedBadge, { color: secondaryText }]}>
@@ -544,8 +550,8 @@ export function PeopleTab({
                                     Done
                                 </ThemedText>
                             </TouchableOpacity>
-                        </Pressable>
-                    </Pressable>
+                        </View>
+                    </KeyboardAvoidingView>
                 </Modal>
             )}
         </View>
@@ -553,14 +559,28 @@ export function PeopleTab({
 }
 
 const styles = StyleSheet.create({
+    staffAvatar: { marginBottom: 6 },
+    staffProfileLink: {
+        position: 'absolute',
+        right: -3,
+        bottom: -2,
+        width: 21,
+        height: 21,
+        borderRadius: 11,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    memberIdentity: { alignItems: 'center', width: '100%' },
+    memberMenu: { minWidth: 44, minHeight: 38, alignItems: 'center', justifyContent: 'center' },
+    removeDialog: { width: '100%', maxWidth: 420, padding: 20, borderRadius: 20, gap: 14 },
     tabContent: {
         paddingTop: 12,
         minHeight: 250,
     },
     sectionCard: {
         borderRadius: 20,
-        borderWidth: 1,
-        padding: 18,
+        paddingVertical: 18,
         gap: 14,
     },
     headerRow: {
@@ -639,25 +659,35 @@ const styles = StyleSheet.create({
         padding: 14,
         borderRadius: 16,
         borderWidth: 1,
+        gap: 12,
     },
-    requestMeta: {
+    requestCount: {
         fontSize: 12,
-        marginTop: 2,
+        fontWeight: '700',
+        paddingHorizontal: 8,
+        borderRadius: 10,
+        overflow: 'hidden',
     },
     requestActions: {
         flexDirection: 'row',
         gap: 8,
     },
-    smallBtn: {
-        width: 34,
-        height: 34,
-        borderRadius: 17,
+    requestButton: {
+        flex: 1,
+        minHeight: 44,
+        paddingHorizontal: 8,
+        borderRadius: 12,
         borderWidth: 1,
         alignItems: 'center',
         justifyContent: 'center',
     },
+    requestButtonLabel: {
+        fontSize: 14,
+        fontWeight: '700',
+    },
     roleChipRow: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         gap: 6,
         paddingVertical: 2,
     },
@@ -671,6 +701,13 @@ const styles = StyleSheet.create({
         fontSize: 11.5,
         fontWeight: '800',
     },
+    customRoleChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        borderStyle: 'dashed',
+        borderRadius: 10,
+    },
     roleInputRow: {
         borderWidth: 1,
         borderRadius: 12,
@@ -681,56 +718,12 @@ const styles = StyleSheet.create({
         fontSize: 12,
         padding: 0,
     },
-    addRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderWidth: 1,
-        borderRadius: 14,
-        overflow: 'hidden',
-    },
-    addInput: {
-        flex: 1,
-        paddingVertical: 10,
-        paddingHorizontal: 12,
-        fontSize: 13,
-    },
-    addBtn: {
-        width: 40,
-        height: 40,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
     suggestLabel: {
         fontSize: 11,
         fontWeight: '800',
         textTransform: 'uppercase',
         opacity: 0.6,
         marginTop: 6,
-    },
-    suggestionsBox: {
-        borderWidth: 1,
-        borderRadius: 14,
-        padding: 8,
-        gap: 4,
-    },
-    suggestBoxLabel: {
-        fontSize: 10,
-        fontWeight: '800',
-        opacity: 0.6,
-        marginBottom: 4,
-    },
-    suggestionItem: {
-        paddingVertical: 6,
-        borderBottomWidth: 1,
-    },
-    linkBadge: {
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 8,
-    },
-    linkBadgeText: {
-        fontSize: 11,
-        fontWeight: '700',
     },
     modalOverlay: {
         flex: 1,
@@ -742,7 +735,8 @@ const styles = StyleSheet.create({
     modalCard: {
         width: '100%',
         maxWidth: 420,
-        maxHeight: '88%',
+        height: '88%',
+        maxHeight: 680,
         borderRadius: 24,
         borderWidth: 1,
         padding: 20,
@@ -757,6 +751,19 @@ const styles = StyleSheet.create({
     modalTitle: {
         fontSize: 17,
         fontWeight: '800',
+    },
+    staffModalContent: {
+        gap: 8,
+        paddingBottom: 4,
+    },
+    staffModalScroll: {
+        flex: 1,
+        minHeight: 0,
+    },
+    staffRosterHeader: {
+        borderTopWidth: StyleSheet.hairlineWidth,
+        marginTop: 6,
+        paddingTop: 10,
     },
     staffListRow: {
         padding: 10,

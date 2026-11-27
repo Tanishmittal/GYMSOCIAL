@@ -9,9 +9,10 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 const SUB_TABS = ['People', 'Reviews'] as const;
-type CommunitySubTab = (typeof SUB_TABS)[number];
+export type CommunitySubTab = (typeof SUB_TABS)[number];
 
 interface CommunityTabProps {
+    initialSubTab?: CommunitySubTab;
     gymId: string;
     isOwner: boolean;
     initialTrainers: any[];
@@ -19,12 +20,13 @@ interface CommunityTabProps {
     pendingRequests: any[];
     reviews: any[];
     rating?: number;
-    onApproveRequest: (id: string) => void;
-    onRejectRequest: (id: string) => void;
-    onRemoveMember: (id: string) => void;
+    onApproveRequest: (id: string) => Promise<void>;
+    onRejectRequest: (id: string) => Promise<void>;
+    onRemoveMember: (id: string) => Promise<void>;
 }
 
 export function CommunityTab({
+    initialSubTab = 'People',
     gymId,
     isOwner,
     initialTrainers,
@@ -36,7 +38,7 @@ export function CommunityTab({
     onRejectRequest,
     onRemoveMember,
 }: CommunityTabProps) {
-    const [subTab, setSubTab] = useState<CommunitySubTab>('People');
+    const [subTab, setSubTab] = useState<CommunitySubTab>(initialSubTab);
 
     const primaryColor = useThemeColor({}, 'primary');
     const backgroundColor = useThemeColor({}, 'background');
@@ -137,7 +139,6 @@ const styles = StyleSheet.create({
     },
     subTabContainer: {
         flexDirection: 'row',
-        marginHorizontal: 16,
         padding: 4,
         borderRadius: 24,
         borderWidth: 1,

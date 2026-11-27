@@ -1,10 +1,9 @@
-import { IconSymbol } from '@/elements/icon-symbol';
+import { Avatar } from '@/elements/avatar';
+import { IconSymbol, type IconSymbolName } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
-import { ScrollView, StyleSheet, TouchableOpacity, useColorScheme, View } from 'react-native';
-
+import React from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 interface GymInfoCardProps {
     name: string;
@@ -14,11 +13,7 @@ interface GymInfoCardProps {
     logoUrl?: string;
     hours?: string;
     isVerified?: boolean;
-    stats?: {
-        followers: number;
-        members: number;
-        coaches: number;
-    };
+    stats?: { followers: number; members: number; coaches: number };
     phone?: string;
     email?: string;
     website?: string;
@@ -26,350 +21,121 @@ interface GymInfoCardProps {
     onPressCall?: () => void;
     onPressEmail?: () => void;
     onPressWebsite?: () => void;
-    // Primary Actions
     isOwner?: boolean;
     isFollowing?: boolean;
     onPressFollow?: () => void;
     membershipStatus?: string | null;
     onPressJoin?: () => void;
-    onPressEdit?: () => void;
-}
-
-function getGymInitials(name: string): string {
-    if (!name) return 'GM';
-    const parts = name.trim().split(/\s+/);
-    if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-    return (parts[0][0] + parts[1][0]).toUpperCase();
-}
-
-function formatCount(num: number): string {
-    if (!num || isNaN(num)) return '0';
-    if (num >= 1000000) return (num / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
-    if (num >= 1000) return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
-    return String(num);
 }
 
 export function GymInfoCard({
-    name,
-    about,
-    location,
-    rating = 0,
-    logoUrl,
-    hours,
-    isVerified,
-    stats,
-    phone,
-    email,
-    website,
-    onPressLocation,
-    onPressCall,
-    onPressEmail,
-    onPressWebsite,
-    isOwner,
-    isFollowing,
-    onPressFollow,
-    membershipStatus,
-    onPressJoin,
-    onPressEdit,
+    name, about, location, rating = 0, logoUrl, hours, isVerified, stats,
+    phone, email, website, onPressLocation, onPressCall, onPressEmail, onPressWebsite,
+    isOwner, isFollowing, onPressFollow, membershipStatus, onPressJoin,
 }: GymInfoCardProps) {
-    const isDark = useColorScheme() === 'dark';
-    const cardBg = useThemeColor({}, 'card');
+    const card = useThemeColor({}, 'card');
+    const background = useThemeColor({}, 'background');
     const border = useThemeColor({}, 'border');
-    const primaryColor = useThemeColor({}, 'primary');
-    const accentColor = useThemeColor({}, 'accent');
-    const secondaryText = useThemeColor({}, 'secondary');
-    const textColor = useThemeColor({}, 'text');
+    const primary = useThemeColor({}, 'primary');
+    const secondary = useThemeColor({}, 'secondary');
+    const badge = useThemeColor({}, 'badgeBg');
+    const pending = membershipStatus === 'pending';
+    const member = membershipStatus === 'active';
+    const memberAction = !isOwner && member && onPressJoin;
+    const hasContactActions = Boolean((location && onPressLocation) || (phone && onPressCall)
+        || (email && onPressEmail) || (website && onPressWebsite));
 
-    const hasCustomLogo = !!logoUrl && logoUrl.trim().length > 0;
-    const hasActions = Boolean(phone || email || location || website);
-    const cleanAbout = about?.trim();
+    const contact = (label: string, icon: IconSymbolName, onPress: () => void) => (
+        <Pressable accessibilityRole="button" onPress={onPress} style={[styles.action, styles.contactAction, { backgroundColor: badge }]}>
+            <IconSymbol name={icon} size={14} color={primary} />
+            <ThemedText style={styles.actionLabel}>{label}</ThemedText>
+        </Pressable>
+    );
 
     return (
-        <View
-            style={[
-                styles.container,
-                {
-                    backgroundColor: isDark ? '#141417' : cardBg,
-                    borderColor: isDark ? 'rgba(255,255,255,0.08)' : border,
-                },
-            ]}
-        >
-            {/* 1. TOP ROW: LOGO + (NAME & STATS) */}
-            <View style={styles.topRow}>
-                {hasCustomLogo ? (
-                    <Image
-                        source={{ uri: logoUrl }}
-                        style={[
-                            styles.logo,
-                            {
-                                borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)',
-                            },
-                        ]}
-                        contentFit="cover"
-                        transition={200}
-                    />
-                ) : (
-                    <LinearGradient
-                        colors={isDark ? ['#2C2C32', '#1C1C20'] : ['#F8F8FA', '#EDEDF2']}
-                        style={[
-                            styles.logoPlaceholder,
-                            {
-                                borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)',
-                            },
-                        ]}
-                    >
-                        <ThemedText style={[styles.initialsText, { color: primaryColor }]}>
-                            {getGymInitials(name)}
-                        </ThemedText>
-                    </LinearGradient>
-                )}
-
-                <View style={styles.content}>
-                    {/* Name + Verified + Rating */}
-                    <View style={styles.headerRow}>
-                        <View style={styles.nameContainer}>
-                            <ThemedText style={styles.name} type="subtitle" numberOfLines={1}>
-                                {name}
-                            </ThemedText>
-                            {Boolean(isVerified) && (
-                                <View style={[styles.verifiedBadge, { backgroundColor: '#3897f0' }]}>
-                                    <IconSymbol name="checkmark.seal.fill" size={11} color="#FFFFFF" />
-                                </View>
-                            )}
-                        </View>
-
-                        <View style={styles.ratingPill}>
-                            <IconSymbol name="star.fill" size={12} color="#FFB800" />
-                            <ThemedText style={styles.ratingText}>
-                                {rating && rating > 0 ? rating.toFixed(1) : 'New'}
-                            </ThemedText>
-                        </View>
+        <View style={[styles.card, { backgroundColor: card }]}>
+            <View style={styles.identity}>
+                <Avatar source={logoUrl || undefined} name={name} size={58} />
+                <View style={styles.identityDetails}>
+                    <View style={styles.nameRow}>
+                        <ThemedText accessibilityRole="header" style={styles.name} numberOfLines={2}>{name}</ThemedText>
+                        {!!isVerified && <IconSymbol name="checkmark.seal.fill" size={17} color="#3897F0" />}
                     </View>
-
-                    {/* Stats Directly Under the Name */}
-                    {!!stats && (
-                        <View
-                            style={[
-                                styles.statsRowInline,
-
-                            ]}
-                        >
-                            <View style={styles.statColInline}>
-                                <ThemedText style={styles.statValue}>{formatCount(stats.followers)}</ThemedText>
-                                <ThemedText style={[styles.statLabel, { color: secondaryText }]}>Followers</ThemedText>
+                    <View style={styles.detailsRow}>
+                        {rating > 0 && (
+                            <View style={styles.inline}>
+                                <IconSymbol name="star.fill" size={13} color="#D99000" />
+                                <ThemedText style={styles.detail}>{rating.toFixed(1)}</ThemedText>
                             </View>
-                            <View
-                                style={[
-                                    styles.statDividerInline,
-                                    { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' },
-                                ]}
-                            />
-                            <View style={styles.statColInline}>
-                                <ThemedText style={styles.statValue}>{formatCount(stats.members)}</ThemedText>
-                                <ThemedText style={[styles.statLabel, { color: secondaryText }]}>Members</ThemedText>
-                            </View>
-                            <View
-                                style={[
-                                    styles.statDividerInline,
-                                    { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' },
-                                ]}
-                            />
-                            <View style={styles.statColInline}>
-                                <ThemedText style={styles.statValue}>{formatCount(stats.coaches)}</ThemedText>
-                                <ThemedText style={[styles.statLabel, { color: secondaryText }]}>Coaches</ThemedText>
-                            </View>
-                        </View>
-                    )}
+                        )}
+                        {!!hours && <ThemedText style={[styles.detail, { color: secondary }]}>{hours}</ThemedText>}
+                    </View>
                 </View>
             </View>
 
-            {/* 2. LOCATION & TIMING (ABOVE ABOUT) */}
-            <View style={styles.metaContainer}>
-                {/* Location */}
-                <TouchableOpacity
-                    onPress={onPressLocation}
-                    disabled={!onPressLocation}
-                    activeOpacity={0.7}
-                    style={styles.locationRow}
-                >
-                    <IconSymbol name="location.fill" size={13} color={primaryColor} />
-                    <ThemedText style={[styles.locationText, { color: secondaryText }]} numberOfLines={1}>
-                        {location || 'Address not provided'}
-                    </ThemedText>
-                </TouchableOpacity>
-
-                {/* Timing */}
-                {!!hours && (
-                    <View style={styles.hoursRow}>
-                        <View style={styles.statusDot} />
-                        <ThemedText style={[styles.hoursText, { color: secondaryText }]} numberOfLines={1}>
-                            {hours}
-                        </ThemedText>
-                    </View>
-                )}
-            </View>
-
-            {/* 3. ABOUT (CLEAN, NO BACKGROUND) */}
-            {cleanAbout && cleanAbout.length > 0 ? (
-                <ThemedText style={[styles.aboutText, { color: secondaryText }]} numberOfLines={3}>
-                    {cleanAbout}
-                </ThemedText>
-            ) : null}
-
-            {/* 4. UTILITY ACTIONS (SCROLLABLE ROW) */}
-            {hasActions && (
-                <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.utilityActionRow}
-                >
-                    {!!phone && (
-                        <TouchableOpacity
-                            onPress={onPressCall}
-                            activeOpacity={0.7}
-                            style={[
-                                styles.utilityBtn,
-                                {
-                                    borderColor: isDark ? 'rgba(255,255,255,0.08)' : border,
-                                    backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : '#F6F6F9',
-                                },
-                            ]}
-                        >
-                            <IconSymbol name="phone.fill" size={12} color={primaryColor} />
-                            <ThemedText style={styles.utilityBtnText}>Call</ThemedText>
-                        </TouchableOpacity>
-                    )}
-
-                    {!!email && (
-                        <TouchableOpacity
-                            onPress={onPressEmail}
-                            activeOpacity={0.7}
-                            style={[
-                                styles.utilityBtn,
-                                {
-                                    borderColor: isDark ? 'rgba(255,255,255,0.08)' : border,
-                                    backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : '#F6F6F9',
-                                },
-                            ]}
-                        >
-                            <IconSymbol name="envelope.fill" size={12} color={primaryColor} />
-                            <ThemedText style={styles.utilityBtnText}>Email</ThemedText>
-                        </TouchableOpacity>
-                    )}
-
-                    {!!location && (
-                        <TouchableOpacity
-                            onPress={onPressLocation}
-                            activeOpacity={0.7}
-                            style={[
-                                styles.utilityBtn,
-                                {
-                                    borderColor: isDark ? 'rgba(255,255,255,0.08)' : border,
-                                    backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : '#F6F6F9',
-                                },
-                            ]}
-                        >
-                            <IconSymbol name="map.fill" size={12} color={primaryColor} />
-                            <ThemedText style={styles.utilityBtnText}>Directions</ThemedText>
-                        </TouchableOpacity>
-                    )}
-
-                    {!!website && (
-                        <TouchableOpacity
-                            onPress={onPressWebsite}
-                            activeOpacity={0.7}
-                            style={[
-                                styles.utilityBtn,
-                                {
-                                    borderColor: isDark ? 'rgba(255,255,255,0.08)' : border,
-                                    backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : '#F6F6F9',
-                                },
-                            ]}
-                        >
-                            <IconSymbol name="link" size={12} color={primaryColor} />
-                            <ThemedText style={styles.utilityBtnText}>Website</ThemedText>
-                        </TouchableOpacity>
-                    )}
+            {hasContactActions && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.contactRow}>
+                    {!!location && onPressLocation && contact('Directions', 'map.fill', onPressLocation)}
+                    {!!phone && onPressCall && contact('Call', 'phone.fill', onPressCall)}
+                    {!!email && onPressEmail && contact('Email', 'envelope.fill', onPressEmail)}
+                    {!!website && onPressWebsite && contact('Website', 'link', onPressWebsite)}
                 </ScrollView>
             )}
 
-
-            {/* 5. PRIMARY ACTION ROW (WIDTH ACCORDING TO CONTENT) */}
             {!isOwner && (
-                <View style={styles.primaryActionRow}>
-                    <TouchableOpacity
-                        onPress={onPressFollow}
-                        activeOpacity={0.8}
-                        style={[
-                            styles.followBtn,
-                            {
-                                backgroundColor: isFollowing
-                                    ? (isDark ? '#1C1C20' : '#F2F2F7')
-                                    : primaryColor,
-                                borderColor: isFollowing ? border : primaryColor,
-                            },
-                        ]}
-                    >
-                        <IconSymbol
-                            name={isFollowing ? 'checkmark' : 'plus'}
-                            size={14}
-                            color={isFollowing ? textColor : (isDark ? '#000000' : '#FFFFFF')}
-                        />
-                        <ThemedText
-                            style={[
-                                styles.followBtnText,
-                                { color: isFollowing ? textColor : (isDark ? '#000000' : '#FFFFFF') },
-                            ]}
-                        >
-                            {isFollowing ? 'Following' : 'Follow'}
-                        </ThemedText>
-                    </TouchableOpacity>
+                <View style={styles.actionRow}>
+                    {!!onPressFollow && (
+                        <Pressable accessibilityRole="button" accessibilityState={{ selected: !!isFollowing }}
+                            onPress={onPressFollow} style={[styles.action, { borderColor: border, borderWidth: 1 }]}>
+                            {isFollowing && <IconSymbol name="checkmark" size={15} color={primary} />}
+                            <ThemedText style={styles.actionLabel}>{isFollowing ? 'Following' : 'Follow'}</ThemedText>
+                        </Pressable>
+                    )}
+                    {pending || member ? (
+                        <View style={[styles.status, { backgroundColor: badge }]}>
+                            <IconSymbol name={pending ? 'timer' : 'checkmark.seal.fill'} size={15} color={secondary} />
+                            <ThemedText style={[styles.detail, { color: secondary }]}>{pending ? 'Subscription pending' : 'Subscribed'}</ThemedText>
+                        </View>
+                    ) : !!onPressJoin && (
+                        <Pressable accessibilityRole="button" onPress={onPressJoin}
+                            style={[styles.action, { backgroundColor: primary }]}>
+                            <ThemedText style={[styles.actionLabel, { color: background }]}>
+                                {membershipStatus === 'rejected' ? 'Request to subscribe again' : 'Subscribe'}
+                            </ThemedText>
+                        </Pressable>
+                    )}
+                    {memberAction && (
+                        <Pressable accessibilityRole="button" onPress={memberAction} style={styles.action}>
+                            <ThemedText style={[styles.detail, { color: secondary }]}>Unsubscribe</ThemedText>
+                        </Pressable>
+                    )}
+                </View>
+            )}
 
-                    <TouchableOpacity
-                        onPress={onPressJoin}
-                        disabled={membershipStatus === 'pending'}
-                        activeOpacity={0.8}
-                        style={[
-                            styles.joinBtn,
-                            {
-                                backgroundColor:
-                                    membershipStatus === 'active'
-                                        ? (isDark ? '#1C1C20' : '#F2F2F7')
-                                        : accentColor,
-                                borderWidth: membershipStatus === 'active' ? 1 : 0,
-                                borderColor: accentColor,
-                                opacity: membershipStatus === 'pending' ? 0.7 : 1,
-                            },
-                        ]}
-                    >
-                        <IconSymbol
-                            name={
-                                membershipStatus === 'active'
-                                    ? 'checkmark.seal.fill'
-                                    : membershipStatus === 'pending'
-                                        ? 'timer'
-                                        : 'person.badge.plus'
-                            }
-                            size={14}
-                            color={membershipStatus === 'active' ? accentColor : '#FFFFFF'}
-                        />
-                        <ThemedText
-                            style={[
-                                styles.joinBtnText,
-                                {
-                                    color: membershipStatus === 'active' ? accentColor : '#FFFFFF',
-                                },
-                            ]}
-                        >
-                            {membershipStatus === 'active'
-                                ? 'Active Member'
-                                : membershipStatus === 'pending'
-                                    ? 'Request Pending'
-                                    : membershipStatus === 'rejected'
-                                        ? 'Reapply to Join'
-                                        : 'Request to Join'}
-                        </ThemedText>
-                    </TouchableOpacity>
+            {!!about?.trim() && (
+                <ThemedText style={[styles.about, { color: secondary }]}>{about.trim()}</ThemedText>
+            )}
+
+            {!!location && (
+                <Pressable accessibilityRole={onPressLocation ? 'button' : undefined}
+                    disabled={!onPressLocation} onPress={onPressLocation} style={styles.location}>
+                    <IconSymbol name="location.fill" size={13} color={secondary} />
+                    <ThemedText style={[styles.detail, styles.address, { color: secondary }]} numberOfLines={1} ellipsizeMode="tail">{location}</ThemedText>
+                </Pressable>
+            )}
+
+            {stats && (
+                <View style={[styles.stats, { borderColor: border }]}>
+                    {([
+                        ['Followers', stats.followers],
+                        ['Subscribers', stats.members],
+                        ['Coaches', stats.coaches],
+                    ] as const).map(([label, value]) => (
+                        <View key={label} style={styles.stat}>
+                            <ThemedText style={styles.statNumber}>{(value || 0).toLocaleString()}</ThemedText>
+                            <ThemedText style={[styles.detail, { color: secondary }]}>{label}</ThemedText>
+                        </View>
+                    ))}
                 </View>
             )}
         </View>
@@ -377,194 +143,27 @@ export function GymInfoCard({
 }
 
 const styles = StyleSheet.create({
-    container: {
-        maxWidth: 520,
-        width: '100%',
-        alignSelf: 'center',
-        padding: 16,
-        marginTop: -45,
-        borderBottomWidth: 1.5,
-
-        gap: 12,
+    card: {
+        width: '100%', maxWidth: 520, alignSelf: 'center',
+        padding: 16, marginTop: -24, borderTopLeftRadius: 20, borderTopRightRadius: 20, gap: 14,
     },
-    topRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    logo: {
-        width: 76,
-        height: 76,
-        borderRadius: 20,
-        backgroundColor: '#1E1E1E',
-        borderWidth: 2,
-    },
-    logoPlaceholder: {
-        width: 76,
-        height: 76,
-        borderRadius: 20,
-        borderWidth: 2,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    initialsText: {
-        fontSize: 24,
-        fontWeight: '900',
-        letterSpacing: 1,
-    },
-    content: {
-        flex: 1,
-        marginLeft: 12,
-        gap: 8,
-    },
-    headerRow: {
-        flexDirection: 'row',
-        justifyContent: 'center',
-        alignItems: 'center',
-        gap: 8,
-    },
-    nameContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 6,
-    },
-    name: {
-        fontSize: 18,
-        fontWeight: '900',
-        letterSpacing: -0.3,
-    },
-    verifiedBadge: {
-        width: 17,
-        height: 17,
-        borderRadius: 8.5,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    ratingPill: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 3,
-        borderRadius: 10,
-    },
-    ratingText: {
-        fontSize: 12,
-        fontWeight: '800',
-        color: '#FFB800',
-    },
-    statsRowInline: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-around',
-        borderRadius: 14,
-    },
-    statColInline: {
-        alignItems: 'center',
-        gap: 1,
-    },
-    statValue: {
-        fontSize: 15,
-        fontWeight: '900',
-        letterSpacing: -0.2,
-    },
-    statLabel: {
-        fontSize: 9.5,
-        fontWeight: '700',
-        letterSpacing: 0.5,
-        textTransform: 'uppercase',
-    },
-    statDividerInline: {
-        width: 1,
-        height: 20,
-    },
-    metaContainer: {
-        gap: 4,
-    },
-    locationRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-    },
-    locationText: {
-        fontSize: 12.5,
-        flex: 1,
-        fontWeight: '500',
-    },
-    hoursRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-    },
-    statusDot: {
-        width: 6.5,
-        height: 6.5,
-        borderRadius: 3.5,
-        backgroundColor: '#30D158',
-    },
-    hoursText: {
-        fontSize: 12,
-        fontWeight: '600',
-        flex: 1,
-    },
-    aboutText: {
-        fontSize: 13,
-        lineHeight: 19,
-    },
-    utilityActionRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        paddingVertical: 2,
-    },
-
-    utilityBtn: {
-        height: 36,
-        paddingHorizontal: 12,
-        borderRadius: 12,
-        borderWidth: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 5,
-        alignSelf: 'flex-start',
-    },
-    utilityBtnText: {
-        fontSize: 12,
-        fontWeight: '700',
-    },
-    primaryActionRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
-        flexWrap: 'wrap',
-        marginTop: 2,
-    },
-    followBtn: {
-        height: 42,
-        paddingHorizontal: 20,
-        borderRadius: 21,
-        borderWidth: 1.5,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 6,
-        alignSelf: 'flex-start',
-    },
-    followBtnText: {
-        fontSize: 13.5,
-        fontWeight: '800',
-    },
-    joinBtn: {
-        height: 42,
-        paddingHorizontal: 22,
-        borderRadius: 21,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 6,
-        alignSelf: 'flex-start',
-    },
-    joinBtnText: {
-        fontSize: 13.5,
-        fontWeight: '800',
-    },
+    identity: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+    identityDetails: { flex: 1, minWidth: 0, gap: 4 },
+    nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    name: { flexShrink: 1, fontSize: 22, lineHeight: 27, fontWeight: '800' },
+    detailsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+    inline: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    detail: { fontSize: 12, lineHeight: 17 },
+    about: { fontSize: 14, lineHeight: 20 },
+    location: { flexDirection: 'row', alignItems: 'flex-start', gap: 5 },
+    address: { flex: 1 },
+    stats: { flexDirection: 'row', paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
+    stat: { flex: 1, alignItems: 'center', gap: 2 },
+    statNumber: { fontSize: 18, lineHeight: 24, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    actionRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+    contactRow: { alignItems: 'center', gap: 8 },
+    contactAction: { paddingHorizontal: 8, gap: 4 },
+    action: { minHeight: 44, paddingHorizontal: 12, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+    actionLabel: { fontSize: 13, lineHeight: 18, fontWeight: '700' },
+    status: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 12, paddingVertical: 6, paddingHorizontal: 10 },
 });

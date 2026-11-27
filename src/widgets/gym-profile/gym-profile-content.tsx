@@ -4,7 +4,7 @@ import { useThemeColor } from '@/hooks/use-theme-color';
 import { useAuth } from '@/services/auth-context';
 import { GymService } from '@/services/gym.service';
 import { GymProfile } from '@/types';
-import { CommunityTab } from '@/widgets/gym-profile/community-tab';
+import { CommunityTab, type CommunitySubTab } from '@/widgets/gym-profile/community-tab';
 import { FacilitiesTab } from '@/widgets/gym-profile/facilities-tab';
 import { GymHeader } from '@/widgets/gym-profile/gym-header';
 import { GymInfoCard } from '@/widgets/gym-profile/gym-info-card';
@@ -27,9 +27,11 @@ import {
     useColorScheme,
     View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 
 const TABS = ['Overview', 'Plans', 'Facilities', 'Community', 'Posts'] as const;
+const PROFILE_GUTTER = 16;
 type Tab = (typeof TABS)[number];
 
 
@@ -41,8 +43,10 @@ interface GymProfileContentProps {
 export function GymProfileContent({ data }: GymProfileContentProps) {
 
     const router = useRouter();
+    const insets = useSafeAreaInsets();
     const { user } = useAuth();
     const [activeTab, setActiveTab] = useState<Tab>('Overview');
+    const [communityEntry, setCommunityEntry] = useState<CommunitySubTab>('People');
     const [isFollowing, setIsFollowing] = useState(false);
     const [followerCount, setFollowerCount] = useState<number>(() => {
         const parsed = parseInt(data.followers, 10);
@@ -57,7 +61,7 @@ export function GymProfileContent({ data }: GymProfileContentProps) {
     const accentColor = useThemeColor({}, 'accent');
     const backgroundColor = useThemeColor({}, 'background');
     const cardBg = useThemeColor({}, 'card');
-    const border = useThemeColor({}, 'border');
+    const tabBarBg = useThemeColor({}, 'badgeBg');
     const secondaryText = useThemeColor({}, 'secondary');
 
     // Keep isOwner in sync if prop changes
@@ -100,25 +104,23 @@ export function GymProfileContent({ data }: GymProfileContentProps) {
 
     const handleApprove = async (membershipId: string) => {
         const { error } = await GymService.approveMember(membershipId);
-        if (!error) {
-            setPendingRequests(prev => prev.filter(r => r.id !== membershipId));
-            const { data: newMembers } = await GymService.getGymMembers(data.id);
-            setMembers(newMembers || []);
-        }
+        if (error) throw error;
+        setPendingRequests(prev => prev.filter(r => r.id !== membershipId));
+        const { data: newMembers, error: refreshError } = await GymService.getGymMembers(data.id);
+        if (!refreshError) setMembers(newMembers || []);
     };
 
     const handleReject = async (membershipId: string) => {
         const { error } = await GymService.rejectMember(membershipId);
-        if (!error) {
-            setPendingRequests(prev => prev.filter(r => r.id !== membershipId));
-        }
+        if (error) throw error;
+        setPendingRequests(prev => prev.filter(r => r.id !== membershipId));
     };
 
     const handleRemoveMember = async (membershipId: string) => {
+        if (!isOwner) throw new Error('Only the gym owner can remove subscribers.');
         const { error } = await GymService.removeMember(membershipId);
-        if (!error) {
-            setMembers(prev => prev.filter(m => m.id !== membershipId));
-        }
+        if (error) throw error;
+        setMembers(prev => prev.filter(m => m.id !== membershipId));
     };
 
     const promptLogin = () => {
@@ -171,12 +173,12 @@ export function GymProfileContent({ data }: GymProfileContentProps) {
         const prevStatus = membershipStatus;
         if (prevStatus === 'active') {
             Alert.alert(
-                'Leave Gym',
-                `Are you sure you want to leave ${data.name || 'this gym'}? You will need to request to join again.`,
+                'Unsubscribe',
+                `Unsubscribe from ${data.name || 'this gym'}? You can request to subscribe again.`,
                 [
                     { text: 'Cancel', style: 'cancel' },
                     {
-                        text: 'Leave Gym',
+                        text: 'Unsubscribe',
                         style: 'destructive',
                         onPress: async () => {
                             setMembershipStatus(null);
@@ -185,7 +187,7 @@ export function GymProfileContent({ data }: GymProfileContentProps) {
                                 if (error) throw error;
                             } catch (err: any) {
                                 setMembershipStatus(prevStatus);
-                                Alert.alert('Error', err.message || 'Failed to cancel membership');
+                                Alert.alert('Error', err.message || 'Could not unsubscribe');
                             }
                         },
                     },
@@ -202,21 +204,12 @@ export function GymProfileContent({ data }: GymProfileContentProps) {
             if (error) throw error;
         } catch (err: any) {
             setMembershipStatus(prevStatus);
-            Alert.alert('Error', err.message || 'Failed to request membership');
+            Alert.alert('Error', err.message || 'Could not request a subscription');
         }
     };
 
     // Selecting a plan expresses join intent; never triggers the leave flow
     // and is a no-op for existing members.
-    const handleSelectPlan = () => {
-        if (!user) {
-            promptLogin();
-            return;
-        }
-        if (membershipStatus === 'active' || membershipStatus === 'pending') return;
-        handleJoin();
-    };
-
     const handleShare = async () => {
         await shareGym(data);
     };
@@ -260,10 +253,11 @@ export function GymProfileContent({ data }: GymProfileContentProps) {
         }
     };
 
-    const handleTabChange = (tab: Tab) => {
+    const handleTabChange = (tab: Tab, communitySubTab: CommunitySubTab = 'People') => {
         if (Platform.OS !== 'web') {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
         }
+        if (tab === 'Community') setCommunityEntry(communitySubTab);
         setActiveTab(tab);
     };
 
@@ -306,6 +300,7 @@ export function GymProfileContent({ data }: GymProfileContentProps) {
                         rating={data.rating}
                         faqs={data.faqs || []}
                         onNavigateTab={tab => handleTabChange(tab)}
+                        onOpenReviews={() => handleTabChange('Community', 'Reviews')}
                         onAddPhoto={handleEditGym}
                     />
                 );
@@ -322,7 +317,6 @@ export function GymProfileContent({ data }: GymProfileContentProps) {
                         gymId={data.id}
                         isOwner={isOwner}
                         initialPlans={data.pricing || []}
-                        onSelectPlan={() => handleSelectPlan()}
                     />
                 );
             case 'Facilities':
@@ -339,6 +333,7 @@ export function GymProfileContent({ data }: GymProfileContentProps) {
             case 'Community':
                 return (
                     <CommunityTab
+                        initialSubTab={communityEntry}
                         gymId={data.id}
                         isOwner={isOwner}
                         initialTrainers={data.trainers || []}
@@ -357,13 +352,13 @@ export function GymProfileContent({ data }: GymProfileContentProps) {
     };
 
     const isDark = useColorScheme() === 'dark';
-    const textColor = useThemeColor({}, 'text');
 
     return (
-        <View style={[styles.mainWrapper, { backgroundColor }]}>
+        <View style={[styles.mainWrapper, { backgroundColor, paddingTop: insets.top }]}>
             <ScrollView
                 style={styles.container}
-                contentContainerStyle={{ paddingBottom: 40 }}
+                contentContainerStyle={{ paddingBottom: Math.max(24, insets.bottom) }}
+                stickyHeaderIndices={[2]}
                 showsVerticalScrollIndicator={false}
             >
                 {/* ===== HERO ===== */}
@@ -375,52 +370,54 @@ export function GymProfileContent({ data }: GymProfileContentProps) {
                 />
 
                 {/* ===== INFO CARD ===== */}
-                <GymInfoCard
-                    name={data.name}
-                    about={data.about}
-                    location={data.location || ''}
-                    rating={data.rating}
-                    logoUrl={data.logoUrl || ''}
-                    hours={data.access}
-                    isVerified={data.isVerified}
-                    stats={{
-                        followers: followerCount,
-                        members: members.length || data.members?.length || 0,
-                        coaches: data.trainers?.length || 0,
-                    }}
-                    phone={contact.phone}
-                    email={contact.email}
-                    website={contact.website}
-                    onPressLocation={handleOpenMap}
-                    onPressCall={handleCall}
-                    onPressEmail={handleEmail}
-                    onPressWebsite={handleWebsite}
-                    isOwner={isOwner}
-                    isFollowing={isFollowing}
-                    onPressFollow={handleFollow}
-                    membershipStatus={membershipStatus}
-                    onPressJoin={handleJoin}
-                    onPressEdit={handleEditGym}
-                />
+                <View>
+                    <GymInfoCard
+                        name={data.name}
+                        about={data.about}
+                        location={data.location || ''}
+                        rating={data.rating}
+                        logoUrl={data.logoUrl || ''}
+                        hours={data.access}
+                        isVerified={data.isVerified}
+                        stats={{
+                            followers: followerCount,
+                            members: isOwner ? members.length : members.length || data.members?.length || 0,
+                            coaches: data.trainers?.length || 0,
+                        }}
+                        phone={contact.phone}
+                        email={contact.email}
+                        website={contact.website}
+                        onPressLocation={handleOpenMap}
+                        onPressCall={handleCall}
+                        onPressEmail={handleEmail}
+                        onPressWebsite={handleWebsite}
+                        isOwner={isOwner}
+                        isFollowing={isFollowing}
+                        onPressFollow={handleFollow}
+                        membershipStatus={membershipStatus}
+                        onPressJoin={handleJoin}
+                    />
 
-                <View style={styles.contentInner}>
-                    {/* ===== 4-TAB SEGMENTED BAR ===== */}
-                    <View style={styles.tabBarWrapper}>
+                </View>
+
+                <View style={{ backgroundColor }}>
+                    <View style={[styles.contentInner, styles.tabBarWrapper]}>
 
                         <View
                             style={[
                                 styles.segmentedTabBar,
-                                {
-                                    backgroundColor: isDark ? '#161618' : '#F2F2F7',
-                                    borderColor: border,
-                                },
+                                { backgroundColor: tabBarBg },
                             ]}
                         >
                             {TABS.map(tab => {
                                 const isActive = activeTab === tab;
+                                const requests = tab === 'Community' && isOwner ? pendingRequests.length : 0;
                                 return (
                                     <Pressable
                                         key={tab}
+                                        accessibilityRole="tab"
+                                        accessibilityLabel={requests ? `Community, ${requests} pending subscription ${requests === 1 ? 'request' : 'requests'}` : tab}
+                                        accessibilityState={{ selected: isActive }}
                                         onPress={() => handleTabChange(tab)}
                                         style={[
                                             styles.tabButton,
@@ -430,25 +427,33 @@ export function GymProfileContent({ data }: GymProfileContentProps) {
                                         ]}
                                     >
                                         <ThemedText
+                                            numberOfLines={1}
+                                            adjustsFontSizeToFit
+                                            minimumFontScale={0.85}
                                             style={[
                                                 styles.tabButtonText,
                                                 {
                                                     color: isActive
                                                         ? (isDark ? '#000000' : '#FFFFFF')
                                                         : secondaryText,
-                                                    fontWeight: isActive ? '800' : '600',
                                                 },
                                             ]}
                                         >
                                             {tab}
                                         </ThemedText>
+                                        {requests > 0 && (
+                                            <View style={[styles.requestBadge, { borderColor: tabBarBg }]}>
+                                                <ThemedText style={styles.requestBadgeText}>{requests > 99 ? '99+' : requests}</ThemedText>
+                                            </View>
+                                        )}
                                     </Pressable>
                                 );
                             })}
                         </View>
                     </View>
+                </View>
 
-                    {/* ===== TAB CONTENT ===== */}
+                <View style={[styles.contentInner, activeTab !== 'Posts' && styles.tabContentGutter]}>
                     {renderTabContent()}
                 </View>
             </ScrollView>
@@ -497,30 +502,55 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
     tabBarWrapper: {
-        paddingHorizontal: 16,
-
-        marginVertical: 14,
+        paddingHorizontal: PROFILE_GUTTER,
+        paddingVertical: 12,
+    },
+    tabContentGutter: {
+        paddingHorizontal: PROFILE_GUTTER,
     },
     segmentedTabBar: {
         flexDirection: 'row',
         padding: 4,
-        borderRadius: 24,
-        borderWidth: 1,
+        gap: 4,
+        borderRadius: 16,
     },
     tabButton: {
         flex: 1,
-        paddingVertical: 8,
+        minWidth: 0,
+        minHeight: 44,
+        paddingVertical: 6,
         paddingHorizontal: 2,
-        borderRadius: 20,
+        borderRadius: 12,
         alignItems: 'center',
         justifyContent: 'center',
     },
     tabButtonText: {
+        width: '100%',
+        textAlign: 'center',
         fontSize: 11.5,
-        letterSpacing: -0.2,
+        fontWeight: '700',
+    },
+    requestBadge: {
+        position: 'absolute',
+        top: -7,
+        right: -2,
+        minWidth: 19,
+        height: 18,
+        paddingHorizontal: 3,
+        borderRadius: 9,
+        borderWidth: 1,
+        backgroundColor: '#B42318',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    requestBadgeText: {
+        color: '#fff',
+        fontSize: 10,
+        lineHeight: 12,
+        fontWeight: '700',
     },
     postsWrapper: {
-        paddingHorizontal: 4,
+        paddingHorizontal: PROFILE_GUTTER - 12,
         minHeight: 280,
     },
 });

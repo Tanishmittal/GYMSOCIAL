@@ -131,7 +131,7 @@ export function FacilitiesTab({
         <View style={styles.tabContent}>
             <View style={{ gap: 16 }}>
                 {/* 1. AMENITIES SECTION */}
-                <View style={[styles.sectionCard, { backgroundColor: cardBg, borderColor: border }]}>
+                <View style={[styles.sectionCard, { backgroundColor: cardBg }]}>
                     <View style={styles.headerRow}>
                         <View style={styles.titleWithIcon}>
                             <IconSymbol name="sparkles" size={16} color={primaryColor} />
@@ -181,7 +181,7 @@ export function FacilitiesTab({
                 </View>
 
                 {/* 2. EQUIPMENT SECTION */}
-                <View style={[styles.sectionCard, { backgroundColor: cardBg, borderColor: border }]}>
+                <View style={[styles.sectionCard, { backgroundColor: cardBg }]}>
                     <View style={styles.headerRow}>
                         <View style={styles.titleWithIcon}>
                             <IconSymbol name="dumbbell.fill" size={16} color={primaryColor} />
@@ -228,7 +228,7 @@ export function FacilitiesTab({
                 </View>
 
                 {/* 3. FACILITY GALLERY */}
-                <View style={[styles.sectionCard, { backgroundColor: cardBg, borderColor: border }]}>
+                <View style={[styles.sectionCard, { backgroundColor: cardBg }]}>
                     <PhotoGallery
                         images={gallery}
                         isOwner={isOwner}
@@ -407,13 +407,11 @@ export function FacilitiesTab({
 
 const styles = StyleSheet.create({
     tabContent: {
-        paddingHorizontal: 16,
         paddingBottom: 32,
     },
     sectionCard: {
         borderRadius: 20,
-        borderWidth: 1,
-        padding: 18,
+        paddingVertical: 18,
         gap: 14,
     },
     headerRow: {

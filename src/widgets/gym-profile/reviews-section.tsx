@@ -4,7 +4,7 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 interface Review {
     id: string;
@@ -22,206 +22,86 @@ interface ReviewsSectionProps {
     totalReviews: number;
 }
 
-export function ReviewsSection({
-    gymId,
-    reviews,
-    averageRating,
-    totalReviews,
-}: ReviewsSectionProps) {
-    const primaryColor = useThemeColor({}, 'primary');
-    const backgroundColor = useThemeColor({}, 'background');
-    const cardBg = useThemeColor({}, 'card');
-    const border = useThemeColor({}, 'border');
-    const secondaryText = useThemeColor({}, 'secondary');
+export function ReviewsSection({ gymId, reviews, averageRating, totalReviews }: ReviewsSectionProps) {
     const router = useRouter();
+    const primary = useThemeColor({}, 'primary');
+    const background = useThemeColor({}, 'background');
+    const badge = useThemeColor({}, 'badgeBg');
+    const border = useThemeColor({}, 'border');
+    const secondary = useThemeColor({}, 'secondary');
+    const ratingAvailable = Number.isFinite(averageRating) && averageRating > 0;
+
+    const writeReview = () => router.push({ pathname: '/gym/[id]/review', params: { id: gymId } });
 
     return (
-        <View style={styles.container}>
-            <View style={[styles.sectionCard, { backgroundColor: cardBg, borderColor: border }]}>
-                {/* Header Summary */}
-                <View style={styles.headerRow}>
-                    <View style={styles.titleWithIcon}>
-                        <IconSymbol name="star.fill" size={16} color="#FFB800" />
-                        <ThemedText style={styles.categoryTitle}>
-                            Member Reviews ({totalReviews})
-                        </ThemedText>
-                    </View>
-                    <TouchableOpacity
-                        onPress={() => router.push(`/gym/${gymId}/review` as any)}
-                        style={[styles.actionPill, { backgroundColor: 'rgba(255,94,58,0.15)' }]}
-                    >
-                        <IconSymbol name="pencil" size={12} color={primaryColor} />
-                        <ThemedText style={[styles.actionPillText, { color: primaryColor }]}>
-                            Write Review
-                        </ThemedText>
-                    </TouchableOpacity>
-                </View>
-
-                {/* Rating Banner */}
-                <View style={[styles.ratingBanner, { backgroundColor: 'rgba(255,184,0,0.08)', borderColor: 'rgba(255,184,0,0.2)' }]}>
-                    <View style={styles.ratingScoreBox}>
-                        <ThemedText style={styles.ratingBigNumber}>
-                            {averageRating > 0 ? averageRating.toFixed(1) : '—'}
-                        </ThemedText>
-                        <View style={styles.starRow}>
-                            {[1, 2, 3, 4, 5].map(star => (
-                                <IconSymbol
-                                    key={star}
-                                    name="star.fill"
-                                    size={14}
-                                    color={star <= Math.round(averageRating) ? '#FFB800' : 'rgba(255,255,255,0.2)'}
-                                />
-                            ))}
+        <View style={styles.section}>
+            <View style={[styles.summary, { backgroundColor: badge }]}>
+                <View style={styles.summaryDetails}>
+                    <ThemedText accessibilityRole="header" style={styles.heading}>Gym reviews</ThemedText>
+                    {ratingAvailable && (
+                        <View style={styles.scoreRow} accessible accessibilityLabel={`Average rating ${averageRating.toFixed(1)} out of 5`}>
+                            <IconSymbol name="star.fill" size={21} color="#D99000" />
+                            <ThemedText style={styles.average}>{averageRating.toFixed(1)}</ThemedText>
+                            <ThemedText style={[styles.detail, { color: secondary }]}>/ 5</ThemedText>
                         </View>
-                        <ThemedText style={[styles.ratingSubtext, { color: secondaryText }]}>
-                            {totalReviews} community {totalReviews === 1 ? 'rating' : 'ratings'}
-                        </ThemedText>
-                    </View>
-                </View>
-
-                {/* Reviews List */}
-                {reviews.length > 0 ? (
-                    <View style={{ gap: 10 }}>
-                        {reviews.map(review => (
-                            <View
-                                key={review.id}
-                                style={[
-                                    styles.reviewCard,
-                                    {
-                                        backgroundColor: 'rgba(255,255,255,0.03)',
-                                        borderColor: border,
-                                    },
-                                ]}
-                            >
-                                <View style={styles.userInfo}>
-                                    <Avatar uri={review.userAvatar} size={38} />
-                                    <View style={styles.userMeta}>
-                                        <ThemedText style={styles.userName}>
-                                            {review.userName || 'Member'}
-                                        </ThemedText>
-                                        <View style={styles.starRow}>
-                                            {[1, 2, 3, 4, 5].map(i => (
-                                                <IconSymbol
-                                                    key={i}
-                                                    name="star.fill"
-                                                    size={11}
-                                                    color={i <= review.rating ? '#FFB800' : 'rgba(255,255,255,0.15)'}
-                                                />
-                                            ))}
-                                            <ThemedText style={[styles.reviewDate, { color: secondaryText }]}>
-                                                {review.date}
-                                            </ThemedText>
-                                        </View>
-                                    </View>
-                                </View>
-                                <ThemedText style={[styles.reviewComment, { color: secondaryText }]}>
-                                    {review.comment}
-                                </ThemedText>
-                            </View>
-                        ))}
-                    </View>
-                ) : (
-                    <ThemedText style={[styles.emptyNote, { color: secondaryText }]}>
-                        No reviews posted yet. Be the first to share your experience!
+                    )}
+                    <ThemedText style={[styles.detail, { color: secondary }]}>
+                        {totalReviews === 0 ? 'No reviews yet' : totalReviews >= 50
+                            ? `${totalReviews} reviews shown`
+                            : `${totalReviews} ${totalReviews === 1 ? 'review' : 'reviews'}`}
                     </ThemedText>
-                )}
+                </View>
+                <Pressable accessibilityRole="button" onPress={writeReview}
+                    style={({ pressed }) => [styles.writeButton, { backgroundColor: primary, opacity: pressed ? 0.75 : 1 }]}>
+                    <IconSymbol name="pencil" size={15} color={background} />
+                    <ThemedText style={[styles.buttonLabel, { color: background }]}>Write review</ThemedText>
+                </Pressable>
             </View>
+
+            {reviews.length === 0 ? (
+                <ThemedText style={[styles.empty, { color: secondary }]}>Be the first to share your experience at this gym.</ThemedText>
+            ) : (
+                <View>
+                    {reviews.map((review, index) => (
+                        <View key={review.id} style={[
+                            styles.review,
+                            index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: border },
+                        ]}>
+                            <View style={styles.reviewHeader}>
+                                <Avatar source={review.userAvatar} name={review.userName || 'Member'} size={38} />
+                                <View style={styles.reviewIdentity}>
+                                    <ThemedText style={styles.author} numberOfLines={1}>{review.userName || 'Member'}</ThemedText>
+                                    {!!review.date && <ThemedText style={[styles.detail, { color: secondary }]}>{review.date}</ThemedText>}
+                                </View>
+                                <View style={[styles.ratingChip, { backgroundColor: badge }]} accessible accessibilityLabel={`Rated ${review.rating} out of 5`}>
+                                    <IconSymbol name="star.fill" size={13} color="#D99000" />
+                                    <ThemedText style={styles.buttonLabel}>{review.rating}</ThemedText>
+                                </View>
+                            </View>
+                            {!!review.comment?.trim() && <ThemedText style={styles.comment}>{review.comment.trim()}</ThemedText>}
+                        </View>
+                    ))}
+                </View>
+            )}
         </View>
     );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        paddingTop: 12,
-        minHeight: 250,
-    },
-    sectionCard: {
-        borderRadius: 20,
-        borderWidth: 1,
-        padding: 18,
-        gap: 14,
-    },
-    headerRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
-    titleWithIcon: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-    },
-    categoryTitle: {
-        fontSize: 15.5,
-        fontWeight: '800',
-        letterSpacing: -0.2,
-    },
-    actionPill: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 5,
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 14,
-    },
-    actionPillText: {
-        fontSize: 12,
-        fontWeight: '800',
-    },
-    ratingBanner: {
-        borderRadius: 18,
-        borderWidth: 1,
-        padding: 16,
-        alignItems: 'center',
-    },
-    ratingScoreBox: {
-        alignItems: 'center',
-        gap: 4,
-    },
-    ratingBigNumber: {
-        fontSize: 30,
-        fontWeight: '900',
-    },
-    starRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 3,
-    },
-    ratingSubtext: {
-        fontSize: 11.5,
-        fontWeight: '600',
-        marginTop: 2,
-    },
-    reviewCard: {
-        borderRadius: 16,
-        borderWidth: 1,
-        padding: 14,
-        gap: 8,
-    },
-    userInfo: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
-    },
-    userMeta: {
-        flex: 1,
-    },
-    userName: {
-        fontSize: 13.5,
-        fontWeight: '800',
-    },
-    reviewDate: {
-        fontSize: 11,
-        marginLeft: 6,
-    },
-    reviewComment: {
-        fontSize: 13,
-        lineHeight: 20,
-    },
-    emptyNote: {
-        fontSize: 13,
-        fontStyle: 'italic',
-        marginTop: 2,
-    },
+    section: { paddingTop: 8, paddingBottom: 20, gap: 10 },
+    summary: { padding: 16, borderRadius: 18, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
+    summaryDetails: { flex: 1, minWidth: 132, gap: 4 },
+    heading: { fontSize: 16, lineHeight: 21, fontWeight: '800' },
+    scoreRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+    average: { fontSize: 29, lineHeight: 35, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    detail: { fontSize: 12, lineHeight: 17 },
+    writeButton: { minHeight: 44, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6 },
+    buttonLabel: { fontSize: 13, lineHeight: 18, fontWeight: '700' },
+    review: { paddingVertical: 14, gap: 10 },
+    reviewHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    reviewIdentity: { flex: 1, minWidth: 0 },
+    author: { fontSize: 14, lineHeight: 19, fontWeight: '700' },
+    ratingChip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 },
+    comment: { fontSize: 14, lineHeight: 21 },
+    empty: { fontSize: 14, lineHeight: 20, paddingVertical: 8 },
 });
-
