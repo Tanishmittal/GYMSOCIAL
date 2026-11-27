@@ -1,81 +1,59 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from '@/services/auth-context';
+import { SocialService } from '@/services/social.service';
 import { useEffect, useState } from 'react';
 
-const SETTINGS_KEY = 'user_app_settings_v1';
+interface MutedUser {
+    muted_user_id: string;
+    muted_profile: { full_name: string | null; username: string | null } | null;
+}
 
 export function useSettingsPage() {
-    const [isPrivate, setIsPrivateState] = useState(false);
-    const [likesEnabled, setLikesEnabledState] = useState(true);
-    const [followsEnabled, setFollowsEnabledState] = useState(true);
-    const [bookingsEnabled, setBookingsEnabledState] = useState(true);
+    const { user } = useAuth();
+    const userId = user?.id;
+    const [mutedUsers, setMutedUsers] = useState<MutedUser[]>([]);
+    const [mutedUsersLoading, setMutedUsersLoading] = useState(true);
+    const [muteError, setMuteError] = useState('');
+    const [unmuting, setUnmuting] = useState<string | null>(null);
+    const [loadAttempt, setLoadAttempt] = useState(0);
 
     useEffect(() => {
-        const loadSettings = async () => {
+        if (!userId) return;
+        let active = true;
+        const fetchMutedUsers = async () => {
             try {
-                const saved = await AsyncStorage.getItem(SETTINGS_KEY);
-                if (saved) {
-                    const parsed = JSON.parse(saved);
-                    if (parsed.isPrivate !== undefined) setIsPrivateState(parsed.isPrivate);
-                    if (parsed.likesEnabled !== undefined) setLikesEnabledState(parsed.likesEnabled);
-                    if (parsed.followsEnabled !== undefined) setFollowsEnabledState(parsed.followsEnabled);
-                    if (parsed.bookingsEnabled !== undefined) setBookingsEnabledState(parsed.bookingsEnabled);
-                }
-            } catch (e) {
-                console.error('Failed to load settings from storage:', e);
+                const { data, error } = await SocialService.getMutedUsers(userId);
+                if (error) throw error;
+                if (active) setMutedUsers(data || []);
+            } catch {
+                if (active) setMuteError('Could not load muted users.');
+            } finally {
+                if (active) setMutedUsersLoading(false);
             }
         };
+        void fetchMutedUsers();
+        return () => { active = false; };
+    }, [userId, loadAttempt]);
 
-        loadSettings();
-    }, []);
+    const loadMutedUsers = () => {
+        setMuteError('');
+        setMutedUsersLoading(true);
+        setLoadAttempt(previous => previous + 1);
+    };
 
-    const saveSettings = async (updates: Partial<{
-        isPrivate: boolean;
-        likesEnabled: boolean;
-        followsEnabled: boolean;
-        bookingsEnabled: boolean;
-    }>) => {
+    const unmute = async (id: string) => {
+        if (unmuting) return;
+        setUnmuting(id);
+        setMuteError('');
         try {
-            const current = {
-                isPrivate,
-                likesEnabled,
-                followsEnabled,
-                bookingsEnabled,
-                ...updates
-            };
-            await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(current));
-        } catch (e) {
-            console.error('Failed to save settings:', e);
+            const { error } = await SocialService.unmuteUser(id);
+            if (error) throw error;
+            setMutedUsers(previous => previous.filter(item => item.muted_user_id !== id));
+        } catch {
+            setMuteError('Could not unmute this account.');
+        } finally {
+            setUnmuting(null);
         }
     };
 
-    const setIsPrivate = (val: boolean) => {
-        setIsPrivateState(val);
-        saveSettings({ isPrivate: val });
-    };
-
-    const setLikesEnabled = (val: boolean) => {
-        setLikesEnabledState(val);
-        saveSettings({ likesEnabled: val });
-    };
-
-    const setFollowsEnabled = (val: boolean) => {
-        setFollowsEnabledState(val);
-        saveSettings({ followsEnabled: val });
-    };
-
-    const setBookingsEnabled = (val: boolean) => {
-        setBookingsEnabledState(val);
-        saveSettings({ bookingsEnabled: val });
-    };
-
-    return {
-        isPrivate,
-        setIsPrivate,
-        likesEnabled,
-        setLikesEnabled,
-        followsEnabled,
-        setFollowsEnabled,
-        bookingsEnabled,
-        setBookingsEnabled,
-    };
+    return { mutedUsers, muteError, mutedUsersLoading, unmuting, loadMutedUsers, unmute };
 }

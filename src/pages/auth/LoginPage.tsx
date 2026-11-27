@@ -382,7 +382,7 @@ export function LoginPage({ onClose, initialMode }: { onClose?: () => void; init
                                     <TouchableOpacity
                                         style={styles.forgotPassBtn}
                                         activeOpacity={0.7}
-                                        onPress={triggerHaptic}
+                                        onPress={() => router.push('/auth/reset-password')}
                                     >
                                         <Text style={[styles.forgotPassText, { color: secondaryColor }]}>
                                             Forgot password?
@@ -518,7 +518,7 @@ export function LoginPage({ onClose, initialMode }: { onClose?: () => void; init
                                     style={{ opacity: 0.7 }}
                                 />
                                 <Text style={[styles.securityText, { color: secondaryColor }]}>
-                                    End-to-End Encrypted • Official GymSocial Network
+                                    Official GymSocial Network
                                 </Text>
                             </View>
                         </Animated.View>

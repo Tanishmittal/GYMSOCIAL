@@ -1,9 +1,10 @@
+import { PRIVACY_POLICY_URL } from '@/constants/config';
 import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import * as Linking from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import {
@@ -27,7 +28,6 @@ export function NativeLandingPage() {
     const textColor = useThemeColor({}, 'text');
     const secondaryColor = useThemeColor({}, 'secondary');
     const borderColor = useThemeColor({}, 'border');
-    const cardBg = useThemeColor({}, 'card');
 
     return (
         <ThemedView style={styles.container}>
@@ -55,33 +55,10 @@ export function NativeLandingPage() {
 
                     <Animated.View entering={FadeInUp.duration(800).delay(500)}>
                         <ThemedText style={[styles.subhead, { color: secondaryColor }]}>
-                            The first social network built exclusively for fitness enthusiasts.
+                            A community for fitness enthusiasts.
                         </ThemedText>
                     </Animated.View>
 
-                    <Animated.View entering={FadeInUp.duration(800).delay(600)} style={styles.statBox}>
-                        <View style={styles.avatarPile}>
-                            <LinearGradient
-                                colors={['#FF6B6B', '#EE5253']}
-                                style={[styles.pileAvatar, { borderColor: cardBg }]}
-                            >
-                                <ThemedText style={styles.avatarInitial}>A</ThemedText>
-                            </LinearGradient>
-                            <LinearGradient
-                                colors={['#4834D4', '#686DE0']}
-                                style={[styles.pileAvatar, { marginLeft: -12, borderColor: cardBg }]}
-                            >
-                                <ThemedText style={styles.avatarInitial}>M</ThemedText>
-                            </LinearGradient>
-                            <LinearGradient
-                                colors={['#20BF6B', '#0FB9B1']}
-                                style={[styles.pileAvatar, { marginLeft: -12, borderColor: cardBg }]}
-                            >
-                                <ThemedText style={styles.avatarInitial}>K</ThemedText>
-                            </LinearGradient>
-                        </View>
-                        <ThemedText style={[styles.statText, { color: textColor }]}>+420k Members</ThemedText>
-                    </Animated.View>
                 </View>
 
                 {/* Action Area */}
@@ -106,8 +83,8 @@ export function NativeLandingPage() {
                         </ThemedText>
                     </TouchableOpacity>
 
-                    <ThemedText style={[styles.disclaimerText, { color: secondaryColor }]}>
-                        By continuing you agree to our Terms of Service & Privacy Policy
+                    <ThemedText accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_POLICY_URL)} style={[styles.disclaimerText, { color: secondaryColor }]}>
+                        Privacy Policy
                     </ThemedText>
                 </Animated.View>
             </View>
@@ -168,32 +145,6 @@ const styles = StyleSheet.create({
         opacity: 0.85,
         marginBottom: 24,
         maxWidth: 320,
-    },
-    statBox: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        marginBottom: 10,
-    },
-    avatarPile: {
-        flexDirection: 'row',
-    },
-    pileAvatar: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        borderWidth: 2,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    avatarInitial: {
-        color: '#FFFFFF',
-        fontSize: 12,
-        fontWeight: '800',
-    },
-    statText: {
-        fontWeight: '700',
-        fontSize: 14,
     },
     footer: {
         width: '100%',
