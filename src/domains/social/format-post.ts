@@ -42,10 +42,15 @@ export function formatPost(item: any, currentUserId: string | null): Post | null
         mediaType: item.media_type || (item.video_url || (item.image_url && (item.image_url.endsWith('.mp4') || item.image_url.endsWith('.mov'))) ? 'video' : (item.image_url ? 'image' : null)),
         likesCount: item.likes?.[0]?.count || 0,
         commentsCount: item.comments?.[0]?.count || 0,
+        viewsCount: item.views_count ?? 0,
         timeAgo: formatTimeAgo(item.created_at),
         hasLiked: (item.user_has_liked ?? []).some((r: { user_id: string }) => r.user_id === currentUserId),
         hasSaved: (item.user_has_saved ?? []).some((r: { user_id: string }) => r.user_id === currentUserId),
         achievement: item.achievement || null,
         stats: item.stats || [],
+        taggedPeople: Array.isArray(item.tagged_people) ? item.tagged_people.filter(
+            (tag: unknown) => tag && typeof tag === 'object' &&
+                'id' in tag && typeof tag.id === 'string' && 'name' in tag && typeof tag.name === 'string'
+        ) : [],
     };
 }

@@ -1,9 +1,53 @@
 import { formatPost } from '@/domains';
 import { Story } from '@/types';
+import { formatTimeAgo } from '@/utils/date';
 import { supabase } from './client';
 import { StorageService } from './storage.service';
 
 export const SocialService = {
+    async getPostReportStatus(postId: string, reporterId: string) {
+        const { data, error } = await supabase.from('post_reports')
+            .select('post_id')
+            .eq('reporter_id', reporterId)
+            .eq('post_id', postId)
+            .maybeSingle();
+        return { reported: Boolean(data), error };
+    },
+
+    async reportPost(postId: string) {
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        if (!user) return { error: authError || new Error('Sign in to report a post.') };
+        const { error } = await supabase.from('post_reports').insert({ reporter_id: user.id, post_id: postId });
+        return { error: error?.code === '23505' ? null : error };
+    },
+
+    async muteUser(userId: string) {
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        if (!user) return { error: authError || new Error('Sign in to mute a user.') };
+        const { error } = await supabase.from('muted_users').insert({ user_id: user.id, muted_user_id: userId });
+        return { error: error?.code === '23505' ? null : error };
+    },
+
+    async unmuteUser(userId: string) {
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        if (!user) return { error: authError || new Error('Sign in to unmute a user.') };
+        return supabase.from('muted_users').delete().eq('user_id', user.id).eq('muted_user_id', userId);
+    },
+
+    async getMutedUsers(userId: string) {
+        return supabase.from('muted_users')
+            .select('muted_user_id, muted_profile:profiles!muted_users_muted_user_id_fkey(full_name, username)')
+            .eq('user_id', userId)
+            .order('created_at', { ascending: false })
+            .overrideTypes<{ muted_user_id: string; muted_profile: { full_name: string | null; username: string | null } | null }[], { merge: false }>();
+    },
+
+    async getMutedUserIds(userId: string) {
+        const { data, error } = await supabase.from('muted_users').select('muted_user_id').eq('user_id', userId);
+        if (error && error.code !== 'PGRST205' && error.code !== '42P01') return { ids: [], error };
+        return { ids: (data || []).map(row => row.muted_user_id), error: null };
+    },
+
     async getFeed(limit = 10, page = 0) {
         const from = page * limit;
         const to = from + limit - 1;
@@ -12,7 +56,9 @@ export const SocialService = {
         if (authError || !authData.user) return { data: [], error: authError || new Error('Not authenticated') };
         const currentUserId = authData.user.id;
 
-        const { data, error } = await supabase
+        const { ids, error: muteError } = await SocialService.getMutedUserIds(currentUserId);
+        if (muteError) return { error: muteError };
+        const query = supabase
             .from('posts')
             .select(`
                 *,
@@ -24,7 +70,11 @@ export const SocialService = {
                 user_has_saved:saved_posts(user_id)
             `)
             .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
             .range(from, to);
+
+        if (ids.length) query.not('author_id', 'in', `(${ids.join(',')})`);
+        const { data, error } = await query;
 
         if (error) return { error };
 
@@ -33,21 +83,52 @@ export const SocialService = {
             .map((item: any) => formatPost(item, currentUserId))
             .filter((post): post is NonNullable<typeof post> => post !== null);
 
-        return { data: posts, error: null };
+        return { data: posts, error: null, hasMore: (data?.length ?? 0) === limit };
+    },
+
+    async getPost(postId: string) {
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) return { data: null, error: sessionError };
+        const user = session?.user;
+        const query = supabase.from('posts').select(`
+            *,
+            author:profiles!author_id(*),
+            gym:gyms!gym_id(id, name, image_url, config),
+            likes:post_likes(count),
+            comments:post_comments(count),
+            user_has_liked:post_likes(user_id),
+            user_has_saved:saved_posts(user_id)
+        `).eq('id', postId);
+        if (user) {
+            const { ids, error } = await SocialService.getMutedUserIds(user.id);
+            if (error) return { data: null, error };
+            if (ids.length) query.not('author_id', 'in', `(${ids.join(',')})`);
+        }
+        const { data, error } = await query.maybeSingle();
+        return { data: data ? formatPost(data, user?.id ?? null) : null, error };
     },
 
     async getStories() {
-        // Log start of fetch for debugging
-        const { data, error } = await supabase
+        const { data: { session } } = await supabase.auth.getSession();
+        const query = supabase
             .from('stories')
             .select(`
                 id,
+                user_id,
                 created_at,
                 image_url,
+                views_count,
                 user:profiles!user_id(id, username, full_name, avatar_url)
             `)
             .gt('expires_at', new Date().toISOString())
             .order('created_at', { ascending: false });
+
+        if (session) {
+            const { ids, error } = await SocialService.getMutedUserIds(session.user.id);
+            if (error) return { error };
+            if (ids.length) query.not('user_id', 'in', `(${ids.join(',')})`);
+        }
+        const { data, error } = await query;
 
         if (error) {
             console.error('DATABASE ERROR FETCHING STORIES:', error);
@@ -60,7 +141,7 @@ export const SocialService = {
 
         const stories: Story[] = (data || []).map((story: any) => ({
             id: story.id,
-            userId: story.user?.id,
+            userId: story.user_id,
             user: {
                 id: story.user?.id,
                 name: story.user?.full_name || story.user?.username || 'User',
@@ -68,9 +149,9 @@ export const SocialService = {
                 username: story.user?.username,
             },
             imageUrl: story.image_url,
-            // Calculate timeAgo simplified for now
-            timeAgo: '1h',
+            timeAgo: formatTimeAgo(story.created_at),
             isSeen: false,
+            viewsCount: story.views_count ?? 0,
         }));
 
         return { data: stories, error: null };
@@ -309,7 +390,7 @@ export const SocialService = {
         }
     },
 
-    async createPost(content: string, imageUrl?: string, stats?: any[], location?: string, gymId?: string) {
+    async createPost(content: string, imageUrl?: string, stats?: any[], location?: string, gymId?: string, taggedIds: string[] = []) {
         const trimmedContent = content?.trim() || '';
         const trimmedImageUrl = imageUrl?.trim() || '';
 
@@ -333,6 +414,19 @@ export const SocialService = {
             }
         }
 
+        const ids = [...new Set(taggedIds)].filter(id => id !== user.id);
+        if (ids.length > 10) return { data: null, error: new Error('You can tag up to 10 people.') };
+
+        let tags: { id: string; name: string }[] = [];
+        if (ids.length) {
+            const { data: people, error } = await supabase.from('profiles')
+                .select('id, full_name, username')
+                .in('id', ids);
+            if (error) return { data: null, error };
+            if (people.length !== ids.length) return { data: null, error: new Error('A tagged profile is unavailable.') };
+            tags = people.map(person => ({ id: person.id, name: person.username ? `@${person.username}` : person.full_name || 'User' }));
+        }
+
         const { data, error } = await supabase
             .from('posts')
             .insert({
@@ -341,7 +435,8 @@ export const SocialService = {
                 image_url: trimmedImageUrl,
                 location: location?.trim() || '',
                 stats: stats || null,
-                gym_id: gymId || null
+                gym_id: gymId || null,
+                ...(tags.length ? { tagged_people: tags } : {}),
             })
             .select()
             .single();
@@ -458,5 +553,31 @@ export const SocialService = {
             .filter((post): post is NonNullable<typeof post> => post !== null);
 
         return { data: posts, error: null };
-    }
+    },
+
+    async recordPostView(postId: string) {
+        if (!postId) return { viewsCount: 0, error: null };
+        try {
+            const { data, error } = await supabase.rpc('record_post_view', {
+                p_post_id: postId,
+            });
+            if (error) return { viewsCount: 0, error };
+            return { viewsCount: (data as number) ?? 0, error: null };
+        } catch (err: any) {
+            return { viewsCount: 0, error: err };
+        }
+    },
+
+    async recordStoryView(storyId: string) {
+        if (!storyId) return { viewsCount: 0, error: null };
+        try {
+            const { data, error } = await supabase.rpc('record_story_view', {
+                p_story_id: storyId,
+            });
+            if (error) return { viewsCount: 0, error };
+            return { viewsCount: (data as number) ?? 0, error: null };
+        } catch (err: any) {
+            return { viewsCount: 0, error: err };
+        }
+    },
 };

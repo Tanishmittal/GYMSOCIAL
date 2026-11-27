@@ -1,10 +1,9 @@
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export interface ScreenHeaderAction {
@@ -20,6 +19,7 @@ interface ScreenHeaderProps {
     leftAction?: 'back' | 'close' | ScreenHeaderAction;
     rightActions?: ScreenHeaderAction[];
     ignoreSafeArea?: boolean;
+    rightAccessory?: React.ReactNode;
 }
 
 export function ScreenHeader({
@@ -27,6 +27,7 @@ export function ScreenHeader({
     leftAction = 'back',
     rightActions = [],
     ignoreSafeArea = false,
+    rightAccessory,
 }: ScreenHeaderProps) {
 
     const router = useRouter();
@@ -37,14 +38,7 @@ export function ScreenHeader({
     const accentColor = useThemeColor({}, 'accent');
     const insets = useSafeAreaInsets();
 
-    const triggerHaptic = () => {
-        if (Platform.OS !== 'web') {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-        }
-    };
-
     const handleBack = () => {
-        triggerHaptic();
         if (router.canGoBack()) {
             router.back();
         } else {
@@ -85,7 +79,6 @@ export function ScreenHeader({
                     style={styles.leftBtn}
                     hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                     onPress={() => {
-                        triggerHaptic();
                         leftAction.onPress();
                     }}
                     accessibilityLabel={leftAction.accessibilityLabel || leftAction.label || 'Action'}
@@ -113,7 +106,6 @@ export function ScreenHeader({
                                 style={[styles.primaryBtn, { backgroundColor: accentColor }]}
                                 hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                                 onPress={() => {
-                                    triggerHaptic();
                                     action.onPress();
                                 }}
                                 accessibilityLabel={action.accessibilityLabel || action.label || 'Primary action'}
@@ -129,7 +121,6 @@ export function ScreenHeader({
                             style={styles.iconBtn}
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                             onPress={() => {
-                                triggerHaptic();
                                 action.onPress();
                             }}
                             accessibilityLabel={action.accessibilityLabel || action.label || 'Action'}
@@ -157,7 +148,7 @@ export function ScreenHeader({
             <View style={styles.header}>
                 <View style={styles.sideSection}>{renderLeft()}</View>
                 <ThemedText style={styles.title} numberOfLines={1}>{title}</ThemedText>
-                <View style={styles.sideSection}>{renderRight()}</View>
+                <View style={styles.sideSection}>{rightAccessory ?? renderRight()}</View>
             </View>
         </View>
     );

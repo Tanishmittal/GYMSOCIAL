@@ -41,3 +41,51 @@ export function formatTimeAgo(
 export function getTimestamp(date: string | Date): number {
     return new Date(date).getTime();
 }
+
+/**
+ * Formats a timestamp into a time string (e.g. "10:45 AM")
+ */
+export function formatMessageTime(date: string | Date): string {
+    const d = new Date(date);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+/**
+ * Formats a timestamp into a grouping header (e.g. "Today", "Yesterday", "Monday", "Oct 12")
+ */
+export function formatMessageDateDivider(date: string | Date): string {
+    const d = new Date(date);
+    if (isNaN(d.getTime())) return '';
+    const now = new Date();
+
+    if (
+        d.getDate() === now.getDate() &&
+        d.getMonth() === now.getMonth() &&
+        d.getFullYear() === now.getFullYear()
+    ) {
+        return 'Today';
+    }
+
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    if (
+        d.getDate() === yesterday.getDate() &&
+        d.getMonth() === yesterday.getMonth() &&
+        d.getFullYear() === yesterday.getFullYear()
+    ) {
+        return 'Yesterday';
+    }
+
+    const diffDays = Math.floor((now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24));
+    if (diffDays >= 0 && diffDays < 7) {
+        return d.toLocaleDateString([], { weekday: 'long' });
+    }
+
+    return d.toLocaleDateString([], {
+        month: 'short',
+        day: 'numeric',
+        year: d.getFullYear() !== now.getFullYear() ? 'numeric' : undefined,
+    });
+}
+

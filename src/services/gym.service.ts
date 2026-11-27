@@ -128,6 +128,14 @@ export const GymService = {
         return { data: data || [], error };
     },
 
+    async listManagedGymSummaries(ownerId: string, signal: AbortSignal) {
+        return supabase.from('gyms')
+            .select('id, name, image_url, config')
+            .eq('owner_id', ownerId)
+            .order('created_at', { ascending: false })
+            .abortSignal(signal);
+    },
+
     async createGym(formData: GymFormData) {
         // Get current user for owner_id
         const { data: { user } } = await supabase.auth.getUser();
@@ -453,16 +461,26 @@ export const GymService = {
         return { isFollowing: !!data };
     },
 
-    async getFollowerCount(gymId: string) {
-        const { count, error } = await supabase
+    async getFollowerCount(gymId: string, signal?: AbortSignal) {
+        const query = supabase
             .from('gym_followers')
             .select('*', { count: 'exact', head: true })
             .eq('gym_id', gymId);
+        const { count, error } = await (signal ? query.abortSignal(signal) : query);
 
         return { count: count || 0, error };
     },
 
     // ========== MEMBERSHIP METHODS ==========
+    async getActiveMemberCount(gymId: string, signal?: AbortSignal) {
+        const query = supabase.from('gym_members')
+            .select('id', { count: 'exact', head: true })
+            .eq('gym_id', gymId)
+            .eq('status', 'active')
+            .eq('role', 'member');
+        return signal ? query.abortSignal(signal) : query;
+    },
+
     async requestToJoin(gymId: string) {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return { error: new Error('User not authenticated') };
@@ -526,6 +544,14 @@ export const GymService = {
         return { data: data || [], error };
     },
 
+    async getPendingRequestCount(gymId: string, signal?: AbortSignal) {
+        const query = supabase.from('gym_members')
+            .select('id', { count: 'exact', head: true })
+            .eq('gym_id', gymId)
+            .eq('status', 'pending');
+        return signal ? query.abortSignal(signal) : query;
+    },
+
     async approveMember(membershipId: string) {
         const { error } = await supabase
             .from('gym_members')
@@ -545,12 +571,14 @@ export const GymService = {
     },
 
     async removeMember(membershipId: string) {
-        const { error } = await supabase
+        const { data, error } = await supabase
             .from('gym_members')
             .delete()
-            .eq('id', membershipId);
+            .eq('id', membershipId)
+            .select('id')
+            .maybeSingle();
 
-        return { error };
+        return { error: error ?? (data ? null : new Error('Membership could not be removed.')) };
     },
 
     // ========== OWNERSHIP CHECK ==========

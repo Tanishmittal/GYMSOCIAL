@@ -2,7 +2,6 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import * as Haptics from 'expo-haptics';
 import { useNavigation, useRouter } from 'expo-router';
 import { Platform, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -49,10 +48,6 @@ export function TabBar(props: any) {
                     const isFocused = state.routes[state.index]?.key === route.key;
 
                     const onPress = () => {
-                        if (Platform.OS !== 'web') {
-                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
-                        }
-
                         let defaultPrevented = false;
                         if (navigation?.emit) {
                             const event = navigation.emit({

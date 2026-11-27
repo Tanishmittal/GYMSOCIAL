@@ -75,6 +75,11 @@ export interface Workout {
     category: string;
 }
 
+export interface PostPersonTag {
+    id: string;
+    name: string;
+}
+
 export interface Post {
     id: string;
     userId: string;
@@ -96,12 +101,14 @@ export interface Post {
     content: string;
     likesCount: number;
     commentsCount: number;
+    viewsCount?: number;
     hasLiked?: boolean;
     hasSaved?: boolean;
     timeAgo: string;
     location?: string;
     stats?: { label: string; value: string; type: string }[];
     achievement?: string;
+    taggedPeople?: PostPersonTag[];
 }
 
 export interface GymProfile extends Gym {
@@ -165,6 +172,7 @@ export interface Story {
     imageUrl: string;
     timeAgo: string;
     isSeen: boolean;
+    viewsCount?: number;
 }
 
 export interface WorkoutSession {

@@ -1,7 +1,47 @@
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './client';
 
+let recoveryUserId: string | undefined;
+
+supabase.auth.onAuthStateChange((event, session) => {
+    if (event === 'PASSWORD_RECOVERY') recoveryUserId = session?.user.id;
+    if (!session || (recoveryUserId && session.user.id !== recoveryUserId)) recoveryUserId = undefined;
+});
+
 export const AuthService = {
+    async requestPasswordReset(email: string, redirectTo: string) {
+        return supabase.auth.resetPasswordForEmail(email, { redirectTo });
+    },
+
+    async openPasswordRecovery(url: string | null) {
+        const fragment = url?.split('#')[1];
+        if (fragment) {
+            const params = new URLSearchParams(fragment);
+            const accessToken = params.get('access_token');
+            const refreshToken = params.get('refresh_token');
+            if (params.get('type') === 'recovery' && accessToken && refreshToken) {
+                const { data, error } = await supabase.auth.setSession({
+                    access_token: accessToken,
+                    refresh_token: refreshToken,
+                });
+                if (error) return false;
+                recoveryUserId = data.session?.user.id;
+            }
+        }
+        const { data } = await supabase.auth.getSession();
+        return Boolean(recoveryUserId && data.session?.user.id === recoveryUserId);
+    },
+
+    async updateRecoveredPassword(password: string) {
+        const { data } = await supabase.auth.getSession();
+        if (!recoveryUserId || data.session?.user.id !== recoveryUserId) {
+            return { error: new Error('Request a new password reset link and try again.') };
+        }
+        const { error } = await supabase.auth.updateUser({ password });
+        if (!error) recoveryUserId = undefined;
+        return { error };
+    },
+
     async signOut() {
         const { error } = await supabase.auth.signOut();
         return { error };

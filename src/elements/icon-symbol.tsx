@@ -1,3 +1,4 @@
+import Feather from '@expo/vector-icons/Feather';
 import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
@@ -9,7 +10,8 @@ import { OpaqueColorValue, type StyleProp, type TextStyle } from 'react-native';
 type IconMappingItem =
   | { family: 'MaterialIcons'; name: ComponentProps<typeof MaterialIcons>['name'] }
   | { family: 'FontAwesome6'; name: ComponentProps<typeof FontAwesome6>['name'] }
-  | { family: 'Ionicons'; name: ComponentProps<typeof Ionicons>['name'] };
+  | { family: 'Ionicons'; name: ComponentProps<typeof Ionicons>['name'] }
+  | { family: 'Feather'; name: ComponentProps<typeof Feather>['name'] };
 
 export type IconSymbolName = keyof typeof MAPPING;
 
@@ -20,6 +22,8 @@ const MAPPING = {
   'chevron.right': { family: 'Ionicons', name: 'chevron-forward' },
   'chevron.left': { family: 'Ionicons', name: 'chevron-back' },
   'plus.fill': { family: 'Ionicons', name: 'add' },
+  'plus.app': { family: 'Feather', name: 'plus-square' },
+  'plus.square': { family: 'Feather', name: 'plus-square' },
   'trophy.fill': { family: 'Ionicons', name: 'trophy-outline' },
   'search': { family: 'Ionicons', name: 'search-outline' },
   'bell.fill': { family: 'Ionicons', name: 'notifications-outline' },
@@ -155,6 +159,8 @@ export function IconSymbol({
   switch (icon.family) {
     case 'Ionicons':
       return <Ionicons color={color} size={size} name={icon.name} style={style} />;
+    case 'Feather':
+      return <Feather color={color} size={size} name={icon.name} style={style} />;
     case 'FontAwesome6':
       return <FontAwesome6 color={color} size={size} name={icon.name} style={style} />;
     case 'MaterialIcons':

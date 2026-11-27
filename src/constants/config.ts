@@ -2,6 +2,8 @@
  * Shared configuration and static selection lists
  */
 
+export const PRIVACY_POLICY_URL = 'https://www.gymsocial.in/privacy-policy.html';
+
 export const AMENITIES_LIST = [
     'Sauna', 'Pool', 'WiFi', 'Parking', 'Showers', 'Lockers',
     'Smoothie Bar', 'Towel Service', 'Steam Room', 'Cold Plunge',

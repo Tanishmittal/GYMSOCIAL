@@ -32,7 +32,8 @@ export const LABELS = {
     },
     DISCOVER: {
         SEARCH_PLACEHOLDER: 'Search gyms, trainers, or workouts...',
-        TRENDING_NEAR_YOU: 'Gyms Near You',
+        TOP_RATED_GYMS: 'Top-Rated Gyms',
+        NEARBY_GYMS: 'Gyms Near You',
         FEATURED_TRAINERS: 'Featured Trainers',
         PEOPLE_TO_FOLLOW: 'People to Follow',
         POPULAR_WORKOUTS: 'Popular Workouts',

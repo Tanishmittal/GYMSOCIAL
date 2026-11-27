@@ -151,6 +151,20 @@ export const ProfileService = {
         return { data, error };
     },
 
+    async getSuggestedTagPeople(userId: string) {
+        const { data, error } = await supabase.from('followers')
+            .select('following:profiles!following_id(id, full_name, username, avatar_url)')
+            .eq('follower_id', userId)
+            .order('following_id')
+            .limit(8);
+        return {
+            error,
+            data: (data ?? []).flatMap(row => row.following ? [row.following] : []) as unknown as {
+                id: string; full_name: string | null; username: string | null; avatar_url: string | null;
+            }[],
+        };
+    },
+
     async searchUsers(query: string, currentUserId?: string, limit = 20) {
         if (!query.trim()) return { data: [], error: null };
         const clean = query.replace(/^@/, '').trim();
