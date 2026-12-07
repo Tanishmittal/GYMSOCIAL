@@ -6,7 +6,7 @@ import { AppShell } from '@/layouts/AppShell';
 import { AddMealModal } from '@/widgets/nutrition/add-meal-modal';
 import { useRouter } from 'expo-router';
 import React, { useMemo } from 'react';
-import { Modal, Pressable, ScrollView, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActivityLogWidget } from './_widgets/activity-log-widget';
 import { CommandBar } from './_widgets/command-bar';
@@ -125,7 +125,15 @@ export function MyFitnessPage() {
     const completedGoals = React.useMemo(() => (goals || []).filter((g: any) => g.is_completed), [goals]);
     const displayedGoals = goalTab === 'active' ? activeGoals : completedGoals;
 
-    if (!isProfileComplete && !loading) {
+    if (isProfileComplete === null || (loading && !profile)) {
+        return (
+            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: bgColor }}>
+                <ActivityIndicator size="large" color={primaryColor} />
+            </View>
+        );
+    }
+
+    if (!isProfileComplete) {
         return <MyFitnessSetup userId={user?.id || ''} onComplete={loadDashboardData} />;
     }
 
@@ -168,7 +176,6 @@ export function MyFitnessPage() {
 
                     {/* 2. ZERO-SCROLL 6 BUTTONS COMMAND GRID (3 in Row 1, 3 in Row 2) */}
                     <CommandBar
-                        onAddWater={incrementWater}
                         onNewMeal={() => setAddMealModalVisible(true)}
                         onStartWorkout={() => {
                             setPrefilledWorkout(null);
@@ -184,14 +191,26 @@ export function MyFitnessPage() {
                     <BentoBox
                         title="ACTIVE ROUTINE"
                         action={
-                            <TouchableOpacity
-                                style={styles.changeSplitBtn}
-                                onPress={() => setSelectSplitModalVisible(true)}
-                                activeOpacity={0.7}
-                            >
-                                <IconSymbol name="sparkles" size={13} color={primaryColor} />
-                                <ThemedText style={[styles.changeSplitBtnText, { color: primaryColor }]}>Manage</ThemedText>
-                            </TouchableOpacity>
+                            <View style={styles.routineActionsRow}>
+                                <TouchableOpacity
+                                    style={styles.refreshSplitBtn}
+                                    onPress={() => setWeeklySplitVersion((v) => v + 1)}
+                                    activeOpacity={0.7}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Refresh active routine exercises"
+                                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                >
+                                    <IconSymbol name="arrow.clockwise" size={14} color={primaryColor} />
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    style={styles.changeSplitBtn}
+                                    onPress={() => setSelectSplitModalVisible(true)}
+                                    activeOpacity={0.7}
+                                >
+                                    <IconSymbol name="sparkles" size={13} color={primaryColor} />
+                                    <ThemedText style={[styles.changeSplitBtnText, { color: primaryColor }]}>Manage</ThemedText>
+                                </TouchableOpacity>
+                            </View>
                         }
                     >
                         <WeeklySplit
@@ -568,6 +587,19 @@ const styles = StyleSheet.create({
     modalTitle: {
         fontSize: 17,
         fontWeight: '700',
+    },
+    routineActionsRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    refreshSplitBtn: {
+        width: 28,
+        height: 28,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: 'rgba(127, 86, 217, 0.1)',
     },
     changeSplitBtn: {
         flexDirection: 'row',

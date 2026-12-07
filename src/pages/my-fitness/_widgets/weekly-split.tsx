@@ -12,6 +12,7 @@ import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
     ActivityIndicator,
+    ScrollView,
     StyleSheet,
     TouchableOpacity,
     useColorScheme,
@@ -20,7 +21,7 @@ import {
 
 export const ACTIVE_SPLIT_STORAGE_KEY = '@gymsocial_active_split_routine';
 
-function getExerciseGifByName(name: string): string | undefined {
+function findCatalogExerciseByName(name: string): any | undefined {
     if (!name) return undefined;
     const clean = name.replace(/\s*\(\d+x[^)]+\)/gi, '').trim().toLowerCase();
     let match = (exerciseCatalog as any[]).find((e) => {
@@ -48,7 +49,16 @@ function getExerciseGifByName(name: string): string | undefined {
         }
     }
 
-    return match?.gifUrl || match?.mediaUrl || match?.gif_url || match?.media_url;
+    return match;
+}
+
+function getExerciseMediaByName(name: string): { gifUrl?: string; posterUrl?: string } {
+    const match = findCatalogExerciseByName(name);
+    if (!match) return {};
+    return {
+        gifUrl: match.gifUrl || match.mediaUrl || match.gif_url || match.media_url,
+        posterUrl: match.posterUrl || match.mediaUrl,
+    };
 }
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -76,6 +86,7 @@ export function WeeklySplit({ userId, onLogWorkoutDay, onSelectExerciseDetail }:
 
     const [activeDay, setActiveDay] = useState<number>(todayIndex);
     const [schedule, setSchedule] = useState<any[]>([]);
+    const [routineName, setRoutineName] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
 
     const router = useRouter();
@@ -99,6 +110,7 @@ export function WeeklySplit({ userId, onLogWorkoutDay, onSelectExerciseDetail }:
             }
 
             if (routine) {
+                setRoutineName(routine.name || null);
                 const hasDays = routine.structure?.days && routine.structure.days.length > 0;
                 if (hasDays) {
                     const mappedDays = routine.structure.days.map((dayConfig: any, idx: number) => {
@@ -118,12 +130,23 @@ export function WeeklySplit({ userId, onLogWorkoutDay, onSelectExerciseDetail }:
                         });
                         const exObjects = detailsList.map((re: any) => {
                             const exName = re.exercise?.name || re.exercise_name || 'Exercise';
-                            const resolvedGif = re.exercise?.gif_url || re.exercise?.media_url || re.gif_url || re.media_url || getExerciseGifByName(exName);
+                            const catalogMedia = getExerciseMediaByName(exName);
+                            const resolvedGif =
+                                re.exercise?.gif_url ||
+                                re.exercise?.media_url ||
+                                re.gif_url ||
+                                re.media_url ||
+                                catalogMedia.gifUrl;
+                            const resolvedPoster =
+                                re.exercise?.poster_url ||
+                                re.poster_url ||
+                                catalogMedia.posterUrl;
                             return {
                                 name: exName,
                                 target_sets: re.target_sets || 3,
                                 target_reps: re.target_reps || '10',
                                 gif_url: resolvedGif,
+                                poster_url: resolvedPoster,
                             };
                         });
 
@@ -163,6 +186,7 @@ export function WeeklySplit({ userId, onLogWorkoutDay, onSelectExerciseDetail }:
             }
 
             // 2. Fallback to weekly schedule table or default
+            setRoutineName(null);
             if (userId) {
                 const { data } = await FitnessService.getWeeklySchedule(userId);
                 if (data && data.length > 0) {
@@ -173,6 +197,7 @@ export function WeeklySplit({ userId, onLogWorkoutDay, onSelectExerciseDetail }:
             }
             setSchedule(DEFAULT_SCHEDULE);
         } catch {
+            setRoutineName(null);
             setSchedule(DEFAULT_SCHEDULE);
         } finally {
             setLoading(false);
@@ -205,6 +230,12 @@ export function WeeklySplit({ userId, onLogWorkoutDay, onSelectExerciseDetail }:
 
     return (
         <View style={styles.container}>
+            {routineName ? (
+                <ThemedText style={styles.routineNameText} numberOfLines={1}>
+                    {routineName}
+                </ThemedText>
+            ) : null}
+
             {/* Dynamic Day Strip (Only renders days actually present in routine schedule) */}
             <View style={styles.daysRow}>
                 {schedule.map((dayData, index) => {
@@ -282,24 +313,33 @@ export function WeeklySplit({ userId, onLogWorkoutDay, onSelectExerciseDetail }:
                     </View>
 
                     {/* Inline Exercises List with GIF Thumbnails & Clickable Details */}
-                    <View style={styles.exerciseList}>
+                    <ScrollView
+                        style={styles.exerciseScroll}
+                        contentContainerStyle={styles.exerciseList}
+                        nestedScrollEnabled
+                        showsVerticalScrollIndicator
+                    >
                         {(() => {
                             const displayExObjects = (currentDayData.ex_objects && currentDayData.ex_objects.length > 0)
                                 ? currentDayData.ex_objects
                                 : (currentDayData.ex_details || []).map((detailStr: string) => {
                                     const cleanName = detailStr.replace(/\s*\(\d+x[^)]+\)/gi, '').trim();
                                     const setsRepsMatch = detailStr.match(/\((\d+)x([^)]+)\)/);
+                                    const catalogMedia = getExerciseMediaByName(cleanName);
                                     return {
                                         name: cleanName,
                                         target_sets: setsRepsMatch ? parseInt(setsRepsMatch[1], 10) : 3,
                                         target_reps: setsRepsMatch ? setsRepsMatch[2] : '10',
-                                        gif_url: getExerciseGifByName(cleanName),
+                                        gif_url: catalogMedia.gifUrl,
+                                        poster_url: catalogMedia.posterUrl,
                                     };
                                 });
 
                             if (displayExObjects.length > 0 && !isRest) {
                                 return displayExObjects.map((exItem: any, i: number) => {
-                                    const gif = exItem.gif_url || getExerciseGifByName(exItem.name);
+                                    const catalogMedia = getExerciseMediaByName(exItem.name);
+                                    const gif = exItem.gif_url || catalogMedia.gifUrl;
+                                    const poster = exItem.poster_url || catalogMedia.posterUrl;
                                     return (
                                         <TouchableOpacity
                                             key={i}
@@ -307,10 +347,11 @@ export function WeeklySplit({ userId, onLogWorkoutDay, onSelectExerciseDetail }:
                                             style={[styles.exerciseCardItem, { backgroundColor: isDark ? '#222225' : '#FFFFFF', borderColor }]}
                                             onPress={() => onSelectExerciseDetail && onSelectExerciseDetail(exItem.name)}
                                         >
-                                            {gif ? (
+                                            {gif || poster ? (
                                                 <View style={styles.thumbnailWrapper}>
                                                     <ExerciseMedia
-                                                        uri={gif}
+                                                        uri={gif || poster}
+                                                        posterUri={poster}
                                                         style={styles.thumbnail}
                                                         contentFit="cover"
                                                     />
@@ -342,7 +383,7 @@ export function WeeklySplit({ userId, onLogWorkoutDay, onSelectExerciseDetail }:
                                 </ThemedText>
                             );
                         })()}
-                    </View>
+                    </ScrollView>
 
                     {/* Inline "Log Workout" Action */}
                     {!isRest && (
@@ -374,6 +415,11 @@ const styles = StyleSheet.create({
     container: {
         width: '100%',
         gap: 12,
+    },
+    routineNameText: {
+        fontSize: 15,
+        fontWeight: '800',
+        letterSpacing: -0.2,
     },
     loadingContainer: {
         height: 120,
@@ -412,8 +458,6 @@ const styles = StyleSheet.create({
         padding: 14,
         borderWidth: 1,
         gap: 12,
-        maxHeight: 350,
-        overflow: 'scroll',
     },
     cardHeader: {
         flexDirection: 'row',
@@ -449,6 +493,9 @@ const styles = StyleSheet.create({
         borderRadius: 18,
         alignItems: 'center',
         justifyContent: 'center',
+    },
+    exerciseScroll: {
+        maxHeight: 240,
     },
     exerciseList: {
         gap: 8,

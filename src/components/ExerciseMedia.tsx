@@ -1,8 +1,11 @@
-import React, { useState } from 'react';
+import { useEvent } from 'expo';
+import React, { useEffect, useState } from 'react';
 import { View, StyleSheet, StyleProp, ViewStyle, Platform } from 'react-native';
 import { Image, ImageContentFit } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { IconSymbol } from '@/elements/icon-symbol';
+import { ThemedText } from '@/elements/themed-text';
+import { resolveExerciseVideoUri } from '@/utils/exercise-video.util';
 
 interface ExerciseMediaProps {
     uri?: string | null;
@@ -15,11 +18,12 @@ interface ExerciseMediaProps {
     muted?: boolean;
     fallbackIconColor?: string;
     fallbackBgColor?: string;
+    showVideoError?: boolean;
 }
 
 export function isVideoUrl(url?: string | null): boolean {
     if (!url) return false;
-    const lower = url.toLowerCase();
+    const lower = url.toLowerCase().split(/[?#]/, 1)[0];
     return lower.endsWith('.mp4') || lower.endsWith('.webm') || lower.endsWith('.mov') || lower.includes('video-preview');
 }
 
@@ -29,32 +33,52 @@ function NativeExerciseVideo({
     autoplay,
     loop,
     muted,
+    posterUri,
+    onError,
 }: {
     uri: string;
     contentFit?: ImageContentFit;
     autoplay: boolean;
     loop: boolean;
     muted: boolean;
+    posterUri?: string | null;
+    onError?: () => void;
 }) {
+    const [hasFrame, setHasFrame] = useState(false);
     const player = useVideoPlayer(uri, (p) => {
         p.loop = loop;
         p.muted = muted;
+        if (muted) {
+            p.audioMixingMode = 'mixWithOthers';
+        }
         if (autoplay) {
             p.play();
         }
     });
 
+    const { status } = useEvent(player, 'statusChange', { status: player.status });
+    useEffect(() => {
+        if (status === 'error') onError?.();
+    }, [status, onError]);
+
     return (
-        <VideoView
-            player={player}
-            style={StyleSheet.absoluteFill}
-            contentFit={contentFit === 'contain' ? 'contain' : 'cover'}
-            nativeControls={false}
-        />
+        <>
+            <VideoView
+                player={player}
+                style={StyleSheet.absoluteFill}
+                contentFit={contentFit === 'contain' ? 'contain' : 'cover'}
+                nativeControls={false}
+                surfaceType={Platform.OS === 'android' ? 'textureView' : undefined}
+                onFirstFrameRender={() => setHasFrame(true)}
+            />
+            {!hasFrame && posterUri ? (
+                <Image source={{ uri: posterUri }} style={StyleSheet.absoluteFill} contentFit={contentFit} />
+            ) : null}
+        </>
     );
 }
 
-export const ExerciseMedia: React.FC<ExerciseMediaProps> = ({
+function ExerciseMediaContent({
     uri,
     posterUri,
     style,
@@ -65,26 +89,36 @@ export const ExerciseMedia: React.FC<ExerciseMediaProps> = ({
     muted = true,
     fallbackIconColor = '#00E676',
     fallbackBgColor = 'rgba(0, 230, 118, 0.12)',
-}) => {
+    showVideoError = false,
+}: ExerciseMediaProps) {
     const [hasError, setHasError] = useState(false);
+    const [hasImageError, setHasImageError] = useState(false);
 
     const isVideo = isVideoUrl(uri);
-    const finalPoster = posterUri || (isVideo ? undefined : uri);
+    const videoError = showVideoError && isVideo && hasError ? (
+        <ThemedText style={styles.videoError} accessibilityLiveRegion="polite">
+            Video unavailable
+        </ThemedText>
+    ) : null;
+    const finalPoster = posterUri && !isVideoUrl(posterUri) ? posterUri : undefined;
+    const imageUri = isVideo || hasError ? finalPoster : uri || finalPoster;
 
-    if ((!uri && !finalPoster) || hasError) {
+    if ((!uri && !finalPoster) || hasImageError || (hasError && !finalPoster)) {
         return (
             <View style={[styles.fallbackContainer, style, { backgroundColor: fallbackBgColor }]}>
                 <IconSymbol name="dumbbell.fill" size={20} color={fallbackIconColor} />
+                {videoError}
             </View>
         );
     }
 
-    if (isVideo && uri) {
+    if (isVideo && uri && !hasError) {
+        const videoUri = resolveExerciseVideoUri(uri, __DEV__);
         if (Platform.OS === 'web') {
             return (
                 <View style={[styles.container, style]}>
                     <video
-                        src={uri}
+                        src={videoUri}
                         poster={finalPoster || undefined}
                         autoPlay={autoplay}
                         loop={loop}
@@ -108,17 +142,18 @@ export const ExerciseMedia: React.FC<ExerciseMediaProps> = ({
         return (
             <View style={[styles.container, style]}>
                 <NativeExerciseVideo
-                    uri={uri}
+                    uri={videoUri}
                     contentFit={contentFit}
                     autoplay={autoplay}
                     loop={loop}
                     muted={muted}
+                    posterUri={finalPoster}
+                    onError={() => setHasError(true)}
                 />
             </View>
         );
     }
 
-    const imageUri = uri || finalPoster;
     return (
         <View style={[styles.container, style]}>
             <Image
@@ -126,11 +161,19 @@ export const ExerciseMedia: React.FC<ExerciseMediaProps> = ({
                 style={StyleSheet.absoluteFill}
                 contentFit={contentFit}
                 transition={200}
-                onError={() => setHasError(true)}
+                onError={() => {
+                    if (!hasError && finalPoster && imageUri !== finalPoster) setHasError(true);
+                    else setHasImageError(true);
+                }}
             />
+            {videoError}
         </View>
     );
-};
+}
+
+export function ExerciseMedia(props: ExerciseMediaProps) {
+    return <ExerciseMediaContent key={JSON.stringify([props.uri, props.posterUri])} {...props} />;
+}
 
 const styles = StyleSheet.create({
     container: {
@@ -141,6 +184,19 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
         overflow: 'hidden',
+    },
+    videoError: {
+        position: 'absolute',
+        bottom: 10,
+        alignSelf: 'center',
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 8,
+        overflow: 'hidden',
+        backgroundColor: '#1B1B1B',
+        color: '#FFFFFF',
+        fontSize: 12,
+        lineHeight: 16,
     },
 });
 

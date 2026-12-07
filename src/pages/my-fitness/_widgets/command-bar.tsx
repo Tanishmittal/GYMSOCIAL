@@ -5,7 +5,6 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 interface CommandBarProps {
-    onAddWater: () => void;
     onNewMeal: () => void;
     onStartWorkout: () => void;
     onCreateRoutine: () => void;
@@ -15,7 +14,6 @@ interface CommandBarProps {
 }
 
 export function CommandBar({
-    onAddWater,
     onNewMeal,
     onStartWorkout,
     onCreateRoutine,

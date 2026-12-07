@@ -29,13 +29,13 @@ export interface NutritionStats {
 }
 
 export function useMyFitnessPage() {
-    const { user } = useAuth();
+    const { user, loading: authLoading } = useAuth();
     const [readiness, setReadiness] = useState(100);
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
     const [nutritionStats, setNutritionStats] = useState<NutritionStats>({ calories: 0, protein: 0, carbs: 0, fats: 0, water: 0 });
     const [fatigue, setFatigue] = useState<FatigueData[]>([]);
     const [goals, setGoals] = useState<UserGoal[]>([]);
-    const [isProfileComplete, setIsProfileComplete] = useState(true);
+    const [isProfileComplete, setIsProfileComplete] = useState<boolean | null>(null);
     const [calorieTarget, setCalorieTarget] = useState(2000); // Default
     const [macroTargets, setMacroTargets] = useState({ protein: 150, carbs: 200, fats: 60 });
     const [profile, setProfile] = useState<any>(null);
@@ -82,6 +82,8 @@ export function useMyFitnessPage() {
                         fats: suggestions.fats
                     });
                 }
+            } else {
+                setIsProfileComplete(false);
             }
 
             if (nutritionRes.data) {
@@ -146,8 +148,14 @@ export function useMyFitnessPage() {
     };
 
     useEffect(() => {
+        if (authLoading) return;
+        if (!user) {
+            setIsProfileComplete(false);
+            setLoading(false);
+            return;
+        }
         loadDashboardData();
-    }, [user]);
+    }, [user, authLoading]);
 
     return {
         user,

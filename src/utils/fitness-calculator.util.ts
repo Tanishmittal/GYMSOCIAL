@@ -58,7 +58,9 @@ export const FitnessCalculator = {
      * Suggest Calories and Macros based on TDEE and Goal
      */
     suggestMacros(tdee: number, goal: FitnessGoal, weightKg: number): MacroSuggestions {
-        let calories = tdee;
+        const safeTdee = Number.isFinite(tdee) && tdee > 0 ? tdee : 2000;
+        const safeWeight = Number.isFinite(weightKg) && weightKg > 0 ? weightKg : 70;
+        let calories = safeTdee;
 
         // Caloric Adjustments
         switch (goal) {
@@ -78,22 +80,24 @@ export const FitnessCalculator = {
                 break;
         }
 
+        calories = Math.max(1200, Math.round(calories));
+
         // Macro Rules
-        // 1. Protein: ~2.0g per kg for muscle focus, ~1.8g for others
+        // 1. Protein: ~2.2g per kg for muscle/strength focus, ~1.8g for others
         const proteinPerKg = (goal === 'muscle_gain' || goal === 'strength') ? 2.2 : 1.8;
-        const proteinGrams = Math.round(weightKg * proteinPerKg);
+        const proteinGrams = Math.max(40, Math.round(safeWeight * proteinPerKg));
         const proteinCals = proteinGrams * 4;
 
-        // 2. Fats: 25-30% of total calories
+        // 2. Fats: 25% of total calories
         const fatCals = calories * 0.25;
-        const fatGrams = Math.round(fatCals / 9);
+        const fatGrams = Math.max(25, Math.round(fatCals / 9));
 
-        // 3. Carbs: Remainder
-        const carbCals = calories - proteinCals - fatCals;
+        // 3. Carbs: Remainder (floored at 0)
+        const carbCals = Math.max(0, calories - proteinCals - fatCals);
         const carbGrams = Math.round(carbCals / 4);
 
         return {
-            calories: Math.round(calories),
+            calories,
             protein: proteinGrams,
             carbs: carbGrams,
             fats: fatGrams,

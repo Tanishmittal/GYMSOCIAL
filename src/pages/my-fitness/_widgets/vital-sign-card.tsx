@@ -109,9 +109,12 @@ export function VitalSignCard({
         : '--';
 
     // Nutrition & Hydration calculations
-    const caloriesConsumed = nutritionStats?.calories || 0;
-    const calTarget = calorieTarget || 2400;
+    const caloriesConsumed = Number.isFinite(nutritionStats?.calories) ? nutritionStats!.calories : 0;
+    const calTarget = Number.isFinite(calorieTarget) && calorieTarget > 0 ? calorieTarget : 2400;
     const calPercent = Math.min(100, Math.round((caloriesConsumed / calTarget) * 100));
+    const proteinTarget = Number.isFinite(macroTargets?.protein) && macroTargets.protein > 0 ? macroTargets.protein : 160;
+    const carbsTarget = Number.isFinite(macroTargets?.carbs) && macroTargets.carbs >= 0 ? macroTargets.carbs : 220;
+    const fatsTarget = Number.isFinite(macroTargets?.fats) && macroTargets.fats > 0 ? macroTargets.fats : 65;
 
     const waterLiters = nutritionStats?.water || 0;
     const waterMl = Math.round(waterLiters * 1000);
@@ -214,10 +217,10 @@ export function VitalSignCard({
                         <IconSymbol name="flame.fill" size={12} color="#F04438" />
                         <ThemedText style={styles.fuelSectionLabel}>CALORIES</ThemedText>
                     </View>
-                    <View style={styles.fuelValueRow}>
-                        <ThemedText style={styles.fuelValueMain}>{caloriesConsumed}</ThemedText>
-                        <ThemedText style={styles.fuelValueTarget}>/{calTarget} kcal</ThemedText>
-                    </View>
+                    <ThemedText style={styles.fuelValueMain} numberOfLines={1} adjustsFontSizeToFit>
+                        {caloriesConsumed}
+                        <ThemedText style={[styles.fuelValueTarget, { color: secondaryText }]}> / {calTarget} kcal</ThemedText>
+                    </ThemedText>
                     <View style={[styles.miniProgressBarBase, { backgroundColor: isDark ? '#262626' : '#EAECF0' }]}>
                         <View
                             style={[
@@ -238,27 +241,27 @@ export function VitalSignCard({
                 <View style={styles.macrosBlock}>
                     <View style={styles.macroPill}>
                         <ThemedText style={[styles.macroTag, { color: '#2E90FA' }]}>PROTEIN</ThemedText>
-                        <ThemedText style={styles.macroNum}>
+                        <ThemedText style={styles.macroNum} numberOfLines={1}>
                             {nutritionStats?.protein || 0}
-                            <ThemedText style={styles.macroSub}>g</ThemedText>
+                            <ThemedText style={[styles.macroSub, { color: secondaryText }]}>g</ThemedText>
                         </ThemedText>
-                        <ThemedText style={styles.macroTargetNum}>/{macroTargets?.protein || 160}g</ThemedText>
+                        <ThemedText style={[styles.macroTargetNum, { color: secondaryText }]} numberOfLines={1}>/{proteinTarget}g</ThemedText>
                     </View>
                     <View style={styles.macroPill}>
                         <ThemedText style={[styles.macroTag, { color: '#FDB022' }]}>CARBS</ThemedText>
-                        <ThemedText style={styles.macroNum}>
+                        <ThemedText style={styles.macroNum} numberOfLines={1}>
                             {nutritionStats?.carbs || 0}
-                            <ThemedText style={styles.macroSub}>g</ThemedText>
+                            <ThemedText style={[styles.macroSub, { color: secondaryText }]}>g</ThemedText>
                         </ThemedText>
-                        <ThemedText style={styles.macroTargetNum}>/{macroTargets?.carbs || 220}g</ThemedText>
+                        <ThemedText style={[styles.macroTargetNum, { color: secondaryText }]} numberOfLines={1}>/{carbsTarget}g</ThemedText>
                     </View>
                     <View style={styles.macroPill}>
                         <ThemedText style={[styles.macroTag, { color: '#12B76A' }]}>FATS</ThemedText>
-                        <ThemedText style={styles.macroNum}>
+                        <ThemedText style={styles.macroNum} numberOfLines={1}>
                             {nutritionStats?.fats || 0}
-                            <ThemedText style={styles.macroSub}>g</ThemedText>
+                            <ThemedText style={[styles.macroSub, { color: secondaryText }]}>g</ThemedText>
                         </ThemedText>
-                        <ThemedText style={styles.macroTargetNum}>/{macroTargets?.fats || 65}g</ThemedText>
+                        <ThemedText style={[styles.macroTargetNum, { color: secondaryText }]} numberOfLines={1}>/{fatsTarget}g</ThemedText>
                     </View>
                 </View>
             </View>
@@ -634,12 +637,13 @@ const styles = StyleSheet.create({
     },
     fuelValueMain: {
         fontSize: 15,
+        lineHeight: 20,
         fontWeight: '900',
     },
     fuelValueTarget: {
-        fontSize: 10,
+        fontSize: 11,
+        lineHeight: 16,
         fontWeight: '700',
-        opacity: 0.5,
     },
     miniProgressBarBase: {
         height: 4,
@@ -668,23 +672,25 @@ const styles = StyleSheet.create({
         gap: 1,
     },
     macroTag: {
-        fontSize: 8,
+        fontSize: 9,
+        lineHeight: 12,
         fontWeight: '900',
         letterSpacing: 0.3,
     },
     macroNum: {
-        fontSize: 13,
+        fontSize: 14,
+        lineHeight: 18,
         fontWeight: '900',
     },
     macroSub: {
-        fontSize: 8,
+        fontSize: 10,
+        lineHeight: 14,
         fontWeight: '700',
-        opacity: 0.5,
     },
     macroTargetNum: {
-        fontSize: 8,
+        fontSize: 10,
+        lineHeight: 14,
         fontWeight: '700',
-        opacity: 0.45,
     },
     waterContainer: {
         gap: 6,

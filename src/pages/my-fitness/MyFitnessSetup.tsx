@@ -311,7 +311,7 @@ export function MyFitnessSetup({ userId, onComplete }: MyFitnessSetupProps) {
                     style={styles.scrollView}
                     contentContainerStyle={[
                         styles.scrollContent,
-                        { paddingBottom: Math.max(insets.bottom, 20) + 90 }
+                        { paddingBottom: 24 }
                     ]}
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
@@ -322,7 +322,18 @@ export function MyFitnessSetup({ userId, onComplete }: MyFitnessSetupProps) {
                     {step === 4 && renderStep4()}
                 </ScrollView>
 
-                <View style={[styles.footer, { paddingBottom: 4, backgroundColor: bgColor }]}>
+                <View
+                    style={[
+                        styles.footer,
+                        {
+                            backgroundColor: bgColor,
+                            paddingBottom:
+                                Platform.OS === 'web'
+                                    ? Math.max(insets.bottom, 16)
+                                    : Math.max(insets.bottom, 10) + 64,
+                        },
+                    ]}
+                >
                     {step === 4 && saveError && validationMessage('Could not save your fitness setup. Please try again.')}
                     <TouchableOpacity
                         style={[
@@ -481,10 +492,6 @@ const styles = StyleSheet.create({
         lineHeight: 18,
     },
     footer: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
         paddingHorizontal: 25,
         paddingTop: 12,
     },

@@ -58,6 +58,13 @@ export interface ExerciseLibraryProps {
     selectedExerciseIds?: string[];
 }
 
+function getExerciseMedia(exercise: (Exercise & { gifUrl?: string; mediaUrl?: string }) | null) {
+    const uri = exercise?.gif_url || exercise?.gifUrl || exercise?.media_url || exercise?.mediaUrl;
+    const posterUri = [exercise?.poster_url, exercise?.media_url, exercise?.mediaUrl]
+        .find(url => url && !isVideoUrl(url));
+    return { uri, posterUri };
+}
+
 export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerciseIds = [] }: ExerciseLibraryProps = {}) {
     const insets = useSafeAreaInsets();
     const cardBg = useThemeColor({}, 'card');
@@ -207,94 +214,100 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
         return matchesSearch && matchesCategory && matchesTargetMuscle && matchesEquipment;
     });
 
-    const renderExerciseItem = ({ item }: { item: Exercise }) => (
-        <Pressable
-            style={[styles.exerciseCard, { backgroundColor: cardBg, borderColor }]}
-            onPress={() => setSelectedExercise(item)}
-        >
-            <View style={styles.cardHeader}>
-                <View style={{ flex: 1 }}>
-                    <ThemedText style={styles.exerciseName}>{item.name}</ThemedText>
-                    <View style={styles.badgesRow}>
-                        <View style={[styles.categoryBadge, { backgroundColor: primaryColor + '20' }]}>
-                            <ThemedText style={[styles.categoryText, { color: primaryColor }]}>
-                                {item.category}
-                            </ThemedText>
+    const detailMedia = getExerciseMedia(selectedExercise);
+
+    const renderExerciseItem = ({ item }: { item: Exercise }) => {
+        const { uri, posterUri } = getExerciseMedia(item);
+        const thumbnailUri = isVideoUrl(uri) ? posterUri : uri || posterUri;
+        return (
+            <Pressable
+                style={[styles.exerciseCard, { backgroundColor: cardBg, borderColor }]}
+                onPress={() => setSelectedExercise(item)}
+            >
+                <View style={styles.cardHeader}>
+                    <View style={{ flex: 1 }}>
+                        <ThemedText style={styles.exerciseName}>{item.name}</ThemedText>
+                        <View style={styles.badgesRow}>
+                            <View style={[styles.categoryBadge, { backgroundColor: primaryColor + '20' }]}>
+                                <ThemedText style={[styles.categoryText, { color: primaryColor }]}>
+                                    {item.category}
+                                </ThemedText>
+                            </View>
+                            {item.target_muscle && (
+                                <View style={[styles.targetBadge, { backgroundColor: '#F2F4F718' }]}>
+                                    <ThemedText style={[styles.targetText, { color: secondaryText }]}>
+                                        {item.target_muscle}
+                                    </ThemedText>
+                                </View>
+                            )}
+                            {item.gif_url ? (
+                                <View style={[styles.targetBadge, { backgroundColor: '#00E67620' }]}>
+                                    <ThemedText style={[styles.targetText, { color: '#00E676', fontWeight: '700' }]}>
+                                        {isVideoUrl(item.gif_url) ? '🎥 3D' : '🎬 GIF'}
+                                    </ThemedText>
+                                </View>
+                            ) : null}
                         </View>
-                        {item.target_muscle && (
-                            <View style={[styles.targetBadge, { backgroundColor: '#F2F4F718' }]}>
-                                <ThemedText style={[styles.targetText, { color: secondaryText }]}>
-                                    {item.target_muscle}
-                                </ThemedText>
-                            </View>
-                        )}
-                        {item.gif_url ? (
-                            <View style={[styles.targetBadge, { backgroundColor: '#00E67620' }]}>
-                                <ThemedText style={[styles.targetText, { color: '#00E676', fontWeight: '700' }]}>
-                                    {isVideoUrl(item.gif_url) ? '🎥 3D' : '🎬 GIF'}
-                                </ThemedText>
-                            </View>
-                        ) : null}
                     </View>
-                </View>
-                {(item.gif_url || item.media_url || (item as any).gifUrl || (item as any).mediaUrl) ? (
-                    <View style={styles.thumbnailWrapper}>
-                        <ExerciseMedia
-                            uri={item.gif_url || item.media_url || (item as any).gifUrl}
-                            posterUri={item.poster_url || item.media_url || (item as any).mediaUrl}
-                            style={styles.thumbnail}
-                            contentFit="cover"
-                        />
-                    </View>
-                ) : null}
-            </View>
-
-            <ThemedText style={[styles.muscleText, { color: secondaryText }]} numberOfLines={1}>
-                {item.muscles_worked?.join(', ') || item.target_muscle || 'General'}
-            </ThemedText>
-
-            <View style={styles.cardFooter}>
-                <View style={styles.equipmentInfo}>
-                    <IconSymbol name="dumbbell.fill" size={13} color={secondaryText} />
-                    <ThemedText style={[styles.equipmentText, { color: secondaryText }]}>
-                        {item.equipment || 'Bodyweight'}
-                    </ThemedText>
-                </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    {onSelectExercise ? (
-                        <Pressable
-                            style={[
-                                styles.cardAddBtn,
-                                {
-                                    backgroundColor: selectedExerciseIds.includes(item.id) || recentlyAddedId === item.id ? '#00E676' : primaryColor,
-                                },
-                            ]}
-                            onPress={(e) => {
-                                e.stopPropagation();
-                                handleAddExercise(item);
-                            }}
-                        >
-                            <IconSymbol
-                                name={selectedExerciseIds.includes(item.id) || recentlyAddedId === item.id ? 'checkmark' : 'plus'}
-                                size={13}
-                                color="#FFF"
+                    {thumbnailUri ? (
+                        <View style={styles.thumbnailWrapper}>
+                            <ExerciseMedia
+                                uri={thumbnailUri}
+                                posterUri={posterUri}
+                                style={styles.thumbnail}
+                                contentFit="cover"
                             />
-                            <ThemedText style={styles.cardAddBtnText}>
-                                {selectedExerciseIds.includes(item.id) || recentlyAddedId === item.id ? 'Added' : 'Add'}
-                            </ThemedText>
-                        </Pressable>
+                        </View>
                     ) : null}
-                    <Pressable
-                        style={styles.learnMoreRow}
-                        onPress={() => setSelectedExercise(item)}
-                    >
-                        <ThemedText style={[styles.learnMoreText, { color: primaryColor }]}>Details</ThemedText>
-                        <IconSymbol name="chevron.right" size={12} color={primaryColor} />
-                    </Pressable>
                 </View>
-            </View>
-        </Pressable>
-    );
+
+                <ThemedText style={[styles.muscleText, { color: secondaryText }]} numberOfLines={1}>
+                    {item.muscles_worked?.join(', ') || item.target_muscle || 'General'}
+                </ThemedText>
+
+                <View style={styles.cardFooter}>
+                    <View style={styles.equipmentInfo}>
+                        <IconSymbol name="dumbbell.fill" size={13} color={secondaryText} />
+                        <ThemedText style={[styles.equipmentText, { color: secondaryText }]}>
+                            {item.equipment || 'Bodyweight'}
+                        </ThemedText>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                        {onSelectExercise ? (
+                            <Pressable
+                                style={[
+                                    styles.cardAddBtn,
+                                    {
+                                        backgroundColor: selectedExerciseIds.includes(item.id) || recentlyAddedId === item.id ? '#00E676' : primaryColor,
+                                    },
+                                ]}
+                                onPress={(e) => {
+                                    e.stopPropagation();
+                                    handleAddExercise(item);
+                                }}
+                            >
+                                <IconSymbol
+                                    name={selectedExerciseIds.includes(item.id) || recentlyAddedId === item.id ? 'checkmark' : 'plus'}
+                                    size={13}
+                                    color="#FFF"
+                                />
+                                <ThemedText style={styles.cardAddBtnText}>
+                                    {selectedExerciseIds.includes(item.id) || recentlyAddedId === item.id ? 'Added' : 'Add'}
+                                </ThemedText>
+                            </Pressable>
+                        ) : null}
+                        <Pressable
+                            style={styles.learnMoreRow}
+                            onPress={() => setSelectedExercise(item)}
+                        >
+                            <ThemedText style={[styles.learnMoreText, { color: primaryColor }]}>Details</ThemedText>
+                            <IconSymbol name="chevron.right" size={12} color={primaryColor} />
+                        </Pressable>
+                    </View>
+                </View>
+            </Pressable>
+        );
+    };
 
     return (
         <View style={[styles.container, { paddingBottom: insets.bottom + 16 }]}>
@@ -545,11 +558,12 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
                         contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 16 }}
                         showsVerticalScrollIndicator={false}
                     >
-                        {(selectedExercise?.gif_url || selectedExercise?.media_url || (selectedExercise as any)?.gifUrl || (selectedExercise as any)?.mediaUrl) ? (
+                        {(detailMedia.uri || detailMedia.posterUri) ? (
                             <View style={[styles.mediaContainer, { borderColor, backgroundColor: '#F6F7F8' }]}>
                                 <ExerciseMedia
-                                    uri={selectedExercise?.gif_url || selectedExercise?.media_url || (selectedExercise as any)?.gifUrl}
-                                    posterUri={selectedExercise?.poster_url || selectedExercise?.media_url || (selectedExercise as any)?.mediaUrl}
+                                    uri={detailMedia.uri}
+                                    posterUri={detailMedia.posterUri}
+                                    showVideoError
                                     style={styles.mediaImage}
                                     contentFit="cover"
                                 />
