@@ -1,8 +1,8 @@
 import { ProfileService } from '@/services/profile.service';
 import { useAuth } from '@/services/auth-context';
 import { Story } from '@/types';
-import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { StoryCircle } from './story-circle';
 import { StoryViewer } from './story-viewer';
@@ -27,7 +27,7 @@ export function StoriesRow({ stories }: StoriesRowProps) {
         });
     };
 
-    useEffect(() => {
+    const syncCurrentUserProfile = useCallback(() => {
         if (!user) return;
         const metaAvatar = user.user_metadata?.avatar_url || user.user_metadata?.avatar;
         const metaName = user.user_metadata?.full_name || user.user_metadata?.name || user.user_metadata?.username;
@@ -35,10 +35,20 @@ export function StoriesRow({ stories }: StoriesRowProps) {
         if (metaName) setCurrentUserName(metaName);
 
         ProfileService.getProfile(user.id).then(({ data }) => {
-            if (data?.avatar) setCurrentUserAvatar(data.avatar);
+            if (data?.avatar !== undefined) setCurrentUserAvatar(data.avatar || undefined);
             if (data?.name) setCurrentUserName(data.name);
         }).catch(() => {});
     }, [user]);
+
+    useEffect(() => {
+        syncCurrentUserProfile();
+    }, [syncCurrentUserProfile]);
+
+    useFocusEffect(
+        useCallback(() => {
+            syncCurrentUserProfile();
+        }, [syncCurrentUserProfile])
+    );
 
     // The feed returns newest first. Keep authors in that order and play each group oldest first.
     const groups = new Map<string, Story[]>();

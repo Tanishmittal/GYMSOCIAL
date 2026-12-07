@@ -275,7 +275,7 @@ export function CreatorHubSidebar() {
                                         key={gym.id}
                                         accessibilityRole="button"
                                         onPress={() => handleNavigate(`/gym/${gym.id}`)}
-                                        style={({ pressed }) => [styles.gymRow, { borderColor, opacity: pressed ? 0.65 : 1 }]}
+                                        style={({ pressed }) => [styles.gymRow, { opacity: pressed ? 0.65 : 1 }]}
                                     >
                                         <Avatar source={gym.avatar} name={gym.name} size={32} />
                                         <View style={styles.gymIdentity}>

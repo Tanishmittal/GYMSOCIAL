@@ -5,17 +5,20 @@ import { UserIdentity } from '@/elements/user-identity';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useAuth } from '@/services/auth-context';
+import { GymService } from '@/services/gym.service';
 import { SocialService } from '@/services/social.service';
 import { Post } from '@/types';
 import { getAppShareUrl, sharePost } from '@/utils/share';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Image, Modal, Pressable, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CommentSheet } from './comment-sheet';
 import { ActionItem, PostActionMenu } from './post-action-menu';
+
+const followListeners = new Set<(targetUserId: string, following: boolean) => void>();
 
 interface PostCardProps {
     post: Post;
@@ -81,34 +84,60 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, onUserMuted, st
 
     const imageFailed = Boolean(post.imageUrl && failedImageUri === post.imageUrl);
 
-    useEffect(() => {
-        let isMounted = true;
-        // Check if this is the user's own post
-        if (currentUserId === post.userId) {
-            setIsOwnPost(true);
-            return;
+    const followTargetKey = post.gym ? `gym:${post.gym.id}` : `user:${post.userId}`;
+
+    const syncFollowStatus = useCallback(() => {
+        if (!currentUserId || currentUserId === post.userId) {
+            setIsOwnPost(currentUserId === post.userId);
+            return () => {};
         }
+        let isMounted = true;
         setIsOwnPost(false);
-        // Check follow status on mount
-        SocialService.isFollowing(post.userId).then((status) => {
+        const checkFollow = post.gym
+            ? GymService.isFollowingGym(post.gym.id).then(({ isFollowing: status }) => status)
+            : SocialService.isFollowing(post.userId);
+
+        checkFollow.then((status) => {
             if (isMounted) setIsFollowing(status);
-        });
+        }).catch(() => {});
         return () => {
             isMounted = false;
         };
-    }, [post.userId, currentUserId]);
+    }, [post.gym, post.userId, currentUserId]);
+
+    useEffect(() => syncFollowStatus(), [syncFollowStatus]);
+
+    useFocusEffect(
+        useCallback(() => syncFollowStatus(), [syncFollowStatus])
+    );
+
+    useEffect(() => {
+        const listener = (targetKey: string, following: boolean) => {
+            if (targetKey === followTargetKey) {
+                setIsFollowing(following);
+            }
+        };
+        followListeners.add(listener);
+        return () => {
+            followListeners.delete(listener);
+        };
+    }, [followTargetKey]);
 
     const handleFollow = async () => {
         if (!currentUserId || isOwnPost) return;
 
-        // Optimistic update
-        const wasFollowing = isFollowing;
-        setIsFollowing(!wasFollowing);
+        // Optimistic update across all mounted cards for this author or gym
+        const nextFollowing = !isFollowing;
+        setIsFollowing(nextFollowing);
+        followListeners.forEach((listener) => listener(followTargetKey, nextFollowing));
 
-        const { error } = await SocialService.toggleFollow(post.userId);
+        const { error } = post.gym
+            ? await (isFollowing ? GymService.unfollowGym(post.gym.id) : GymService.followGym(post.gym.id))
+            : await SocialService.toggleFollow(post.userId);
         if (error) {
             // Rollback on error
-            setIsFollowing(wasFollowing);
+            setIsFollowing(!nextFollowing);
+            followListeners.forEach((listener) => listener(followTargetKey, !nextFollowing));
         }
     };
 
@@ -255,7 +284,7 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, onUserMuted, st
         ];
 
         if (!isOwnPost) {
-            if (!post.gym) actions.push({
+            actions.push({
                 label: isFollowing ? 'Unfollow' : 'Follow',
                 icon: isFollowing ? 'person.badge.minus' : 'person.badge.plus',
                 onPress: handleFollow
@@ -318,7 +347,7 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, onUserMuted, st
                                             {`⚡ ${categoryTag}`}
                                         </ThemedText>
                                     </View>
-                                ) : (!isOwnPost && !isFollowing && !displayIdentity.isGym && (
+                                ) : (!isOwnPost && !isFollowing && (
                                     <TouchableOpacity
                                         onPress={handleFollow}
                                         style={[styles.followPill, { backgroundColor: badgeBg }]}

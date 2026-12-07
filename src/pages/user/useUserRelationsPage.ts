@@ -1,12 +1,22 @@
 import { supabase } from '@/services/client';
+import { GymService } from '@/services/gym.service';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
+
+export interface FollowedGymItem {
+    id: string;
+    name: string;
+    location?: string | null;
+    image_url?: string | null;
+    is_verified?: boolean;
+}
 
 export function useUserRelationsPage() {
     const { type = 'followers', username = 'User', userId } = useLocalSearchParams<{ type: string; username: string; userId?: string }>();
     const router = useRouter();
     const [activeTab, setActiveTab] = useState(type);
     const [relations, setRelations] = useState<any[]>([]);
+    const [followedGyms, setFollowedGyms] = useState<FollowedGymItem[]>([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -31,11 +41,13 @@ export function useUserRelationsPage() {
 
                 if (!targetId) {
                     setRelations([]);
+                    setFollowedGyms([]);
                     setLoading(false);
                     return;
                 }
 
                 if (activeTab === 'followers') {
+                    setFollowedGyms([]);
                     const { data } = await supabase
                         .from('followers')
                         .select('follower:profiles!follower_id(id, full_name, username, avatar_url)')
@@ -49,18 +61,22 @@ export function useUserRelationsPage() {
 
                     setRelations(formatted);
                 } else {
-                    const { data } = await supabase
-                        .from('followers')
-                        .select('following:profiles!following_id(id, full_name, username, avatar_url)')
-                        .eq('follower_id', targetId);
+                    const [peopleRes, gymsRes] = await Promise.all([
+                        supabase
+                            .from('followers')
+                            .select('following:profiles!following_id(id, full_name, username, avatar_url)')
+                            .eq('follower_id', targetId),
+                        GymService.getFollowedGyms(targetId),
+                    ]);
 
-                    const formatted = (data || []).map((item: any) => ({
+                    const formatted = (peopleRes.data || []).map((item: any) => ({
                         id: item.following?.id,
                         name: item.following?.full_name || item.following?.username || 'User',
                         avatar: item.following?.avatar_url || '',
                     })).filter(u => !!u.id);
 
                     setRelations(formatted);
+                    setFollowedGyms((gymsRes.data || []) as FollowedGymItem[]);
                 }
             } catch (err) {
                 console.error('Error fetching relations:', err);
@@ -78,6 +94,7 @@ export function useUserRelationsPage() {
         activeTab,
         setActiveTab,
         relations,
+        followedGyms,
         loading,
         handleBack: () => router.back(),
     };

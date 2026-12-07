@@ -109,8 +109,25 @@ export const SocialService = {
     },
 
     async getStories() {
-        const { data: { session } } = await supabase.auth.getSession();
-        const query = supabase
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) return { error: sessionError };
+        if (!session) return { data: [], error: null };
+
+        const [mutedRes, followingRes] = await Promise.all([
+            SocialService.getMutedUserIds(session.user.id),
+            SocialService.getFollowingUserIds(session.user.id),
+        ]);
+
+        if (mutedRes.error) return { error: mutedRes.error };
+        if (followingRes.error) return { error: followingRes.error };
+
+        const mutedIds = new Set(mutedRes.ids);
+        const allowedUserIds = [
+            session.user.id,
+            ...[...followingRes.data].filter(id => id !== session.user.id && !mutedIds.has(id)),
+        ];
+
+        const { data, error } = await supabase
             .from('stories')
             .select(`
                 id,
@@ -120,15 +137,9 @@ export const SocialService = {
                 views_count,
                 user:profiles!user_id(id, username, full_name, avatar_url)
             `)
+            .in('user_id', allowedUserIds)
             .gt('expires_at', new Date().toISOString())
             .order('created_at', { ascending: false });
-
-        if (session) {
-            const { ids, error } = await SocialService.getMutedUserIds(session.user.id);
-            if (error) return { error };
-            if (ids.length) query.not('user_id', 'in', `(${ids.join(',')})`);
-        }
-        const { data, error } = await query;
 
         if (error) {
             console.error('DATABASE ERROR FETCHING STORIES:', error);

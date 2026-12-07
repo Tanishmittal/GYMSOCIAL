@@ -10,7 +10,6 @@ import { ProfileInfo } from '@/widgets/profile/profile-info';
 import { PostGrid } from '@/widgets/shared/post-grid';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import React from 'react';
 import {
     ActivityIndicator,
     Alert,
@@ -61,7 +60,7 @@ export function ProfilePage({ targetUserId, isTabMode = !targetUserId }: Profile
 
     const triggerHaptic = () => {
         if (Platform.OS !== 'web') {
-            Haptics.selectionAsync().catch(() => {});
+            Haptics.selectionAsync().catch(() => { });
         }
     };
 
@@ -234,25 +233,47 @@ export function ProfilePage({ targetUserId, isTabMode = !targetUserId }: Profile
                         </TouchableOpacity>
 
                         {isOwner && (
-                            <TouchableOpacity
-                                style={[
-                                    styles.headerCircleBtn,
-                                    {
-                                        backgroundColor: isDark ? '#16161A' : '#FFFFFF',
-                                        borderColor: isDark ? '#2A2A30' : '#E8E8ED',
-                                    },
-                                ]}
-                                onPress={() => {
-                                    triggerHaptic();
-                                    router.push('/settings');
-                                }}
-                                activeOpacity={0.7}
-                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                                accessibilityLabel="Settings"
-                                accessibilityRole="button"
-                            >
-                                <IconSymbol name="gearshape" size={18} color={textColor} />
-                            </TouchableOpacity>
+                            <>
+                                <TouchableOpacity
+                                    style={[
+                                        styles.headerCircleBtn,
+                                        {
+                                            backgroundColor: isDark ? '#16161A' : '#FFFFFF',
+                                            borderColor: isDark ? '#2A2A30' : '#E8E8ED',
+                                        },
+                                    ]}
+                                    onPress={() => {
+                                        triggerHaptic();
+                                        router.push('/my-memberships' as any);
+                                    }}
+                                    activeOpacity={0.7}
+                                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                    accessibilityLabel="My Gym Memberships"
+                                    accessibilityRole="button"
+                                >
+                                    <IconSymbol name="creditcard.fill" size={18} color={textColor} />
+                                </TouchableOpacity>
+
+                                <TouchableOpacity
+                                    style={[
+                                        styles.headerCircleBtn,
+                                        {
+                                            backgroundColor: isDark ? '#16161A' : '#FFFFFF',
+                                            borderColor: isDark ? '#2A2A30' : '#E8E8ED',
+                                        },
+                                    ]}
+                                    onPress={() => {
+                                        triggerHaptic();
+                                        router.push('/settings');
+                                    }}
+                                    activeOpacity={0.7}
+                                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                    accessibilityLabel="Settings"
+                                    accessibilityRole="button"
+                                >
+                                    <IconSymbol name="gearshape" size={18} color={textColor} />
+                                </TouchableOpacity>
+                            </>
                         )}
                     </View>
                 </View>

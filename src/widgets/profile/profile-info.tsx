@@ -184,31 +184,55 @@ export function ProfileInfo({
             {/* Asymmetric Action Row */}
             <View style={styles.actionRow}>
                 {isOwner ? (
-                    <TouchableOpacity
-                        style={[
-                            styles.primaryAction,
-                            { backgroundColor: isDark ? '#FFFFFF' : '#0F172A' },
-                        ]}
-                        onPress={() => {
-                            triggerHaptic();
-                            onEditProfile?.();
-                        }}
-                        activeOpacity={0.85}
-                    >
-                        <IconSymbol
-                            name="pencil"
-                            size={15}
-                            color={isDark ? '#000000' : '#FFFFFF'}
-                        />
-                        <ThemedText
+                    <>
+                        <TouchableOpacity
                             style={[
-                                styles.primaryActionText,
-                                { color: isDark ? '#000000' : '#FFFFFF' },
+                                styles.primaryAction,
+                                { backgroundColor: isDark ? '#FFFFFF' : '#0F172A' },
                             ]}
+                            onPress={() => {
+                                triggerHaptic();
+                                onEditProfile?.();
+                            }}
+                            activeOpacity={0.85}
                         >
-                            Edit Profile
-                        </ThemedText>
-                    </TouchableOpacity>
+                            <IconSymbol
+                                name="pencil"
+                                size={15}
+                                color={isDark ? '#000000' : '#FFFFFF'}
+                            />
+                            <ThemedText
+                                style={[
+                                    styles.primaryActionText,
+                                    { color: isDark ? '#000000' : '#FFFFFF' },
+                                ]}
+                            >
+                                Edit Profile
+                            </ThemedText>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={[
+                                styles.secondaryAction,
+                                {
+                                    backgroundColor: isDark ? '#16161C' : '#F1F3F7',
+                                    borderColor: isDark ? '#282832' : '#E2E6EE',
+                                },
+                            ]}
+                            onPress={() => {
+                                triggerHaptic();
+                                router.push('/create-post');
+                            }}
+                            activeOpacity={0.85}
+                            accessibilityRole="button"
+                            accessibilityLabel="Create Post"
+                        >
+                            <IconSymbol name="plus" size={16} color={textColor} />
+                            <ThemedText style={[styles.secondaryActionText, { color: textColor }]}>
+                                Create Post
+                            </ThemedText>
+                        </TouchableOpacity>
+                    </>
                 ) : (
                     <>
                         <TouchableOpacity

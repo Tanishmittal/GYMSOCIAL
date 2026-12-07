@@ -15,23 +15,59 @@ function dataURItoArrayBuffer(dataURI: string): ArrayBuffer {
     }
 }
 
-function readUriAsArrayBufferXHR(uri: string): Promise<ArrayBuffer> {
+function readBlobAsArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
+    if (typeof blob.arrayBuffer === 'function') {
+        return blob.arrayBuffer();
+    }
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            if (reader.result instanceof ArrayBuffer && reader.result.byteLength > 0) {
+                resolve(reader.result);
+            } else {
+                reject(new Error('Could not read selected media.'));
+            }
+        };
+        reader.onerror = () => reject(new Error('Could not read selected media.'));
+        reader.readAsArrayBuffer(blob);
+    });
+}
+
+function readUriAsArrayBufferXHR(uri: string, responseType: 'arraybuffer' | 'blob' = 'arraybuffer'): Promise<ArrayBuffer> {
     return new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
-        xhr.onload = () => {
-            if (xhr.response && xhr.response.byteLength > 0) {
-                resolve(xhr.response);
-            } else {
+        xhr.onload = async () => {
+            try {
+                if (responseType === 'blob' && xhr.response) {
+                    const buf = await readBlobAsArrayBuffer(xhr.response as Blob);
+                    if (buf.byteLength > 0) {
+                        resolve(buf);
+                        return;
+                    }
+                } else if (xhr.response && xhr.response.byteLength > 0) {
+                    resolve(xhr.response);
+                    return;
+                }
+                reject(new Error('Could not read selected media.'));
+            } catch {
                 reject(new Error('Could not read selected media.'));
             }
         };
         xhr.onerror = () => {
             reject(new Error('Could not read selected media.'));
         };
-        xhr.responseType = 'arraybuffer';
+        xhr.responseType = responseType;
         xhr.open('GET', uri, true);
         xhr.send(null);
     });
+}
+
+async function readLocalUriAsArrayBuffer(uri: string): Promise<ArrayBuffer> {
+    try {
+        return await readUriAsArrayBufferXHR(uri, 'arraybuffer');
+    } catch {
+        return await readUriAsArrayBufferXHR(uri, 'blob');
+    }
 }
 
 export const StorageService = {
@@ -54,14 +90,16 @@ export const StorageService = {
                 : fileExt === 'mov' ? 'video/quicktime'
                 : ['png', 'gif', 'webp'].includes(fileExt) ? `image/${fileExt}` : 'image/jpeg';
 
-            let fileBody: ArrayBuffer;
+            const normalizedUri = fileUri.startsWith('/') ? `file://${fileUri}` : fileUri;
+            let fileBody: ArrayBuffer | FormData;
 
-            if (fileUri.startsWith('data:')) {
-                fileBody = dataURItoArrayBuffer(fileUri);
+            if (normalizedUri.startsWith('data:')) {
+                fileBody = dataURItoArrayBuffer(normalizedUri);
+                if (!fileBody.byteLength) throw new Error('Selected media is empty.');
             } else {
-                const isLocalUri = /^(file|content|blob|ph|assets-library):/i.test(fileUri);
+                const isLocalUri = /^(file|content|blob|ph|assets-library):/i.test(normalizedUri);
                 try {
-                    const response = await fetch(fileUri);
+                    const response = await fetch(normalizedUri);
                     // Native file and content URIs may return bytes with status 0 or undefined.
                     const hasValidLocalStatus = isLocalUri && (response.status === 0 || response.status == null);
                     if (!response.ok && !hasValidLocalStatus) {
@@ -69,18 +107,35 @@ export const StorageService = {
                     }
                     if (typeof response.arrayBuffer === 'function') {
                         fileBody = await response.arrayBuffer();
+                    } else if (typeof response.blob === 'function') {
+                        fileBody = await readBlobAsArrayBuffer(await response.blob());
                     } else {
-                        fileBody = await readUriAsArrayBufferXHR(fileUri);
+                        fileBody = await readLocalUriAsArrayBuffer(normalizedUri);
                     }
+                    if (!fileBody.byteLength) throw new Error('Selected media is empty.');
                 } catch {
-                    if (isLocalUri) {
-                        fileBody = await readUriAsArrayBufferXHR(fileUri);
-                    } else {
+                    if (!isLocalUri) {
                         throw new Error('Could not read selected media.');
+                    }
+                    try {
+                        fileBody = await readLocalUriAsArrayBuffer(normalizedUri);
+                        if (!fileBody.byteLength) throw new Error('Selected media is empty.');
+                    } catch {
+                        // In React Native, FormData lets the native networking layer stream file:// and content:// URIs directly.
+                        if (/^(file|content):/i.test(normalizedUri) && typeof FormData !== 'undefined') {
+                            const formData = new FormData();
+                            formData.append('file', {
+                                uri: normalizedUri,
+                                name: `${Date.now()}.${fileExt}`,
+                                type: contentType,
+                            } as unknown as Blob);
+                            fileBody = formData;
+                        } else {
+                            throw new Error('Could not read selected media.');
+                        }
                     }
                 }
             }
-            if (!fileBody.byteLength) throw new Error('Selected media is empty.');
 
             const { error } = await supabase.storage
                 .from(bucket)
