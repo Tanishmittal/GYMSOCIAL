@@ -3,11 +3,13 @@ import { useThemeColor } from '@/hooks/use-theme-color';
 import { AppShell } from '@/layouts/AppShell';
 import { GymProfileContent } from '@/widgets/gym-profile/gym-profile-content';
 import { GymProfileSkeleton } from '@/widgets/gym-profile/gym-profile-skeleton';
+import { useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { StyleSheet, TouchableOpacity, useColorScheme, View } from 'react-native';
 import { useGymProfilePage } from './useGymProfilePage';
 
 export function GymProfilePage() {
+    const { section } = useLocalSearchParams<{ section?: string }>();
     const isDark = useColorScheme() === 'dark';
     const { gymData, loading, error, refetch } = useGymProfilePage();
     const primaryColor = useThemeColor({}, 'primary');
@@ -57,7 +59,7 @@ export function GymProfilePage() {
 
     return (
         <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true} background={backgroundLayer}>
-            <GymProfileContent data={gymData} />
+            <GymProfileContent key={gymData.id} data={gymData} openMemberships={section === 'memberships'} />
         </AppShell>
     );
 }

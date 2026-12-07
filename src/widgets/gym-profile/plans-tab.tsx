@@ -15,10 +15,15 @@ import {
     View,
 } from 'react-native';
 
+import type { GymPlanSummary } from '@/types';
+
 interface PlansTabProps {
     gymId: string;
     isOwner: boolean;
     initialPlans: any[];
+    membershipStatus?: string | null;
+    activePlanName?: string | null;
+    onSelectPlan?: (plan: GymPlanSummary) => void;
 }
 
 export function getPlanFeatures(p: any): string[] {
@@ -66,7 +71,14 @@ export function getPlanFeatures(p: any): string[] {
 
 const CURRENCIES = ['$', '₹', '€', '£', 'A$', 'C$'] as const;
 
-export function PlansTab({ gymId, isOwner, initialPlans }: PlansTabProps) {
+export function PlansTab({
+    gymId,
+    isOwner,
+    initialPlans,
+    membershipStatus,
+    activePlanName,
+    onSelectPlan,
+}: PlansTabProps) {
     const [plans, setPlans] = useState<any[]>(initialPlans || []);
     const [showPlanForm, setShowPlanForm] = useState(false);
     const [isSavingPlan, setIsSavingPlan] = useState(false);
@@ -234,6 +246,8 @@ export function PlansTab({ gymId, isOwner, initialPlans }: PlansTabProps) {
                         const priceDisplay = `${currency}${numericPrice}`;
                         const period = p.period || p.features || 'month';
                         const isFeatured = index === 0;
+                        const hasMembership = membershipStatus === 'active' || membershipStatus === 'paused';
+                        const isCurrentPlan = hasMembership && activePlanName === title;
 
                         return (
                             <View
@@ -300,6 +314,62 @@ export function PlansTab({ gymId, isOwner, initialPlans }: PlansTabProps) {
                                         </View>
                                     ))}
                                 </View>
+
+                                {!isOwner && onSelectPlan && (
+                                    <Pressable
+                                        accessibilityRole="button"
+                                        disabled={membershipStatus === 'pending' || hasMembership}
+                                        onPress={() => {
+                                            const parsedNum = parseFloat(String(numericPrice).replace(/^[^\d.]+/, ''));
+                                            onSelectPlan({
+                                                id: p.id || null,
+                                                name: title,
+                                                price: Number.isNaN(parsedNum) ? null : parsedNum,
+                                                currency,
+                                                period,
+                                            });
+                                        }}
+                                        style={[
+                                            styles.selectPlanBtn,
+                                            {
+                                                backgroundColor:
+                                                    isCurrentPlan
+                                                        ? 'rgba(52,199,89,0.14)'
+                                                        : hasMembership
+                                                            ? border
+                                                            : membershipStatus === 'pending'
+                                                            ? 'rgba(255,159,10,0.14)'
+                                                            : primaryColor,
+                                            },
+                                        ]}
+                                    >
+                                        <ThemedText
+                                            style={[
+                                                styles.selectPlanBtnText,
+                                                {
+                                                    color:
+                                                        isCurrentPlan
+                                                            ? '#34C759'
+                                                            : hasMembership
+                                                                ? textColor
+                                                                : membershipStatus === 'pending'
+                                                                ? '#FF9F0A'
+                                                                : backgroundColor,
+                                                },
+                                            ]}
+                                        >
+                                            {isCurrentPlan
+                                                ? 'Current Plan'
+                                                : hasMembership
+                                                    ? 'Contact Gym to Change Plan'
+                                                    : membershipStatus === 'pending' && activePlanName === title
+                                                    ? 'Request Pending'
+                                                    : membershipStatus === 'pending'
+                                                        ? 'Subscription Pending'
+                                                        : 'Select & Subscribe'}
+                                        </ThemedText>
+                                    </Pressable>
+                                )}
 
                             </View>
                         );
@@ -674,6 +744,18 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
         fontSize: 15,
         fontWeight: '800',
+    },
+    selectPlanBtn: {
+        marginTop: 14,
+        minHeight: 44,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 14,
+    },
+    selectPlanBtnText: {
+        fontSize: 14,
+        fontWeight: '700',
     },
 });
 

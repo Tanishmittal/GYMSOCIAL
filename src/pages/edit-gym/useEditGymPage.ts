@@ -17,7 +17,7 @@ export function useEditGymPage() {
     const [isSaving, setIsSaving] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
-    const [formData, setFormData] = useState<GymFormData>({
+    const [formData, setFormData] = useState<Omit<GymFormData, 'pricing'>>({
         name: '',
         location: '',
         contactPhone: '',
@@ -27,12 +27,12 @@ export function useEditGymPage() {
         facebook: '',
         about: '',
         hours: '',
+        membershipTimezone: '',
         logoUrl: '',
         headerUrl: '',
         gallery: [],
         amenities: [],
         equipment: [],
-        pricing: [],
         classes: [],
         trainers: [],
         events: [],
@@ -70,16 +70,12 @@ export function useEditGymPage() {
                     facebook: config.contact?.facebook || '',
                     about: data.description || '',
                     hours: config.access || '',
+                    membershipTimezone: data.membership_timezone || 'Asia/Kolkata',
                     logoUrl: config.logoUrl || '',
                     headerUrl: data.image_url || '',
                     gallery: config.gallery || [],
                     amenities: data.amenities?.map((a: any) => a.name) || [],
                     equipment: config.equipment || [],
-                    pricing: data.plans?.map((p: any) => ({
-                        name: p.name,
-                        price: String(p.price),
-                        period: p.features || 'month',
-                    })) || [],
                     classes: data.classes || [],
                     trainers: config.trainers || [],
                     events: config.events || [],
@@ -94,7 +90,7 @@ export function useEditGymPage() {
         loadGymData();
     }, [id]);
 
-    const updateField = (field: keyof GymFormData, value: any) => {
+    const updateField = (field: keyof typeof formData, value: any) => {
         setFormData(prev => ({ ...prev, [field]: value }));
         if (errors[field]) {
             setErrors(prev => {

@@ -232,6 +232,19 @@ export function EditGymPage() {
                             />
                         </View>
 
+                        <View style={styles.inputGroup}>
+                            <ThemedText style={styles.inputLabel}>Membership time zone</ThemedText>
+                            <TextInput
+                                style={[styles.input, { borderColor, color: textColor }]}
+                                value={formData.membershipTimezone}
+                                onChangeText={value => updateField('membershipTimezone', value)}
+                                placeholder="Asia/Kolkata"
+                                placeholderTextColor={secondaryText}
+                                autoCapitalize="none"
+                                autoCorrect={false}
+                            />
+                        </View>
+
                         {/* Operating Hours */}
                         <View style={styles.inputGroup}>
                             <ThemedText style={styles.inputLabel}>Operating Hours / Access</ThemedText>

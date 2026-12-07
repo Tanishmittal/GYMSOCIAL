@@ -20,6 +20,7 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
+import { OwnerMemberDashboard } from './owner-member-dashboard';
 import { StaffProfilePicker, type StaffProfile } from './staff-profile-picker';
 
 const PRESET_ROLES = ['Coach', 'Head Coach', 'Trainer', 'Personal Trainer', 'Physio', 'Nutritionist', 'Manager', 'Owner'];
@@ -31,6 +32,8 @@ interface PeopleTabProps {
     initialTrainers: any[];
     members: any[];
     pendingRequests: any[];
+    plans?: any[];
+    onRefreshMembers?: () => Promise<void>;
     onApproveRequest: (id: string) => Promise<void>;
     onRejectRequest: (id: string) => Promise<void>;
     onRemoveMember: (id: string) => Promise<void>;
@@ -42,6 +45,8 @@ export function PeopleTab({
     initialTrainers,
     members,
     pendingRequests,
+    plans = [],
+    onRefreshMembers,
     onApproveRequest,
     onRejectRequest,
     onRemoveMember,
@@ -203,7 +208,10 @@ export function PeopleTab({
                                             name: req.user?.full_name || 'Member',
                                             avatar: req.user?.avatar_url,
                                         }}
-                                        subtitle={req.updated_at || req.created_at ? formatTimeAgo(req.updated_at || req.created_at) : undefined}
+                                        subtitle={[
+                                            req.plan_name ? `Plan: ${req.plan_name}` : null,
+                                            req.updated_at || req.created_at ? formatTimeAgo(req.updated_at || req.created_at) : null,
+                                        ].filter(Boolean).join(' • ') || undefined}
                                     />
                                     {decisionError === req.id && (
                                         <ThemedText accessibilityRole="alert" style={{ color: secondaryText }}>Could not update this request. Try again.</ThemedText>
@@ -314,7 +322,19 @@ export function PeopleTab({
                     )}
                 </View>
 
-                {/* 3. ACTIVE MEMBERS */}
+                {/* 3. MEMBERS MANAGEMENT (OWNER) OR PUBLIC SUBSCRIBERS */}
+                {isOwner ? (
+                    <OwnerMemberDashboard
+                        gymId={gymId}
+                        members={members}
+                        plans={plans}
+                        onRefreshMembers={onRefreshMembers || (async () => {})}
+                        onRemoveMember={(id, name) => {
+                            setRemoveFailed(false);
+                            setRemoveTarget({ id, name });
+                        }}
+                    />
+                ) : (
                 <View style={[styles.sectionCard, { backgroundColor: cardBg }]}>
                     <View style={styles.headerRow}>
                         <View style={styles.titleWithIcon}>
@@ -352,26 +372,16 @@ export function PeopleTab({
                                             Subscriber
                                         </ThemedText>
                                     </TouchableOpacity>
-                                    {isOwner && (
-                                        <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${m.user?.full_name || 'subscriber'}`}
-                                            style={styles.memberMenu} onPress={() => {
-                                                setRemoveFailed(false);
-                                                setRemoveTarget({ id: m.id, name: m.user?.full_name || m.user?.username || 'this subscriber' });
-                                            }}>
-                                            <IconSymbol name="trash" size={17} color={errorColor} />
-                                        </Pressable>
-                                    )}
                                 </View>
                             ))}
                         </View>
                     ) : (
                         <ThemedText style={[styles.emptyNote, { color: secondaryText }]}>
-                            {isOwner
-                                ? 'No active subscribers yet.'
-                                : 'No subscribers yet.'}
+                            No subscribers yet.
                         </ThemedText>
                     )}
                 </View>
+                )}
             </View>
 
             {isOwner && removeTarget && (
@@ -656,7 +666,8 @@ const styles = StyleSheet.create({
         marginTop: 2,
     },
     requestCard: {
-        padding: 14,
+        paddingVertical: 14,
+        paddingHorizontal: 10,
         borderRadius: 16,
         borderWidth: 1,
         gap: 12,

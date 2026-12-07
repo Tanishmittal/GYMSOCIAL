@@ -24,6 +24,7 @@ interface GymInfoCardProps {
     isOwner?: boolean;
     isFollowing?: boolean;
     onPressFollow?: () => void;
+    onPressFollowers?: () => void;
     membershipStatus?: string | null;
     onPressJoin?: () => void;
 }
@@ -31,7 +32,7 @@ interface GymInfoCardProps {
 export function GymInfoCard({
     name, about, location, rating = 0, logoUrl, hours, isVerified, stats,
     phone, email, website, onPressLocation, onPressCall, onPressEmail, onPressWebsite,
-    isOwner, isFollowing, onPressFollow, membershipStatus, onPressJoin,
+    isOwner, isFollowing, onPressFollow, onPressFollowers, membershipStatus, onPressJoin,
 }: GymInfoCardProps) {
     const card = useThemeColor({}, 'card');
     const background = useThemeColor({}, 'background');
@@ -41,7 +42,7 @@ export function GymInfoCard({
     const badge = useThemeColor({}, 'badgeBg');
     const pending = membershipStatus === 'pending';
     const member = membershipStatus === 'active';
-    const memberAction = !isOwner && member && onPressJoin;
+    const statusAction = !isOwner && (member || pending) ? onPressJoin : undefined;
     const hasContactActions = Boolean((location && onPressLocation) || (phone && onPressCall)
         || (email && onPressEmail) || (website && onPressWebsite));
 
@@ -104,9 +105,11 @@ export function GymInfoCard({
                             </ThemedText>
                         </Pressable>
                     )}
-                    {memberAction && (
-                        <Pressable accessibilityRole="button" onPress={memberAction} style={styles.action}>
-                            <ThemedText style={[styles.detail, { color: secondary }]}>Unsubscribe</ThemedText>
+                    {statusAction && (
+                        <Pressable accessibilityRole="button" onPress={statusAction} style={styles.action}>
+                            <ThemedText style={[styles.detail, { color: secondary }]}>
+                                {pending ? 'Cancel request' : 'Unsubscribe'}
+                            </ThemedText>
                         </Pressable>
                     )}
                 </View>
@@ -127,14 +130,27 @@ export function GymInfoCard({
             {stats && (
                 <View style={[styles.stats, { borderColor: border }]}>
                     {([
-                        ['Followers', stats.followers],
-                        ['Subscribers', stats.members],
-                        ['Coaches', stats.coaches],
-                    ] as const).map(([label, value]) => (
-                        <View key={label} style={styles.stat}>
-                            <ThemedText style={styles.statNumber}>{(value || 0).toLocaleString()}</ThemedText>
-                            <ThemedText style={[styles.detail, { color: secondary }]}>{label}</ThemedText>
-                        </View>
+                        ['Followers', stats.followers, onPressFollowers],
+                        ['Subscribers', stats.members, undefined],
+                        ['Coaches', stats.coaches, undefined],
+                    ] as const).map(([label, value, onPress]) => (
+                        onPress ? (
+                            <Pressable
+                                key={label}
+                                accessibilityRole="button"
+                                accessibilityLabel={`View ${label.toLowerCase()}`}
+                                onPress={onPress}
+                                style={styles.stat}
+                            >
+                                <ThemedText style={styles.statNumber}>{(value || 0).toLocaleString()}</ThemedText>
+                                <ThemedText style={[styles.detail, { color: secondary }]}>{label}</ThemedText>
+                            </Pressable>
+                        ) : (
+                            <View key={label} style={styles.stat}>
+                                <ThemedText style={styles.statNumber}>{(value || 0).toLocaleString()}</ThemedText>
+                                <ThemedText style={[styles.detail, { color: secondary }]}>{label}</ThemedText>
+                            </View>
+                        )
                     ))}
                 </View>
             )}

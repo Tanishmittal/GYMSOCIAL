@@ -138,6 +138,7 @@ export interface GymProfile extends Gym {
 }
 
 export interface GymFormData {
+    membershipTimezone?: string;
     name: string;
     location: string;
     about: string;
@@ -195,4 +196,86 @@ export interface WorkoutSession {
             is_pr?: boolean;
         }[];
     }[];
+}
+
+export type MembershipStatus = 'pending' | 'active' | 'rejected' | 'expired' | 'paused' | 'cancelled';
+export type PaymentStatus = 'paid' | 'unpaid' | 'partial' | 'overdue';
+export type PaymentMethod = 'cash' | 'upi' | 'card' | 'bank_transfer' | 'other';
+
+export interface GymPlanSummary {
+    id?: string | null;
+    name?: string | null;
+    price?: number | null;
+    currency?: string | null;
+    period?: string | null;
+}
+
+export interface GymMembershipTerm {
+    id: string;
+    plan_id: string | null;
+    plan_name: string | null;
+    price: number;
+    currency: string;
+    period: string;
+    start_date: string;
+    end_date: string;
+    amount_paid: number;
+    cancelled_at?: string | null;
+}
+
+export interface GymMembership {
+    id: string;
+    gym_id: string;
+    user_id: string;
+    role: 'member' | 'admin';
+    status: MembershipStatus;
+    created_at: string;
+    plan_id?: string | null;
+    plan_name?: string | null;
+    plan_price?: number | null;
+    plan_currency?: string | null;
+    plan_period?: string | null;
+    start_date?: string | null;
+    end_date?: string | null;
+    payment_status?: PaymentStatus | null;
+    payment_method?: PaymentMethod | null;
+    amount_paid?: number | null;
+    billed_amount?: number | null;
+    last_paid_at?: string | null;
+    owner_notes?: string | null;
+    membership_timezone?: string;
+    current_term?: GymMembershipTerm;
+    upcoming_term?: GymMembershipTerm;
+    earlier_terms?: GymMembershipTerm[];
+    earlier_base_balance?: { amount: number; currency: string; planName?: string | null; startDate?: string | null };
+    user?: {
+        id: string;
+        full_name?: string | null;
+        username?: string | null;
+        avatar_url?: string | null;
+        is_verified?: boolean | null;
+    } | null;
+    gym?: {
+        id: string;
+        name: string;
+        address?: string | null;
+        image_url?: string | null;
+        config?: {
+            logoUrl?: string | null;
+        } | null;
+    } | null;
+}
+
+export interface GymMembershipPayment {
+    id: string;
+    term_id?: string | null;
+    membership_id: string;
+    gym_id: string;
+    user_id: string;
+    amount: number;
+    currency: string;
+    payment_method: PaymentMethod;
+    notes?: string | null;
+    recorded_by?: string | null;
+    paid_at: string;
 }

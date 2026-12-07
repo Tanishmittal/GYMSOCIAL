@@ -68,6 +68,11 @@ export function SettingsPage() {
                     onPress={() => router.push('/edit-profile')}
                 />
                 <SettingRow
+                    icon="creditcard.fill"
+                    label="My Gym Memberships"
+                    onPress={() => router.push('/my-memberships' as any)}
+                />
+                <SettingRow
                     icon="shield.fill"
                     label="Privacy Policy"
                     onPress={() => { void Linking.openURL(PRIVACY_POLICY_URL); }}
