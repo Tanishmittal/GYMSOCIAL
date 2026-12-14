@@ -3,7 +3,6 @@ import { useAuth } from '@/services/auth-context';
 import { useRouter } from 'expo-router';
 import React from 'react';
 import {
-    Pressable,
     StyleProp,
     StyleSheet,
     TextStyle,

@@ -28,7 +28,6 @@ export function PostGrid({ userId, gymId, showPRsTab = false, isOwner = true }: 
     const secondaryColor = useThemeColor({}, 'secondary');
     const textColor = useThemeColor({}, 'text');
     const surfaceColor = useThemeColor({}, 'card');
-    const primaryColor = useThemeColor({}, 'primary');
     const badgeBg = useThemeColor({}, 'badgeBg');
 
     const router = useRouter();

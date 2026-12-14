@@ -6,7 +6,7 @@ import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useAuth } from '@/services/auth-context';
 import { ChatMessage, ConversationSummary, MessageService, parseMessageMedia } from '@/services/message.service';
-import { StorageService } from '@/services/storage.service';
+import { useChatComposer } from '@/hooks/use-chat-composer';
 import { useNavigation } from '@/ui-state/navigation-context';
 import { formatMessageDateDivider, formatMessageTime } from '@/utils/date';
 import * as ImagePicker from 'expo-image-picker';
@@ -55,19 +55,16 @@ export function FloatingChat() {
     const { isChatOpen, setChatOpen, activeConvoId, setActiveConvoId } = useNavigation();
     const [conversations, setConversations] = useState<ConversationSummary[]>([]);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
-    const [messageText, setMessageText] = useState('');
+    const [loadingMsgs, setLoadingMsgs] = useState(Boolean(user?.id && activeConvoId));
+    const { message: messageText, setMessage: setMessageText, selectedImage, setSelectedImage, isUploading, handleSend } =
+        useChatComposer(user?.id, activeConvoId, loadingMsgs, msg => setMessages(prev => [...prev, msg]));
     const [loadingConvos, setLoadingConvos] = useState(false);
-    const [loadingMsgs, setLoadingMsgs] = useState(false);
-    const [selectedImage, setSelectedImage] = useState<string | null>(null);
-    const [isUploading, setIsUploading] = useState(false);
     const [viewerImage, setViewerImage] = useState<string | null>(null);
     const scrollViewRef = useRef<any>(null);
 
     // Theme colors
     const primaryColor = useThemeColor({}, 'primary');
     const accentColor = useThemeColor({}, 'accent');
-    const backgroundColor = useThemeColor({}, 'background');
-    const cardColor = useThemeColor({}, 'card');
     const textColor = useThemeColor({}, 'text');
     const borderColor = useThemeColor({}, 'border');
     const secondaryText = useThemeColor({}, 'secondary');
@@ -79,27 +76,35 @@ export function FloatingChat() {
         if (!user?.id || !isChatOpen) return;
         const loadConvos = async () => {
             setLoadingConvos(true);
-            const { data } = await MessageService.getConversations(user.id);
+            const { data } = await MessageService.listConversations();
             setConversations(data || []);
             setLoadingConvos(false);
         };
         loadConvos();
     }, [user?.id, isChatOpen]);
 
+    const [previousConversation, setPreviousConversation] = useState({ activeConvoId, userId: user?.id });
+    if (previousConversation.activeConvoId !== activeConvoId || previousConversation.userId !== user?.id) {
+        setPreviousConversation({ activeConvoId, userId: user?.id });
+        setMessages([]);
+        setViewerImage(null);
+        setLoadingMsgs(Boolean(user?.id && activeConvoId));
+    }
+
     // Fetch Active Conversation Messages & Subscribe
     useEffect(() => {
-        if (!user?.id || !activeConvoId) {
-            setMessages([]);
-            return;
-        }
+        if (!user?.id || !activeConvoId) return;
+        let active = true;
 
         const loadMsgs = async () => {
             setLoadingMsgs(true);
             const { data } = await MessageService.getMessages(user.id, activeConvoId);
-            setMessages(data || []);
-            setLoadingMsgs(false);
+            if (active) {
+                setMessages(data || []);
+                setLoadingMsgs(false);
+            }
         };
-        loadMsgs();
+        const pendingLoad = setTimeout(() => { void loadMsgs(); }, 0);
 
         // Realtime subscription
         const unsubscribe = MessageService.subscribeToMessages(user.id, (newMsg) => {
@@ -109,6 +114,8 @@ export function FloatingChat() {
         });
 
         return () => {
+            active = false;
+            clearTimeout(pendingLoad);
             unsubscribe();
         };
     }, [user?.id, activeConvoId]);
@@ -132,46 +139,6 @@ export function FloatingChat() {
         } catch (err: any) {
             Alert.alert('Error', err.message || 'Could not open image library');
         }
-    };
-
-    const handleSend = async (overrideText?: string) => {
-        const textToSend = overrideText !== undefined ? overrideText : messageText;
-        if ((!textToSend.trim() && !selectedImage) || !user?.id || !activeConvoId || isUploading) return;
-        const text = textToSend.trim();
-        const localImg = selectedImage;
-
-        setMessageText('');
-        setSelectedImage(null);
-
-        const optimisticMsg: ChatMessage = {
-            id: Date.now().toString(),
-            sender_id: user.id,
-            receiver_id: activeConvoId,
-            content: text,
-            media_url: localImg,
-            media_type: localImg ? 'image' : null,
-            is_read: false,
-            created_at: new Date().toISOString(),
-        };
-
-        setMessages((prev) => [...prev, optimisticMsg]);
-
-        let uploadedUrl: string | undefined = undefined;
-        if (localImg) {
-            setIsUploading(true);
-            try {
-                const uploadRes = await StorageService.uploadImage('posts', 'chat_media', localImg);
-                if (uploadRes.data) {
-                    uploadedUrl = uploadRes.data;
-                }
-            } catch (err) {
-                console.error('Error uploading chat image:', err);
-            } finally {
-                setIsUploading(false);
-            }
-        }
-
-        await MessageService.sendMessage(user.id, activeConvoId, text, uploadedUrl || localImg || undefined);
     };
 
     if (!isChatOpen) {
@@ -244,9 +211,6 @@ export function FloatingChat() {
                             <View>
                                 <ThemedText style={styles.recipientName} numberOfLines={1}>
                                     {currentConvo?.user.name}
-                                </ThemedText>
-                                <ThemedText style={[styles.recipientStatus, { color: '#10B981' }]}>
-                                    Active now
                                 </ThemedText>
                             </View>
                         </View>
@@ -571,7 +535,7 @@ export function FloatingChat() {
                                             Press enter to send
                                         </ThemedText>
                                     </View>
-                                    <TouchableOpacity style={styles.removeBtn} onPress={() => setSelectedImage(null)}>
+                                    <TouchableOpacity style={styles.removeBtn} disabled={isUploading} onPress={() => setSelectedImage(null)}>
                                         <IconSymbol name="xmark.circle.fill" size={20} color={secondaryText} />
                                     </TouchableOpacity>
                                 </View>
@@ -615,13 +579,13 @@ export function FloatingChat() {
                                     placeholderTextColor={secondaryText}
                                     value={messageText}
                                     onChangeText={setMessageText}
-                                    onSubmitEditing={() => handleSend()}
-                                    editable={!isUploading}
+                                    onSubmitEditing={handleSend}
+                                    editable={!loadingMsgs && !isUploading}
                                 />
 
                                 <TouchableOpacity
-                                    onPress={() => handleSend()}
-                                    disabled={isUploading || (!messageText.trim() && !selectedImage)}
+                                    onPress={handleSend}
+                                    disabled={loadingMsgs || isUploading || (!messageText.trim() && !selectedImage)}
                                     style={[
                                         styles.sendBtn,
                                         (messageText.trim() || selectedImage) && {
@@ -753,10 +717,6 @@ const styles = StyleSheet.create({
     recipientName: {
         fontSize: 13.5,
         fontWeight: '700',
-    },
-    recipientStatus: {
-        fontSize: 10.5,
-        fontWeight: '600',
     },
     headerTitle: {
         fontSize: 16,

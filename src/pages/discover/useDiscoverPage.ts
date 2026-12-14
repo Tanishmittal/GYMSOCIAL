@@ -19,6 +19,7 @@ export type DiscoverFilter = (typeof FILTERS)[number];
 
 export function useDiscoverPage() {
     const { user } = useAuth();
+    const userId = user?.id;
     const router = useRouter();
     const { filter } = useLocalSearchParams<{ filter?: string }>();
     const [activeFilter, setActiveFilter] = useState<DiscoverFilter>(() => filter === 'People' ? 'People' : 'All');
@@ -54,12 +55,12 @@ export function useDiscoverPage() {
         try {
             const [gymsRes, trainersRes, usersRes, workoutsRes, postsRes, challengesRes, followingRes] = await Promise.all([
                 GymService.getNearbyGyms(8),
-                ProfileService.getFeaturedTrainers(user?.id, 8),
-                ProfileService.getSuggestedUsers(user?.id, 10),
+                ProfileService.getFeaturedTrainers(userId, 8),
+                ProfileService.getSuggestedUsers(userId, 10),
                 FitnessService.getPopularWorkouts(8),
                 SocialService.getFeed(24),
                 FitnessService.getChallenges(1),
-                user?.id ? SocialService.getFollowingUserIds(user.id) : Promise.resolve({ data: new Set<string>(), error: null })
+                userId ? SocialService.getFollowingUserIds(userId) : Promise.resolve({ data: new Set<string>(), error: null })
             ]);
 
             if (gymsRes.data) {
@@ -118,10 +119,13 @@ export function useDiscoverPage() {
             setLoading(false);
             setIsRefreshing(false);
         }
-    }, [user?.id]);
+    }, [userId]);
 
     useEffect(() => {
-        loadDiscoverData();
+        const pendingLoad = setTimeout(() => {
+            void loadDiscoverData();
+        }, 0);
+        return () => clearTimeout(pendingLoad);
     }, [loadDiscoverData]);
 
     const handleRefresh = useCallback(() => {
@@ -130,7 +134,7 @@ export function useDiscoverPage() {
 
     // Optimistic follow toggle with batch state
     const toggleFollow = useCallback(async (targetUserId: string) => {
-        if (!user?.id || user.id === targetUserId) return;
+        if (!userId || userId === targetUserId) return;
 
         const isCurrentlyFollowing = followingIds.has(targetUserId);
         const updatedSet = new Set(followingIds);
@@ -154,25 +158,34 @@ export function useDiscoverPage() {
                 return copy;
             });
         }
-    }, [user?.id, followingIds]);
+    }, [userId, followingIds]);
+
+    const hasSearchQuery = Boolean(searchQuery.trim());
+    const [searchFailed, setSearchFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
+    const [previousQuery, setPreviousQuery] = useState(searchQuery);
+    if (previousQuery !== searchQuery) {
+        setPreviousQuery(searchQuery);
+        setSearchFailed(false);
+        setIsSearching(hasSearchQuery);
+        setSearchResults({ gyms: [], users: [] });
+    }
 
     // Search effect with debounce
     useEffect(() => {
-        if (!searchQuery.trim()) {
-            setSearchResults({ gyms: [], users: [] });
-            setIsSearching(false);
-            return;
-        }
+        if (!hasSearchQuery) return;
+        let active = true;
 
         const handler = setTimeout(async () => {
             setIsSearching(true);
             try {
                 const [gymsRes, profilesRes] = await Promise.all([
                     GymService.searchGyms(searchQuery),
-                    ProfileService.searchUsers(searchQuery, user?.id)
+                    ProfileService.searchUsers(searchQuery, userId)
                 ]);
 
-                setSearchResults({
+                if (gymsRes.error || profilesRes.error) throw gymsRes.error || profilesRes.error;
+                if (active) setSearchResults({
                     gyms: (gymsRes.data || []).map((g: any) => ({
                         id: g.id,
                         name: g.name,
@@ -191,15 +204,18 @@ export function useDiscoverPage() {
                         mutualCount: 0
                     }))
                 });
-            } catch (err) {
-                console.error('Search failed:', err);
+            } catch {
+                if (active) setSearchFailed(true);
             } finally {
-                setIsSearching(false);
+                if (active) setIsSearching(false);
             }
         }, 350);
 
-        return () => clearTimeout(handler);
-    }, [searchQuery, user?.id]);
+        return () => {
+            active = false;
+            clearTimeout(handler);
+        };
+    }, [attempt, hasSearchQuery, searchQuery, userId]);
 
     const suggestedPeople: Profile[] = [
         ...trainers.map(t => ({
@@ -214,7 +230,7 @@ export function useDiscoverPage() {
             isGymOwner: false,
             role: 'member' as const
         }))
-    ].filter(p => p.id !== user?.id);
+    ].filter(p => p.id !== userId);
 
     return {
         activeFilter,
@@ -232,6 +248,8 @@ export function useDiscoverPage() {
         setSearchQuery,
         searchResults,
         isSearching,
+        searchFailed,
+        retrySearch: () => { setSearchFailed(false); setIsSearching(true); setAttempt(n => n + 1); },
         loading,
         isRefreshing,
         refresh: handleRefresh

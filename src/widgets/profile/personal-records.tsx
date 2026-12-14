@@ -44,7 +44,6 @@ export function PersonalRecords({ userId, isOwner = true }: PersonalRecordsProps
     const secondaryColor = useThemeColor({}, 'secondary');
     const textColor = useThemeColor({}, 'text');
     const accentColor = useThemeColor({}, 'accent');
-    const primaryColor = useThemeColor({}, 'primary');
     const badgeBg = useThemeColor({}, 'badgeBg');
 
     return (

@@ -57,9 +57,6 @@ export function LoginPage({ onClose, initialMode }: { onClose?: () => void; init
     const bgColor = useThemeColor({}, 'background');
     const textColor = useThemeColor({}, 'text');
     const secondaryColor = useThemeColor({}, 'secondary');
-    const borderColor = useThemeColor({}, 'border');
-    const badgeBg = useThemeColor({}, 'badgeBg');
-    const cardBg = useThemeColor({}, 'card');
 
     const [showPassword, setShowPassword] = useState(false);
     const [focusedField, setFocusedField] = useState<'email' | 'password' | null>(null);
@@ -92,7 +89,7 @@ export function LoginPage({ onClose, initialMode }: { onClose?: () => void; init
     const slide = useSharedValue(isSignUp ? 1 : 0);
     useEffect(() => {
         slide.value = withSpring(isSignUp ? 1 : 0, { damping: 22, stiffness: 180 });
-    }, [isSignUp]);
+    }, [isSignUp, slide]);
 
     const indicatorStyle = useAnimatedStyle(() => {
         const translateX = interpolate(

@@ -7,7 +7,7 @@ import { ProfileService } from '@/services/profile.service';
 import { StorageService } from '@/services/storage.service';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
@@ -52,7 +52,7 @@ export function ProgressPhotos({ userId, isOwner = true, onAddPress }: ProgressP
     const primaryColor = useThemeColor({}, 'primary');
     const badgeBg = useThemeColor({}, 'badgeBg');
 
-    const loadPhotos = async () => {
+    const loadPhotos = useCallback(async () => {
         if (!userId) {
             setPhotos([]);
             setLoading(false);
@@ -66,11 +66,14 @@ export function ProgressPhotos({ userId, isOwner = true, onAddPress }: ProgressP
             setPhotos([]);
         }
         setLoading(false);
-    };
+    }, [userId]);
 
     useEffect(() => {
-        loadPhotos();
-    }, [userId]);
+        const pendingLoad = setTimeout(() => {
+            void loadPhotos();
+        }, 0);
+        return () => clearTimeout(pendingLoad);
+    }, [loadPhotos]);
 
     const handleAddPhoto = () => {
         if (onAddPress) {

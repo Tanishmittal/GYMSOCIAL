@@ -1,4 +1,5 @@
 import { formatTimeAgo } from '@/utils/date';
+import { StorageService } from './storage.service';
 import { supabase } from './client';
 
 export interface ChatMessage {
@@ -76,70 +77,87 @@ function formatConversationPreview(msg: any): string {
     return text || msg.content || '';
 }
 
-export const MessageService = {
-    async getConversations(userId?: string, limitMessages = 200) {
-        try {
-            let activeUserId = userId;
-            if (!activeUserId) {
-                const { data: auth } = await supabase.auth.getUser();
-                activeUserId = auth.user?.id;
-            }
-            if (!activeUserId) return { data: [], error: null };
+// Only persist object keys. Resolve private attachments for the current session.
+async function resolveMedia(messages: ChatMessage[]) {
+    const paths = messages.flatMap(m => m.media_url?.startsWith('chat-media/') ? [m.media_url.slice(11)] : []);
+    if (!paths.length) return messages;
+    const { data } = await supabase.storage.from('chat-media').createSignedUrls(paths, 3600)
+        .catch(() => ({ data: null }));
+    const urls = new Map(data?.map(item => [item.path, item.signedUrl]));
+    return messages.map(m => {
+        if (!m.media_url?.startsWith('chat-media/')) return m;
+        const url = urls.get(m.media_url.slice(11));
+        const caption = m.content === '[image]' ? '' : m.content;
+        return { ...m, media_url: url ?? null, content: url ? caption : (caption + ' [Photo unavailable]').trim() };
+    });
+}
 
-            const { data, error } = await supabase
-                .from('messages')
-                .select(`
-                    id,
-                    sender_id,
-                    receiver_id,
-                    content,
-                    is_read,
-                    created_at,
-                    sender:profiles!sender_id(id, full_name, username, avatar_url),
-                    receiver:profiles!receiver_id(id, full_name, username, avatar_url)
-                `)
-                .or(`sender_id.eq.${activeUserId},receiver_id.eq.${activeUserId}`)
-                .order('created_at', { ascending: false })
-                .limit(limitMessages);
-
-            if (error) return { data: [], error };
-
-            const conversationsMap = new Map<string, ConversationSummary>();
-
-            (data || []).forEach((msg: any) => {
-                const isSender = msg.sender_id === activeUserId;
-                const partner = isSender ? msg.receiver : msg.sender;
-                if (!partner?.id) return;
-
-                if (!conversationsMap.has(partner.id)) {
-                    conversationsMap.set(partner.id, {
-                        id: partner.id,
-                        user: {
-                            id: partner.id,
-                            name: partner.full_name || partner.username || 'User',
-                            avatar: partner.avatar_url || '',
-                            username: partner.username || '',
-                            isOnline: false,
-                        },
-                        lastMessage: formatConversationPreview(msg),
-                        timestamp: msg.created_at,
-                        time: formatTimeAgo(msg.created_at, { short: true }),
-                        unreadCount: (!isSender && !msg.is_read) ? 1 : 0,
-                    });
-                } else if (!isSender && !msg.is_read) {
-                    const existing = conversationsMap.get(partner.id)!;
-                    existing.unreadCount += 1;
-                }
-            });
-
-            return { data: Array.from(conversationsMap.values()), error: null };
-        } catch (err: any) {
-            return { data: [], error: err };
+// Older deployments have no chat_inbox RPC. Page through rows until the migration lands.
+async function legacyInbox() {
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (!user) return { data: [], error: authError };
+    const byPartner = new Map<string, ConversationSummary>();
+    for (let start = 0; ; start += 200) {
+        const { data, error } = await supabase.from('messages')
+            .select('sender_id,receiver_id,content,media_url,media_type,is_read,created_at,sender:profiles!sender_id(id,full_name,username,avatar_url),receiver:profiles!receiver_id(id,full_name,username,avatar_url)')
+            .or('sender_id.eq.' + user.id + ',receiver_id.eq.' + user.id)
+            .order('created_at', { ascending: false }).order('id')
+            .range(start, start + 199);
+        if (error) return { data: [], error };
+        for (const row of data ?? []) {
+            const incoming = row.receiver_id === user.id;
+            const profile = incoming ? row.sender : row.receiver;
+            const partner = Array.isArray(profile) ? profile[0] : profile;
+            if (!partner?.id) continue;
+            const summary = byPartner.get(partner.id) ?? {
+                id: partner.id,
+                user: { id: partner.id, name: partner.full_name || partner.username || 'User',
+                    avatar: partner.avatar_url || '', username: partner.username || '' },
+                lastMessage: formatConversationPreview(row),
+                timestamp: row.created_at,
+                time: formatTimeAgo(row.created_at, { short: true }),
+                unreadCount: 0,
+            };
+            if (incoming && !row.is_read) summary.unreadCount++;
+            byPartner.set(partner.id, summary);
         }
-    },
+        if (!data || data.length < 200) break;
+    }
+    return { data: Array.from(byPartner.values()), error: null };
+}
 
-    async listConversations(limitMessages = 200) {
-        return this.getConversations(undefined, limitMessages);
+export const MessageService = {
+    async listConversations() {
+        const conversations: ConversationSummary[] = [];
+        const pageSize = 200;
+        try {
+            for (let start = 0; ; start += pageSize) {
+                const { data, error } = await supabase.rpc('chat_inbox')
+                    .order('created_at', { ascending: false }).order('partner_id')
+                    .range(start, start + pageSize - 1);
+                if (error?.code === 'PGRST202') return await legacyInbox();
+                if (error) return { data: [], error };
+                for (const row of data ?? []) {
+                    conversations.push({
+                        id: row.partner_id,
+                        user: {
+                            id: row.partner_id,
+                            name: row.full_name || row.username || 'User',
+                            avatar: row.avatar_url || '',
+                            username: row.username || '',
+                        },
+                        lastMessage: formatConversationPreview(row),
+                        timestamp: row.created_at,
+                        time: formatTimeAgo(row.created_at, { short: true }),
+                        unreadCount: Number(row.unread_count),
+                    });
+                }
+                if (!data || data.length < pageSize) break;
+            }
+            return { data: conversations, error: null };
+        } catch (error) {
+            return { data: [], error };
+        }
     },
 
     async getMessages(userId: string, partnerId: string) {
@@ -160,10 +178,24 @@ export const MessageService = {
                 .eq('receiver_id', userId)
                 .eq('is_read', false);
 
-            return { data: (data || []) as ChatMessage[], error: null };
+            return { data: await resolveMedia(data || []), error: null };
         } catch (err: any) {
             return { data: [], error: err };
         }
+    },
+
+    async sendChat(sender: string, receiver: string, text: string, image: string | null) {
+        let media: string | undefined;
+        if (image) {
+            const upload = await StorageService.uploadImage('chat-media', sender + '/' + receiver, image);
+            if (upload.error || !upload.data?.startsWith(sender + '/' + receiver + '/')) {
+                return { data: null, error: upload.error || new Error('Photo upload failed') };
+            }
+            media = 'chat-media/' + upload.data;
+        }
+        const result = await this.sendMessage(sender, receiver, text, media);
+        if (result.error || !result.data || !image) return result;
+        return { data: { ...result.data, media_url: image }, error: null };
     },
 
     async sendMessage(
@@ -174,6 +206,9 @@ export const MessageService = {
         mediaType: 'image' | 'video' | 'story_reply' | null = null
     ) {
         const trimmedContent = content?.trim() || '';
+        if (mediaUrl && !/^(https?:\/\/|chat-media\/)/i.test(mediaUrl)) {
+            return { data: null, error: new Error('Expected an uploaded attachment') };
+        }
         if (!trimmedContent && !mediaUrl) {
             return { data: null, error: new Error('Message content or media cannot be empty') };
         }
@@ -184,7 +219,7 @@ export const MessageService = {
             const insertPayload: any = {
                 sender_id: senderId,
                 receiver_id: receiverId,
-                content: trimmedContent || mediaUrl || (detectedMediaType === 'story_reply' ? '[story_reply]' : '[image]'),
+                content: trimmedContent || (detectedMediaType === 'story_reply' ? '[story_reply]' : '[image]'),
                 is_read: false,
             };
 
@@ -200,7 +235,7 @@ export const MessageService = {
                 .single();
 
             // Fallback if media_url column is not present in schema
-            if (error && (error.message?.includes('media_url') || error.message?.includes('column'))) {
+            if (error && !mediaUrl?.startsWith('chat-media/') && (error.message?.includes('media_url') || error.message?.includes('column'))) {
                 const fallbackPayload = {
                     sender_id: senderId,
                     receiver_id: receiverId,
@@ -259,6 +294,7 @@ export const MessageService = {
     },
 
     subscribeToMessages(userId: string, onNewMessage: (msg: ChatMessage) => void) {
+        let active = true;
         const channel = supabase
             .channel(`public:messages:${userId}-${Date.now()}`)
             .on(
@@ -269,13 +305,15 @@ export const MessageService = {
                     table: 'messages',
                     filter: `receiver_id=eq.${userId}`,
                 },
-                (payload) => {
-                    onNewMessage(payload.new as ChatMessage);
+                async (payload) => {
+                    const [message] = await resolveMedia([payload.new as ChatMessage]);
+                    if (active) onNewMessage(message);
                 }
             )
             .subscribe();
 
         return () => {
+            active = false;
             supabase.removeChannel(channel);
         };
     },

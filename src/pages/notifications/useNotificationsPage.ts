@@ -31,7 +31,10 @@ export function useNotificationsPage() {
 
     useEffect(() => {
         if (authLoading) return;
-        loadNotifications();
+        const pendingLoad = setTimeout(() => {
+            void loadNotifications();
+        }, 0);
+        return () => clearTimeout(pendingLoad);
     }, [authLoading, loadNotifications]);
 
     useEffect(() => {

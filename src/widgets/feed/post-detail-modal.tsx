@@ -17,14 +17,13 @@ import {
     Image,
     Modal,
     Pressable,
-    Share,
     StyleSheet,
     TouchableOpacity,
     View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CommentSheet } from './comment-sheet';
-import { ActionItem, PostActionMenu } from './post-action-menu';
+import { PostActionMenu } from './post-action-menu';
 
 interface PostDetailModalProps {
     visible: boolean;
@@ -63,6 +62,12 @@ export function PostDetailModal({ visible, onClose, posts, initialIndex, onPostD
     const [isCommentSheetVisible, setCommentSheetVisible] = useState(false);
     const [isActionMenuVisible, setActionMenuVisible] = useState(false);
 
+    const [previousSelection, setPreviousSelection] = useState({ visible, initialIndex });
+    if (previousSelection.visible !== visible || previousSelection.initialIndex !== initialIndex) {
+        setPreviousSelection({ visible, initialIndex });
+        if (visible) setCurrentIndex(initialIndex);
+    }
+
     // Filter for video posts only
     const videoPosts = (posts || []).filter(p => p.mediaType === 'video' || p.videoUrl);
     const currentPost = videoPosts && videoPosts[currentIndex] ? videoPosts[currentIndex] : null;
@@ -72,25 +77,25 @@ export function PostDetailModal({ visible, onClose, posts, initialIndex, onPostD
     const [likesCount, setLikesCount] = useState(0);
     const [viewsCount, setViewsCount] = useState(0);
 
-    useEffect(() => {
-        if (visible) {
-            setCurrentIndex(initialIndex);
+    const activePost = visible ? currentPost : null;
+    const [previousPost, setPreviousPost] = useState<Post | null>(null);
+    if (previousPost !== activePost) {
+        setPreviousPost(activePost);
+        if (activePost) {
+            setLiked(activePost.hasLiked || false);
+            setLikesCount(activePost.likesCount || 0);
+            setViewsCount(activePost.viewsCount || 0);
         }
-    }, [visible, initialIndex]);
+    }
 
     useEffect(() => {
-        if (visible && currentPost) {
-            setLiked(currentPost.hasLiked || false);
-            setLikesCount(currentPost.likesCount || 0);
-            setViewsCount(currentPost.viewsCount || 0);
-
-            SocialService.recordPostView(currentPost.id).then(({ viewsCount: updated }) => {
-                if (updated > 0) {
-                    setViewsCount(updated);
-                }
-            });
-        }
-    }, [visible, currentPost]);
+        if (!activePost) return;
+        let active = true;
+        SocialService.recordPostView(activePost.id).then(({ viewsCount: updated }) => {
+            if (active && updated > 0) setViewsCount(updated);
+        });
+        return () => { active = false; };
+    }, [activePost]);
 
     const handleLike = async () => {
         if (!currentPost) return;

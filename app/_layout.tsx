@@ -78,7 +78,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     } else if (user && (segments as any).length === 0) {
       router.replace('/(tabs)');
     }
-  }, [user, loading, segments, isProfileComplete, isProfileChecking]);
+  }, [user, loading, segments, isProfileComplete, isProfileChecking, router]);
 
   if (loading || isProfileChecking) {
     return (
@@ -107,7 +107,7 @@ function AppLayoutContent() {
       duration: 280,
       easing: Easing.out(Easing.cubic),
     });
-  }, [isHubOpen]);
+  }, [isHubOpen, progress]);
 
   const mainScreenAnimatedStyle = useAnimatedStyle(() => {
     const translateX = interpolate(

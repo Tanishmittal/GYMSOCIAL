@@ -2,7 +2,7 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { FitnessTrackingService } from '@/services/fitness-tracking.service';
-import { OFFICIAL_ROUTINE_TEMPLATES, RoutineTemplate } from '@/constants/routine-templates';
+import { OFFICIAL_ROUTINE_TEMPLATES } from '@/constants/routine-templates';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useState } from 'react';
 import {
@@ -39,7 +39,6 @@ export function SelectSplitModal({
     const primaryColor = useThemeColor({}, 'primary');
     const secondaryText = useThemeColor({}, 'secondary');
     const bgColor = useThemeColor({}, 'background');
-    const textColor = useThemeColor({}, 'text');
     const colorScheme = useColorScheme();
     const isDark = colorScheme === 'dark';
 
@@ -49,32 +48,31 @@ export function SelectSplitModal({
 
     useEffect(() => {
         if (!visible) return;
-        loadRoutinesAndActiveId();
-    }, [visible, userId]);
-
-    const loadRoutinesAndActiveId = async () => {
-        setLoading(true);
-        try {
-            // Load saved active routine ID
-            const savedActiveId = await AsyncStorage.getItem(ACTIVE_SPLIT_STORAGE_KEY);
-            if (savedActiveId) {
-                setActiveRoutineId(savedActiveId);
-            } else {
-                setActiveRoutineId('template-classic-7day');
-            }
-
-            if (userId) {
-                const { data } = await FitnessTrackingService.getUserRoutines(userId);
-                if (data) {
-                    setRoutines(data);
+        let active = true;
+        const loadRoutinesAndActiveId = async () => {
+            try {
+                const savedActiveId = await AsyncStorage.getItem(ACTIVE_SPLIT_STORAGE_KEY);
+                if (!active) return;
+                setActiveRoutineId(savedActiveId || 'template-classic-7day');
+                if (userId) {
+                    const { data } = await FitnessTrackingService.getUserRoutines(userId);
+                    if (active && data) setRoutines(data);
                 }
+            } catch (e) {
+                console.error('Failed to load routines:', e);
+            } finally {
+                if (active) setLoading(false);
             }
-        } catch (e) {
-            console.error('Failed to load routines:', e);
-        } finally {
-            setLoading(false);
-        }
-    };
+        };
+        const pendingLoad = setTimeout(() => {
+            setLoading(true);
+            void loadRoutinesAndActiveId();
+        }, 0);
+        return () => {
+            active = false;
+            clearTimeout(pendingLoad);
+        };
+    }, [visible, userId]);
 
     const handleApplySplit = async (routine: any) => {
         try {

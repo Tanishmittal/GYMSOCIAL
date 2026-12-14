@@ -1,27 +1,29 @@
 import { useAuth } from '@/services/auth-context';
 import { MessageService } from '@/services/message.service';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 
 export function useUnreadMessages() {
     const { user } = useAuth();
-    const [unreadCount, setUnreadCount] = useState<number>(0);
+    const userId = user?.id;
+    const [unread, setUnread] = useState<{ userId: string; count: number } | null>(null);
+    const requestsRef = useRef({ latest: 0 });
 
-    const refreshUnreadCount = useCallback(async () => {
-        if (!user?.id) {
-            setUnreadCount(0);
-            return;
-        }
-        const { count } = await MessageService.getUnreadMessagesCount(user.id);
-        setUnreadCount(count);
-    }, [user?.id]);
+    const refreshUnreadCount = useCallback(() => {
+        if (!userId) return Promise.resolve();
+        const requests = requestsRef.current;
+        const request = ++requests.latest;
+        return MessageService.getUnreadMessagesCount(userId).then(({ count, error }) => {
+            if (!error && request === requests.latest) setUnread({ userId, count });
+        });
+    }, [userId]);
 
     useEffect(() => {
-        refreshUnreadCount();
+        if (!userId) return;
+        const requests = requestsRef.current;
+        void refreshUnreadCount();
 
-        if (!user?.id) return;
-
-        const cleanupFn = MessageService.subscribeToUnreadCount(user.id, () => {
+        const cleanupFn = MessageService.subscribeToUnreadCount(userId, () => {
             refreshUnreadCount();
         });
 
@@ -34,10 +36,11 @@ export function useUnreadMessages() {
         const appStateSubscription = AppState.addEventListener('change', handleAppStateChange);
 
         return () => {
+            requests.latest++;
             if (cleanupFn) cleanupFn();
             appStateSubscription.remove();
         };
-    }, [user?.id, refreshUnreadCount]);
+    }, [userId, refreshUnreadCount]);
 
-    return { unreadCount, refreshUnreadCount };
+    return { unreadCount: unread && unread.userId === userId ? unread.count : 0, refreshUnreadCount };
 }

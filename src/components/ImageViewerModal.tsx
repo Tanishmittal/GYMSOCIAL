@@ -1,5 +1,4 @@
 import { IconSymbol } from '@/elements/icon-symbol';
-import { useThemeColor } from '@/hooks/use-theme-color';
 import React from 'react';
 import {
     Dimensions,
@@ -23,11 +22,12 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 export function ImageViewerModal({ visible, images, initialIndex, onClose }: ImageViewerModalProps) {
     const [currentIndex, setCurrentIndex] = React.useState(initialIndex);
     const insets = useSafeAreaInsets();
-    const bgColor = useThemeColor({}, 'background');
 
-    React.useEffect(() => {
+    const [previousSelection, setPreviousSelection] = React.useState({ initialIndex, visible });
+    if (previousSelection.initialIndex !== initialIndex || previousSelection.visible !== visible) {
+        setPreviousSelection({ initialIndex, visible });
         setCurrentIndex(initialIndex);
-    }, [initialIndex, visible]);
+    }
 
     const handlePrev = () => {
         if (currentIndex > 0) {

@@ -1,4 +1,3 @@
-import { WorkoutSession } from '@/types';
 import { supabase } from './client';
 
 export interface SetData {

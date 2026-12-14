@@ -8,8 +8,6 @@ import { AppShell } from '@/layouts/AppShell';
 import * as Haptics from 'expo-haptics';
 import React from 'react';
 import {
-    ActivityIndicator,
-    FlatList,
     Platform,
     RefreshControl,
     ScrollView,
@@ -45,9 +43,7 @@ export function ChatListPage() {
 
     const primaryColor = useThemeColor({}, 'primary');
     const accentColor = useThemeColor({}, 'accent');
-    const cardColor = useThemeColor({}, 'card');
     const textColor = useThemeColor({}, 'text');
-    const borderColor = useThemeColor({}, 'border');
     const secondaryText = useThemeColor({}, 'secondary');
 
     const handleFilterPress = (type: ChatFilterType) => {
@@ -360,35 +356,6 @@ export function ChatListPage() {
                                     </ThemedText>
                                 </TouchableOpacity>
 
-                                <TouchableOpacity
-                                    style={[
-                                        styles.filterPill,
-                                        filter === 'online' && [
-                                            styles.filterPillActive,
-                                            { backgroundColor: isDark ? '#FFFFFF' : '#000000' },
-                                        ],
-                                        filter !== 'online' && {
-                                            backgroundColor: isDark ? '#141418' : '#FFFFFF',
-                                            borderColor: isDark ? '#26262C' : '#EAEAEF',
-                                            borderWidth: 1,
-                                        },
-                                    ]}
-                                    onPress={() => handleFilterPress('online')}
-                                    activeOpacity={0.7}
-                                >
-                                    <View style={styles.onlineFilterPillContent}>
-                                        <View style={styles.filterDot} />
-                                        <ThemedText
-                                            style={[
-                                                styles.filterPillText,
-                                                filter === 'online' && { color: isDark ? '#000000' : '#FFFFFF' },
-                                                filter !== 'online' && { color: secondaryText },
-                                            ]}
-                                        >
-                                            Active
-                                        </ThemedText>
-                                    </View>
-                                </TouchableOpacity>
                             </View>
                         )}
 
@@ -729,17 +696,6 @@ const styles = StyleSheet.create({
     filterPillText: {
         fontSize: 12.5,
         fontWeight: '700',
-    },
-    onlineFilterPillContent: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-    },
-    filterDot: {
-        width: 7,
-        height: 7,
-        borderRadius: 3.5,
-        backgroundColor: '#10B981',
     },
     conversationsList: {
         paddingHorizontal: 16,

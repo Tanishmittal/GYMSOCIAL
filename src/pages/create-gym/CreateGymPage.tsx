@@ -126,24 +126,34 @@ export function CreateGymPage() {
     // Accordion state for FAQs in Step 3
     const [expandedFaqIndex, setExpandedFaqIndex] = useState<number | null>(null);
 
+    const hasSearchQuery = trainerInput.trim().length >= 2;
+    const [hadSearchQuery, setHadSearchQuery] = useState(hasSearchQuery);
+    if (hadSearchQuery !== hasSearchQuery) {
+        setHadSearchQuery(hasSearchQuery);
+        if (!hasSearchQuery) {
+            setSearchResults([]);
+            setIsSearching(false);
+        }
+    }
+
     // Live search GYMSOCIAL profiles when typing
     useEffect(() => {
         const query = trainerInput.trim();
-        if (query.length < 2) {
-            setSearchResults([]);
-            setIsSearching(false);
-            return;
-        }
+        if (!hasSearchQuery) return;
+        let active = true;
 
         const timer = setTimeout(async () => {
             setIsSearching(true);
             const { data } = await ProfileService.searchUsers(query, undefined, 5);
-            setSearchResults(data || []);
-            setIsSearching(false);
+            if (active) setSearchResults(data || []);
+            if (active) setIsSearching(false);
         }, 250);
 
-        return () => clearTimeout(timer);
-    }, [trainerInput]);
+        return () => {
+            active = false;
+            clearTimeout(timer);
+        };
+    }, [hasSearchQuery, trainerInput]);
 
     const primaryColor = useThemeColor({}, 'primary');
     const backgroundColor = useThemeColor({}, 'background');

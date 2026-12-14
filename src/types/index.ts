@@ -38,10 +38,7 @@ export interface Profile {
     equipmentAccess?: string[];
 }
 
-export interface User extends Profile {
-    // Union of profile and auth fields if needed, 
-    // for now used as alias for updates
-}
+export type User = Profile;
 
 export interface UserPR {
     id: string;

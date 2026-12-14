@@ -3,15 +3,7 @@ import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { SymbolWeight } from 'expo-symbols';
-import { ComponentProps } from 'react';
 import { OpaqueColorValue, type StyleProp, type TextStyle } from 'react-native';
-
-// Define the mapping structure to support multiple icon families
-type IconMappingItem =
-  | { family: 'MaterialIcons'; name: ComponentProps<typeof MaterialIcons>['name'] }
-  | { family: 'FontAwesome6'; name: ComponentProps<typeof FontAwesome6>['name'] }
-  | { family: 'Ionicons'; name: ComponentProps<typeof Ionicons>['name'] }
-  | { family: 'Feather'; name: ComponentProps<typeof Feather>['name'] };
 
 export type IconSymbolName = keyof typeof MAPPING;
 

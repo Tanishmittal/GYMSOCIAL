@@ -61,9 +61,11 @@ export function Avatar({
     const initials = getInitials(name);
 
     // Reset error state when source changes
-    React.useEffect(() => {
+    const [previousImageUri, setPreviousImageUri] = useState(imageUri);
+    if (previousImageUri !== imageUri) {
+        setPreviousImageUri(imageUri);
         setImageError(false);
-    }, [imageUri]);
+    }
 
     const hasValidImage = imageUri && !imageError && imageUri.trim().length > 0;
 

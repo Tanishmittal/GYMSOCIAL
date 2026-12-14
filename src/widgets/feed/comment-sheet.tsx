@@ -67,14 +67,20 @@ export function CommentSheet({ isVisible, onClose, postTitle, postId, currentUse
         setLoading(false);
     }, [postId]);
 
-    React.useEffect(() => {
-        if (isVisible && postId) {
-            loadComments();
-        } else if (!isVisible) {
+    const [wasVisible, setWasVisible] = useState(isVisible);
+    if (wasVisible !== isVisible) {
+        setWasVisible(isVisible);
+        if (!isVisible) {
             setReplyingTo(null);
             setNewComment('');
             setExpandedThreads(new Set());
         }
+    }
+
+    React.useEffect(() => {
+        if (!isVisible || !postId) return;
+        const pendingLoad = setTimeout(() => { void loadComments(); }, 0);
+        return () => clearTimeout(pendingLoad);
     }, [isVisible, postId, loadComments]);
 
     const handleLikeComment = async (commentId: string) => {

@@ -1,5 +1,5 @@
 import { useThemeColor } from '@/hooks/use-theme-color';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Animated, DimensionValue, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,7 +13,7 @@ interface SkeletonBlockProps {
 function SkeletonBlock({ width, height, borderRadius = 8, style }: SkeletonBlockProps) {
     const cardBg = useThemeColor({}, 'card');
     const border = useThemeColor({}, 'border');
-    const opacity = useRef(new Animated.Value(0.25)).current;
+    const [opacity] = useState(() => new Animated.Value(0.25));
 
     useEffect(() => {
         const pulse = Animated.loop(

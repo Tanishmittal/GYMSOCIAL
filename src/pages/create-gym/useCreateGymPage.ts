@@ -27,7 +27,8 @@ export function useCreateGymPage() {
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [isDraftSaved, setIsDraftSaved] = useState(false);
     const isInitialMount = useRef(true);
-    const activeDraftId = useRef<string>(draftId || `draft_${Date.now()}`);
+    const [initialDraftId] = useState(() => draftId || `draft_${Date.now()}`);
+    const activeDraftId = useRef(initialDraftId);
 
     useEffect(() => {
         const fetchUser = async () => {

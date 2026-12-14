@@ -2,7 +2,7 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { FitnessService } from '@/services/fitness.service';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
     ActivityIndicator,
     Modal,
@@ -35,7 +35,7 @@ export function WorkoutHistoryModal({ visible, onClose, userId }: WorkoutHistory
     const [loading, setLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
 
-    const loadHistory = async () => {
+    const loadHistory = useCallback(async () => {
         if (!userId) return;
         setLoading(true);
         try {
@@ -49,13 +49,13 @@ export function WorkoutHistoryModal({ visible, onClose, userId }: WorkoutHistory
             setLoading(false);
             setRefreshing(false);
         }
-    };
+    }, [userId]);
 
     useEffect(() => {
-        if (visible && userId) {
-            loadHistory();
-        }
-    }, [visible, userId]);
+        if (!visible || !userId) return;
+        const pendingLoad = setTimeout(() => { void loadHistory(); }, 0);
+        return () => clearTimeout(pendingLoad);
+    }, [visible, userId, loadHistory]);
 
     const handleRefresh = () => {
         setRefreshing(true);

@@ -4,7 +4,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { FitnessService } from '@/services/fitness.service';
 import { ProfileService } from '@/services/profile.service';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
     ActivityIndicator,
     KeyboardAvoidingView,
@@ -70,7 +70,9 @@ export function VitalSignCard({
     const [activityLevel, setActivityLevel] = useState<string>('moderate');
     const [fitnessGoal, setFitnessGoal] = useState<string>('maintenance');
 
-    useEffect(() => {
+    const [previousProfile, setPreviousProfile] = useState<typeof profile>(undefined);
+    if (previousProfile !== profile) {
+        setPreviousProfile(profile);
         if (profile) {
             setWeight(profile.weight ? String(profile.weight) : '');
             setHeight(profile.height ? String(profile.height) : '');
@@ -79,7 +81,7 @@ export function VitalSignCard({
             setActivityLevel(profile.activityLevel || 'moderate');
             setFitnessGoal(profile.fitnessGoal || 'maintenance');
         }
-    }, [profile]);
+    }
 
     if (!profile) return null;
 

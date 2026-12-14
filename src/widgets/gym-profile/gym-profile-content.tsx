@@ -27,7 +27,6 @@ import {
     Platform,
     Pressable,
     ScrollView,
-    Share,
     StyleSheet,
     TouchableOpacity,
     View,
@@ -74,7 +73,6 @@ export function GymProfileContent({ data, openMemberships = false }: GymProfileC
     const [followersError, setFollowersError] = useState<string | null>(null);
 
     const primaryColor = useThemeColor({}, 'primary');
-    const accentColor = useThemeColor({}, 'accent');
     const backgroundColor = useThemeColor({}, 'background');
     const cardBg = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
@@ -82,17 +80,21 @@ export function GymProfileContent({ data, openMemberships = false }: GymProfileC
     const secondaryText = useThemeColor({}, 'secondary');
 
     // Keep isOwner in sync if prop changes
-    useEffect(() => {
+    const [previousIsOwner, setPreviousIsOwner] = useState(data.isOwner);
+    if (previousIsOwner !== data.isOwner) {
+        setPreviousIsOwner(data.isOwner);
         if (typeof data.isOwner === 'boolean') {
             setIsOwner(data.isOwner);
         }
-    }, [data.isOwner]);
+    }
 
-    useEffect(() => {
+    const [previousMembershipRequest, setPreviousMembershipRequest] = useState({ openMemberships: false, isOwner: false });
+    if (previousMembershipRequest.openMemberships !== Boolean(openMemberships) || previousMembershipRequest.isOwner !== isOwner) {
+        setPreviousMembershipRequest({ openMemberships: Boolean(openMemberships), isOwner });
         if (openMemberships && isOwner) {
             setActiveTab('Community');
         }
-    }, [openMemberships, isOwner]);
+    }
 
     const refreshMembershipState = useCallback(async (ownerOverride?: boolean) => {
         const [memberRes, ownerRes, countRes] = await Promise.all([

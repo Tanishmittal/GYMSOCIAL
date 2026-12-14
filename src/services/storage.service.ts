@@ -149,6 +149,8 @@ export const StorageService = {
                 return { error };
             }
 
+            if (bucket === 'chat-media') return { data: fullPath, error: null };
+
             const { data: { publicUrl } } = supabase.storage
                 .from(bucket)
                 .getPublicUrl(fullPath);

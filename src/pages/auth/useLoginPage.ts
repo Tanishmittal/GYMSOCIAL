@@ -2,7 +2,7 @@ import { AuthService } from '@/services/auth.service';
 import { supabase } from '@/services/client';
 import { getFriendlyErrorMessage } from '@/utils/error-handler';
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 export function useLoginPage(initialMode?: 'login' | 'signup') {
     const params = useLocalSearchParams();
@@ -14,7 +14,9 @@ export function useLoginPage(initialMode?: 'login' | 'signup') {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    useEffect(() => {
+    const [previousMode, setPreviousMode] = useState({ initialMode, routeMode: params.mode });
+    if (previousMode.initialMode !== initialMode || previousMode.routeMode !== params.mode) {
+        setPreviousMode({ initialMode, routeMode: params.mode });
         if (initialMode) {
             setIsSignUp(initialMode === 'signup');
         } else if (params.mode === 'signup') {
@@ -22,7 +24,7 @@ export function useLoginPage(initialMode?: 'login' | 'signup') {
         } else if (params.mode === 'login') {
             setIsSignUp(false);
         }
-    }, [initialMode, params.mode]);
+    }
 
     const handleAuth = async () => {
         if (!email || !email.includes('@')) {

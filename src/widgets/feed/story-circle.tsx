@@ -66,7 +66,6 @@ export function StoryCircle({
     const secondaryColor = useThemeColor({}, 'secondary');
     const cardBg = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
-    const badgeBg = useThemeColor({}, 'badgeBg');
 
     const displayUser = story?.user || user;
     if (!isAddButton && !displayUser) return null;

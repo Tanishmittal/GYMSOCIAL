@@ -3,7 +3,7 @@ import { FitnessService } from '@/services/fitness.service';
 import { NutritionService } from '@/services/nutrition.service';
 import { ProfileService } from '@/services/profile.service';
 import { FitnessCalculator } from '@/utils/fitness-calculator.util';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 type UserGoal = any;
 
@@ -46,12 +46,11 @@ export function useMyFitnessPage() {
     const [newGoalModalVisible, setNewGoalModalVisible] = useState(false);
     const [selectedGoal, setSelectedGoal] = useState<UserGoal | null>(null);
 
-    const loadDashboardData = async () => {
+    const loadDashboardData = useCallback(async () => {
         if (!user) return;
         setLoading(true);
 
         // Check completeness first
-        const hasBiometrics = user.user_metadata?.age && user.user_metadata?.weight;
         // Optimization: Use profile service for real source of truth
         const today = new Date().toISOString().split('T')[0];
 
@@ -119,7 +118,7 @@ export function useMyFitnessPage() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [user]);
 
     const updateWaterIntakeTotal = async (newTotalLiters: number) => {
         if (!user) return;
@@ -148,14 +147,10 @@ export function useMyFitnessPage() {
     };
 
     useEffect(() => {
-        if (authLoading) return;
-        if (!user) {
-            setIsProfileComplete(false);
-            setLoading(false);
-            return;
-        }
-        loadDashboardData();
-    }, [user, authLoading]);
+        if (authLoading || !user) return;
+        const pendingLoad = setTimeout(() => { void loadDashboardData(); }, 0);
+        return () => clearTimeout(pendingLoad);
+    }, [authLoading, user, loadDashboardData]);
 
     return {
         user,
@@ -168,8 +163,8 @@ export function useMyFitnessPage() {
         macroTargets,
         profile,
         heatmap,
-        loading,
-        isProfileComplete,
+        loading: authLoading || Boolean(user && loading),
+        isProfileComplete: user ? isProfileComplete : authLoading ? null : false,
         updateModalVisible,
         setUpdateModalVisible,
         newGoalModalVisible,

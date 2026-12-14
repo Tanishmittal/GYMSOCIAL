@@ -29,7 +29,7 @@ export function WaterTracker({ glasses = 0, onSetGlasses, goalMl = 3000 }: Water
 
     useEffect(() => {
         liquidHeight.value = withSpring(progress * 100, { damping: 15, stiffness: 90 });
-    }, [progress]);
+    }, [progress, liquidHeight]);
 
     const liquidStyle = useAnimatedStyle(() => {
         return {

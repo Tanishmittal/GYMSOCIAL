@@ -88,7 +88,7 @@ export function useEditGymPage() {
             }
         };
         loadGymData();
-    }, [id]);
+    }, [id, router]);
 
     const updateField = (field: keyof typeof formData, value: any) => {
         setFormData(prev => ({ ...prev, [field]: value }));

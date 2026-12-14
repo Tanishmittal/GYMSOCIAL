@@ -5,7 +5,7 @@ import { useThemeColor } from '@/hooks/use-theme-color';
 import { ScreenHeader } from '@/widgets/headers';
 import { ProfileInfo } from '@/widgets/profile/profile-info';
 import React from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useTrainerProfilePage } from './useTrainerProfilePage';
 
 export function TrainerProfilePage() {

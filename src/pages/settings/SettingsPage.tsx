@@ -16,17 +16,12 @@ import {
 } from 'react-native';
 import { useSettingsPage } from './useSettingsPage';
 
-export function SettingsPage() {
-    const router = useRouter();
-    const { signOut } = useAuth();
-    const { mutedUsers, muteError, mutedUsersLoading, unmuting, loadMutedUsers, unmute } = useSettingsPage();
-
+const SettingRow = ({ icon, label, onPress }: { icon: React.ComponentProps<typeof IconSymbol>['name']; label: string; onPress: () => void }) => {
     const primaryColor = useThemeColor({}, 'primary');
     const cardColor = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const secondaryText = useThemeColor({}, 'secondary');
-
-    const SettingRow = ({ icon, label, onPress }: { icon: React.ComponentProps<typeof IconSymbol>['name']; label: string; onPress: () => void }) => (
+    return (
         <TouchableOpacity
             style={[styles.row, { borderBottomColor: borderColor }]}
             onPress={onPress}
@@ -41,10 +36,23 @@ export function SettingsPage() {
             <IconSymbol name="chevron.right" size={20} color={secondaryText} />
         </TouchableOpacity>
     );
+};
 
-    const SectionHeader = ({ title }: { title: string }) => (
+const SectionHeader = ({ title }: { title: string }) => {
+    const secondaryText = useThemeColor({}, 'secondary');
+    return (
         <ThemedText style={[styles.sectionHeader, { color: secondaryText }]}>{title}</ThemedText>
     );
+};
+
+export function SettingsPage() {
+    const router = useRouter();
+    const { signOut } = useAuth();
+    const { mutedUsers, muteError, mutedUsersLoading, unmuting, loadMutedUsers, unmute } = useSettingsPage();
+
+    const primaryColor = useThemeColor({}, 'primary');
+    const borderColor = useThemeColor({}, 'border');
+    const secondaryText = useThemeColor({}, 'secondary');
 
     return (
         <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true}>

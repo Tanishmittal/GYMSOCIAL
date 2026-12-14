@@ -23,10 +23,8 @@ export function AuthButton({
     disabled = false,
     style
 }: AuthButtonProps) {
-    const primaryColor = useThemeColor({}, 'primary');
     const accentColor = useThemeColor({}, 'accent');
     const textColor = useThemeColor({}, 'text');
-    const secondaryText = useThemeColor({}, 'secondary');
     const borderColor = useThemeColor({}, 'border');
     const cardBg = useThemeColor({}, 'card');
 

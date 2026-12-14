@@ -1,32 +1,36 @@
 import { useAuth } from '@/services/auth-context';
 import { NotificationsService } from '@/services/notifications.service';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 
 export function useUnreadNotifications() {
     const { user } = useAuth();
-    const [unreadCount, setUnreadCount] = useState<number>(0);
+    const userId = user?.id;
+    const [unread, setUnread] = useState<{ userId: string; count: number } | null>(null);
+    const requestsRef = useRef({ latest: 0 });
 
-    const refreshUnreadCount = useCallback(async () => {
-        if (!user?.id) {
-            setUnreadCount(0);
-            return;
-        }
-        const { count } = await NotificationsService.getUnreadCount();
-        setUnreadCount(count);
-    }, [user?.id]);
+    const refreshUnreadCount = useCallback(() => {
+        if (!userId) return Promise.resolve();
+        const requests = requestsRef.current;
+        const request = ++requests.latest;
+        return NotificationsService.getUnreadCount().then(({ count, error }) => {
+            if (!error && request === requests.latest) setUnread({ userId, count });
+        });
+    }, [userId]);
 
     useEffect(() => {
-        refreshUnreadCount();
+        if (!userId) return;
+        const requests = requestsRef.current;
+        void refreshUnreadCount();
 
-        if (!user?.id) return;
-
+        let active = true;
         let cleanupFn: (() => void) | undefined;
 
-        NotificationsService.subscribeToNotifications(user.id, () => {
+        NotificationsService.subscribeToNotifications(userId, () => {
             refreshUnreadCount();
         }).then(cleanup => {
-            cleanupFn = cleanup;
+            if (active) cleanupFn = cleanup;
+            else cleanup?.();
         });
 
         const handleAppStateChange = (nextAppState: AppStateStatus) => {
@@ -38,10 +42,12 @@ export function useUnreadNotifications() {
         const appStateSubscription = AppState.addEventListener('change', handleAppStateChange);
 
         return () => {
+            active = false;
+            requests.latest++;
             if (cleanupFn) cleanupFn();
             appStateSubscription.remove();
         };
-    }, [user?.id, refreshUnreadCount]);
+    }, [userId, refreshUnreadCount]);
 
-    return { unreadCount, refreshUnreadCount };
+    return { unreadCount: unread && unread.userId === userId ? unread.count : 0, refreshUnreadCount };
 }

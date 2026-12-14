@@ -1,6 +1,5 @@
 import { NUTRITION_DEFAULTS } from '@/constants/config';
 import { useAuth } from '@/services/auth-context';
-import { supabase } from '@/services/client';
 import { MealLog, NutritionService } from '@/services/nutrition.service';
 import { ProfileService } from '@/services/profile.service';
 import { FitnessCalculator } from '@/utils/fitness-calculator.util';

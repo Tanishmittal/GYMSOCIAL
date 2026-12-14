@@ -125,16 +125,16 @@ export function useWorkoutPlayerPage() {
 
     // Rest Timer
     useEffect(() => {
-        let interval: any;
-        if (isResting && restSeconds > 0) {
-            interval = setInterval(() => {
-                setRestSeconds(s => s - 1);
-            }, 1000);
-        } else if (restSeconds === 0) {
-            setIsResting(false);
-            setRestSeconds(60);
-        }
-        return () => clearInterval(interval);
+        if (!isResting || restSeconds <= 0) return;
+        const timer = setTimeout(() => {
+            if (restSeconds === 1) {
+                setIsResting(false);
+                setRestSeconds(60);
+            } else {
+                setRestSeconds(restSeconds - 1);
+            }
+        }, 1000);
+        return () => clearTimeout(timer);
     }, [isResting, restSeconds]);
 
     const toggleSet = (exerciseId: string, setId: string) => {

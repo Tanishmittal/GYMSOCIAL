@@ -1,64 +1,76 @@
 import { useAuth } from '@/services/auth-context';
 import { ChatMessage, MessageService } from '@/services/message.service';
 import { ProfileService } from '@/services/profile.service';
-import { StorageService } from '@/services/storage.service';
+import { useChatComposer } from '@/hooks/use-chat-composer';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Platform } from 'react-native';
+import { Alert } from 'react-native';
 
 export function useChatDetailPage() {
     const router = useRouter();
     const params = useLocalSearchParams();
-    const partnerId = (params.id || params.userId) as string;
+    const routeId = params.id || params.userId;
+    const partnerId = (Array.isArray(routeId) ? routeId[0] : routeId)?.trim() || '';
     const { user } = useAuth();
 
-    const [message, setMessage] = useState('');
     const [messages, setMessages] = useState<ChatMessage[]>([]);
+    const [loading, setLoading] = useState(Boolean(partnerId));
+    const { message, setMessage, selectedImage, setSelectedImage, isUploading, handleSend, sendQuickReaction } =
+        useChatComposer(user?.id, partnerId, loading, msg => setMessages(prev => [...prev, msg]));
     const [recipient, setRecipient] = useState({
         id: partnerId,
         name: 'User',
         avatar: '',
-        isOnline: false,
     });
-    const [loading, setLoading] = useState(true);
-    const [selectedImage, setSelectedImage] = useState<string | null>(null);
-    const [isUploading, setIsUploading] = useState(false);
     const [viewerImage, setViewerImage] = useState<string | null>(null);
+    const [isAttachMenuOpen, setAttachMenuOpen] = useState(false);
+    const [previous, setPrevious] = useState({ partnerId, userId: user?.id });
+    if (previous.partnerId !== partnerId || previous.userId !== user?.id) {
+        setPrevious({ partnerId, userId: user?.id });
+        setMessages([]);
+        setRecipient({ id: partnerId, name: 'User', avatar: '' });
+        setViewerImage(null);
+        setAttachMenuOpen(false);
+        setLoading(Boolean(partnerId));
+    }
 
     // Fetch recipient profile & messages
     useEffect(() => {
         if (!partnerId) return;
 
+        let active = true;
         const loadChatData = async () => {
-            setLoading(true);
-
             // Fetch recipient details
             const profileRes = await ProfileService.getProfile(partnerId);
+            if (!active) return;
             if (profileRes.data) {
                 const p = profileRes.data as any;
                 setRecipient({
                     id: partnerId,
                     name: p.name || p.fullName || p.username || 'User',
                     avatar: p.avatar || p.avatarUrl || '',
-                    isOnline: true
                 });
             }
 
             // Fetch messages if user is logged in
             if (user?.id) {
                 const msgsRes = await MessageService.getMessages(user.id, partnerId);
+                if (!active) return;
                 setMessages(msgsRes.data || []);
             }
 
-            setLoading(false);
         };
 
-        loadChatData();
+        void loadChatData().catch(() => {
+            if (active) Alert.alert('Could not load conversation', 'Please try again.');
+        }).finally(() => {
+            if (active) setLoading(false);
+        });
 
         if (user?.id) {
             const unsubscribe = MessageService.subscribeToMessages(user.id, (newMsg) => {
-                if (newMsg.sender_id === partnerId || newMsg.receiver_id === partnerId) {
+                if (active && (newMsg.sender_id === partnerId || newMsg.receiver_id === partnerId)) {
                     setMessages((prev) => [...prev, newMsg]);
                     if (newMsg.sender_id === partnerId) {
                         MessageService.markConversationAsRead(user.id, partnerId);
@@ -66,9 +78,11 @@ export function useChatDetailPage() {
                 }
             });
             return () => {
+                active = false;
                 unsubscribe();
             };
         }
+        return () => { active = false; };
     }, [partnerId, user?.id]);
 
     const pickImageFromLibrary = async () => {
@@ -108,73 +122,12 @@ export function useChatDetailPage() {
         }
     };
 
-    const [isAttachMenuOpen, setAttachMenuOpen] = useState(false);
-
     const handleAttachPress = () => {
         setAttachMenuOpen(true);
     };
 
     const clearSelectedImage = () => {
         setSelectedImage(null);
-    };
-
-    const handleSend = async () => {
-        if ((!message.trim() && !selectedImage) || !user?.id || !partnerId || isUploading) return;
-
-        const text = message.trim();
-        const localImg = selectedImage;
-
-        setMessage('');
-        setSelectedImage(null);
-
-        const optimisticMsg: ChatMessage = {
-            id: Date.now().toString(),
-            sender_id: user.id,
-            receiver_id: partnerId,
-            content: text,
-            media_url: localImg,
-            media_type: localImg ? 'image' : null,
-            is_read: false,
-            created_at: new Date().toISOString()
-        };
-
-        setMessages((prev) => [...prev, optimisticMsg]);
-
-        let uploadedUrl: string | undefined = undefined;
-
-        if (localImg) {
-            setIsUploading(true);
-            try {
-                const uploadRes = await StorageService.uploadImage('posts', 'chat_media', localImg);
-                if (uploadRes.data) {
-                    uploadedUrl = uploadRes.data;
-                }
-            } catch (err) {
-                console.error('Error uploading chat image:', err);
-            } finally {
-                setIsUploading(false);
-            }
-        }
-
-        await MessageService.sendMessage(user.id, partnerId, text, uploadedUrl || localImg || undefined);
-    };
-
-    const sendQuickReaction = async (reactionEmoji: string) => {
-        if (!user?.id || !partnerId || isUploading) return;
-
-        const optimisticMsg: ChatMessage = {
-            id: Date.now().toString(),
-            sender_id: user.id,
-            receiver_id: partnerId,
-            content: reactionEmoji,
-            media_url: null,
-            media_type: null,
-            is_read: false,
-            created_at: new Date().toISOString(),
-        };
-
-        setMessages((prev) => [...prev, optimisticMsg]);
-        await MessageService.sendMessage(user.id, partnerId, reactionEmoji);
     };
 
     return {

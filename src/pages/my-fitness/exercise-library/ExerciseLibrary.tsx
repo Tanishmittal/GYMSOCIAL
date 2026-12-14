@@ -2,7 +2,6 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { Exercise, FitnessTrackingService } from '@/services/fitness-tracking.service';
-import { Image } from 'expo-image';
 import { ExerciseMedia, isVideoUrl } from '@/components/ExerciseMedia';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -180,17 +179,14 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
     };
 
     useEffect(() => {
-        loadExercises();
+        let active = true;
+        FitnessTrackingService.getExercises().then(({ data }) => {
+            if (!active) return;
+            if (data) setExercises(data);
+            setLoading(false);
+        });
+        return () => { active = false; };
     }, []);
-
-    const loadExercises = async () => {
-        setLoading(true);
-        const { data } = await FitnessTrackingService.getExercises();
-        if (data) {
-            setExercises(data);
-        }
-        setLoading(false);
-    };
 
     const filteredExercises = exercises.filter((ex) => {
         const query = searchQuery.toLowerCase();

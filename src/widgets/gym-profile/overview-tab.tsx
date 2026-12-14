@@ -7,7 +7,7 @@ import { GymService } from '@/services/gym.service';
 import { getPlanFeatures } from '@/widgets/gym-profile/plans-tab';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
     Alert,
     LayoutAnimation,
@@ -58,9 +58,11 @@ export function OverviewTab({
     const [showFaqModal, setShowFaqModal] = useState(false);
 
     // Stay in sync when the parent refreshes gym data (e.g. after editing)
-    useEffect(() => {
+    const [previousFaqs, setPreviousFaqs] = useState(initialFaqs);
+    if (previousFaqs !== initialFaqs) {
+        setPreviousFaqs(initialFaqs);
         setFaqs(initialFaqs || []);
-    }, [initialFaqs]);
+    }
 
     const [viewerVisible, setViewerVisible] = useState(false);
     const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);

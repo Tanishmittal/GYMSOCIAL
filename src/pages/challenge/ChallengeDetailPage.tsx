@@ -7,7 +7,7 @@ import { FitnessService } from '@/services/fitness.service';
 import { ScreenHeader } from '@/widgets/headers';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 interface ChallengeDetail {
     id: string;
@@ -39,7 +39,6 @@ export function ChallengeDetailPage() {
     const [loading, setLoading] = useState(true);
     const [isJoining, setIsJoining] = useState(false);
 
-    const textColor = useThemeColor({}, 'text');
     const secondaryColor = useThemeColor({}, 'secondary');
     const cardBg = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');

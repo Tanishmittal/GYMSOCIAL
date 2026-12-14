@@ -6,7 +6,7 @@ import { FitnessService } from '@/services/fitness.service';
 import { NutritionService } from '@/services/nutrition.service';
 import { ProfileService } from '@/services/profile.service';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import {
     ActivityIndicator,
     Modal,
@@ -817,8 +817,13 @@ export function ActivityLogWidget({ userId, heatmap: heatmapProp, onSelectWorkou
         }
     };
 
+    const loadSelectedActivities = useEffectEvent(() => loadActivityFeed());
+
     useEffect(() => {
-        loadActivityFeed();
+        const pendingLoad = setTimeout(() => {
+            void loadSelectedActivities();
+        }, 0);
+        return () => clearTimeout(pendingLoad);
     }, [userId, selectedDateKey, activeFilter]);
 
     const filteredActivities = activities.filter((act) => {

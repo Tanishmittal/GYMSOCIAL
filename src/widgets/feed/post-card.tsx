@@ -2,7 +2,6 @@ import { calculateLikeState } from '@/domains';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { UserIdentity } from '@/elements/user-identity';
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useAuth } from '@/services/auth-context';
 import { GymService } from '@/services/gym.service';
@@ -31,12 +30,10 @@ interface PostCardProps {
 
 export function PostCard({ post, onCommentPosted, onPostDeleted, onUserMuted, style, variant = 'feed' }: PostCardProps) {
     const isDetail = variant === 'detail';
-    const isDark = useColorScheme() === 'dark';
     const textColor = useThemeColor({}, 'text');
     const secondaryColor = useThemeColor({}, 'secondary');
     const cardBg = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
-    const accentColor = useThemeColor({}, 'accent');
     const primaryColor = useThemeColor({}, 'primary');
     const badgeBg = useThemeColor({}, 'badgeBg');
     const router = useRouter();
@@ -73,14 +70,17 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, onUserMuted, st
 
     // Follow State
     const [isFollowing, setIsFollowing] = useState(false);
-    const [isOwnPost, setIsOwnPost] = useState(false);
+    const isOwnPost = currentUserId === post.userId;
 
     // Sync state when post prop updates (e.g. on feed refresh)
-    useEffect(() => {
+    const [previousPost, setPreviousPost] = useState(post);
+    if (previousPost.id !== post.id || previousPost.hasLiked !== post.hasLiked ||
+        previousPost.likesCount !== post.likesCount || previousPost.hasSaved !== post.hasSaved) {
+        setPreviousPost(post);
         setLiked(post.hasLiked || false);
         setLikesCount(post.likesCount);
         setSaved(post.hasSaved || false);
-    }, [post.id, post.hasLiked, post.likesCount, post.hasSaved]);
+    }
 
     const imageFailed = Boolean(post.imageUrl && failedImageUri === post.imageUrl);
 
@@ -88,11 +88,9 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, onUserMuted, st
 
     const syncFollowStatus = useCallback(() => {
         if (!currentUserId || currentUserId === post.userId) {
-            setIsOwnPost(currentUserId === post.userId);
             return () => {};
         }
         let isMounted = true;
-        setIsOwnPost(false);
         const checkFollow = post.gym
             ? GymService.isFollowingGym(post.gym.id).then(({ isFollowing: status }) => status)
             : SocialService.isFollowing(post.userId);

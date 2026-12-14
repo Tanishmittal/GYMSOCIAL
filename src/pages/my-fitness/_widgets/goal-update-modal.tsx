@@ -2,7 +2,7 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { FitnessService } from '@/services/fitness.service';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, StyleSheet, TextInput, TouchableOpacity, useColorScheme, View } from 'react-native';
 
 interface GoalUpdateModalProps {
@@ -25,11 +25,13 @@ export function GoalUpdateModal({ visible, goal, onClose, onUpdate }: GoalUpdate
     const border = useThemeColor({}, 'border');
 
     // Keep state in sync whenever goal or visibility changes
-    useEffect(() => {
+    const [previousGoal, setPreviousGoal] = useState<{ goal?: typeof goal; visible: boolean }>({ visible: false });
+    if (previousGoal.goal !== goal || previousGoal.visible !== visible) {
+        setPreviousGoal({ goal, visible });
         if (goal) {
             setValue(goal.current_value !== undefined && goal.current_value !== null ? goal.current_value.toString() : '');
         }
-    }, [goal, visible]);
+    }
 
     const handleUpdate = async () => {
         if (!goal) return;

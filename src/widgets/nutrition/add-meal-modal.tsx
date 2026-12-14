@@ -46,7 +46,6 @@ export function AddMealModal({ visible, onClose, onSuccess, mealType: defaultMea
     const borderColor = useThemeColor({}, 'border');
     const textColor = useThemeColor({}, 'text');
     const secondaryText = useThemeColor({}, 'secondary');
-    const bgColor = useThemeColor({}, 'background');
 
     const activeBtnTextColor = isDark ? '#000000' : '#FFFFFF';
 

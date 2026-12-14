@@ -5,7 +5,7 @@ import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { ScreenHeader } from '@/widgets/headers';
 import React from 'react';
-import { Image, ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { UPCOMING_DAYS, useBookGymPage } from './useBookGymPage';
 
 export function BookGymPage() {
@@ -24,7 +24,6 @@ export function BookGymPage() {
         handleDone,
     } = useBookGymPage();
 
-    const { width } = useWindowDimensions();
     const primaryColor = useThemeColor({}, 'primary');
     const backgroundColor = useThemeColor({}, 'background');
     const cardColor = useThemeColor({}, 'card');

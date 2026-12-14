@@ -5,7 +5,7 @@ import { useThemeColor } from '@/hooks/use-theme-color';
 import { GymService } from '@/services/gym.service';
 import { PhotoGallery } from '@/widgets/gym-profile/photo-gallery';
 import * as Haptics from 'expo-haptics';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
     Alert,
     Modal,
@@ -39,10 +39,12 @@ export function FacilitiesTab({
     const [equipment, setEquipment] = useState<string[]>(initialEquipment || []);
 
     // Stay in sync when the parent refreshes gym data (e.g. after editing)
-    useEffect(() => {
+    const [previousFacilities, setPreviousFacilities] = useState({ initialAmenities, initialEquipment });
+    if (previousFacilities.initialAmenities !== initialAmenities || previousFacilities.initialEquipment !== initialEquipment) {
+        setPreviousFacilities({ initialAmenities, initialEquipment });
         setAmenities(initialAmenities || []);
         setEquipment(initialEquipment || []);
-    }, [initialAmenities, initialEquipment]);
+    }
 
     const [showAmenitiesModal, setShowAmenitiesModal] = useState(false);
     const [showEquipmentModal, setShowEquipmentModal] = useState(false);

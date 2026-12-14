@@ -81,7 +81,8 @@ export const NotificationsService = {
   },
 
   async getUnreadCount() {
-    const { data: auth } = await supabase.auth.getUser();
+    const { data: auth, error: authError } = await supabase.auth.getUser();
+    if (authError) return { count: 0, error: authError };
     const userId = auth.user?.id;
     if (!userId) return { count: 0, error: null };
 

@@ -35,16 +35,13 @@ export function useEditProfilePage() {
     }, []);
 
     useEffect(() => {
-        if (!user) {
-            setInitialLoading(false);
-            return;
-        }
+        if (!user) return;
+        let active = true;
 
         const loadProfile = async () => {
-            setInitialLoading(true);
             try {
                 const { data } = await ProfileService.getProfile(user.id);
-                if (data) {
+                if (active && data) {
                     const loadedUsername = (data.username || '').replace(/^@/, '').toLowerCase();
                     setName(data.name || '');
                     setUsername(loadedUsername);
@@ -55,11 +52,18 @@ export function useEditProfilePage() {
             } catch (err) {
                 console.error('Failed to load profile for editing:', err);
             } finally {
-                setInitialLoading(false);
+                if (active) setInitialLoading(false);
             }
         };
 
-        loadProfile();
+        const pendingLoad = setTimeout(() => {
+            setInitialLoading(true);
+            void loadProfile();
+        }, 0);
+        return () => {
+            active = false;
+            clearTimeout(pendingLoad);
+        };
     }, [user]);
 
     const handleUsernameChange = (val: string) => {
@@ -207,7 +211,7 @@ export function useEditProfilePage() {
         setBio,
         avatarUrl,
         setAvatarUrl,
-        initialLoading,
+        initialLoading: Boolean(user && initialLoading),
         loading,
         isUploading,
         pickImage,

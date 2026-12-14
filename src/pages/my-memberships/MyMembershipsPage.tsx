@@ -18,7 +18,7 @@ import {
     isExpiringSoon,
 } from '@/utils/membership';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
@@ -96,11 +96,23 @@ export function MyMembershipsPage() {
         });
     }, [memberships, activeFilter, gymId]);
 
+    const historyRequest = useRef(0);
+    const [historyFailed, setHistoryFailed] = useState(false);
+    const closePayments = () => {
+        historyRequest.current++;
+        setPaymentModalItem(null);
+    };
+
     const openPayments = async (item: GymMembership) => {
+        const request = ++historyRequest.current;
         setPaymentModalItem(item);
+        setHistoryFailed(false);
+        setPayments([]);
         setPaymentsLoading(true);
-        const { data } = await GymService.getMembershipPayments(item.id, item.gym_id, item.user_id);
-        setPayments(data || []);
+        const { data, error } = await GymService.getMembershipPayments(item.id, item.gym_id, item.user_id);
+        if (request !== historyRequest.current) return;
+        setHistoryFailed(Boolean(error));
+        setPayments(error ? [] : data);
         setPaymentsLoading(false);
     };
 
@@ -418,21 +430,25 @@ export function MyMembershipsPage() {
                 visible={!!paymentModalItem}
                 transparent
                 animationType="fade"
-                onRequestClose={() => setPaymentModalItem(null)}
+                onRequestClose={closePayments}
             >
                 <View style={styles.modalOverlay}>
-                    <Pressable style={StyleSheet.absoluteFill} onPress={() => setPaymentModalItem(null)} />
+                    <Pressable style={StyleSheet.absoluteFill} onPress={closePayments} />
                     <View style={[styles.modalCard, { backgroundColor: cardBg, borderColor }]}>
                         <View style={styles.modalHeader}>
                             <ThemedText style={styles.modalTitle}>
                                 Payment History • {paymentModalItem?.gym?.name || 'Gym'}
                             </ThemedText>
-                            <TouchableOpacity onPress={() => setPaymentModalItem(null)}>
+                            <TouchableOpacity onPress={closePayments}>
                                 <IconSymbol name="xmark" size={18} color={secondaryText} />
                             </TouchableOpacity>
                         </View>
                         {paymentsLoading ? (
                             <ActivityIndicator size="small" color={primaryColor} style={{ marginVertical: 24 }} />
+                        ) : historyFailed ? (
+                            <TouchableOpacity accessibilityRole="button" onPress={() => paymentModalItem && void openPayments(paymentModalItem)}>
+                                <ThemedText style={[styles.emptyPayments, { color: primaryColor }]}>Could not load history. Tap to retry.</ThemedText>
+                            </TouchableOpacity>
                         ) : payments.length === 0 ? (
                             <ThemedText style={[styles.emptyPayments, { color: secondaryText }]}>
                                 No payments recorded yet.

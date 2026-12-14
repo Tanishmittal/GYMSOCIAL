@@ -8,6 +8,7 @@ import { parseMessageMedia } from '@/services/message.service';
 import { formatMessageDateDivider, formatMessageTime } from '@/utils/date';
 import { ActionItem, PostActionMenu } from '@/widgets/feed/post-action-menu';
 import * as Haptics from 'expo-haptics';
+import { Redirect } from 'expo-router';
 import React, { useRef } from 'react';
 import {
     ActivityIndicator,
@@ -79,12 +80,12 @@ export function ChatDetailPage() {
 
     const primaryColor = useThemeColor({}, 'primary');
     const accentColor = useThemeColor({}, 'accent');
-    const cardColor = useThemeColor({}, 'card');
     const textColor = useThemeColor({}, 'text');
-    const borderColor = useThemeColor({}, 'border');
     const secondaryText = useThemeColor({}, 'secondary');
 
-    const canSend = Boolean(message.trim() || selectedImage);
+    if (!partnerId) return <Redirect href="/messages" />;
+
+    const canSend = !loading && Boolean(message.trim() || selectedImage);
 
     const onSendPress = () => {
         if (!canSend || isUploading) return;
@@ -95,6 +96,7 @@ export function ChatDetailPage() {
     };
 
     const onQuickReactionPress = (emoji: string) => {
+        if (loading || isUploading) return;
         if (Platform.OS !== 'web') {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => { });
         }
@@ -158,14 +160,6 @@ export function ChatDetailPage() {
                             name={recipient.name}
                             size={40}
                         />
-                        {recipient.isOnline && (
-                            <View
-                                style={[
-                                    styles.headerOnlineDot,
-                                    { borderColor: isDark ? '#08080A' : '#FAFAFC' },
-                                ]}
-                            />
-                        )}
                     </View>
 
                     <View style={styles.headerMeta}>
@@ -518,6 +512,7 @@ export function ChatDetailPage() {
                         </View>
                         <TouchableOpacity
                             style={styles.removeBtn}
+                            disabled={isUploading}
                             onPress={clearSelectedImage}
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                             activeOpacity={0.7}
@@ -692,16 +687,6 @@ const styles = StyleSheet.create({
     },
     headerAvatarWrap: {
         position: 'relative',
-    },
-    headerOnlineDot: {
-        position: 'absolute',
-        bottom: 0,
-        right: 0,
-        width: 12,
-        height: 12,
-        borderRadius: 6,
-        backgroundColor: '#10B981',
-        borderWidth: 2,
     },
     headerMeta: {
         flex: 1,

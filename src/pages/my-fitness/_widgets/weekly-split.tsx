@@ -6,9 +6,7 @@ import { useThemeColor } from '@/hooks/use-theme-color';
 import { FitnessTrackingService } from '@/services/fitness-tracking.service';
 import { FitnessService } from '@/services/fitness.service';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Image } from 'expo-image';
 import { ExerciseMedia } from '@/components/ExerciseMedia';
-import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
     ActivityIndicator,
@@ -89,7 +87,6 @@ export function WeeklySplit({ userId, onLogWorkoutDay, onSelectExerciseDetail }:
     const [routineName, setRoutineName] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
 
-    const router = useRouter();
     const colorScheme = useColorScheme();
     const isDark = colorScheme === 'dark';
 
@@ -205,7 +202,10 @@ export function WeeklySplit({ userId, onLogWorkoutDay, onSelectExerciseDetail }:
     }, [userId]);
 
     useEffect(() => {
-        fetchSchedule();
+        const pendingLoad = setTimeout(() => {
+            void fetchSchedule();
+        }, 0);
+        return () => clearTimeout(pendingLoad);
     }, [fetchSchedule]);
 
     const getDayData = (index: number) => {

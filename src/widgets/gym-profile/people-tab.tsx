@@ -7,7 +7,7 @@ import { GymService } from '@/services/gym.service';
 import { formatTimeAgo } from '@/utils/date';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
     Alert,
     KeyboardAvoidingView,
@@ -37,6 +37,10 @@ interface PeopleTabProps {
     onApproveRequest: (id: string) => Promise<void>;
     onRejectRequest: (id: string) => Promise<void>;
     onRemoveMember: (id: string) => Promise<void>;
+}
+
+function createCustomTrainerId() {
+    return `custom-trainer-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
 export function PeopleTab({
@@ -97,9 +101,11 @@ export function PeopleTab({
     };
 
     // Stay in sync when the parent refreshes gym data (e.g. after editing)
-    useEffect(() => {
+    const [previousTrainers, setPreviousTrainers] = useState(initialTrainers);
+    if (previousTrainers !== initialTrainers) {
+        setPreviousTrainers(initialTrainers);
         setTrainers(initialTrainers || []);
-    }, [initialTrainers]);
+    }
 
     const primaryColor = useThemeColor({}, 'primary');
     const backgroundColor = useThemeColor({}, 'background');
@@ -155,7 +161,7 @@ export function PeopleTab({
         if (!name) return;
         triggerHaptic();
         const customObj = {
-            id: `custom-trainer-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            id: createCustomTrainerId(),
             name,
             role: roleInput.trim() || 'Coach',
             avatar: undefined,

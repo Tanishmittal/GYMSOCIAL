@@ -4,9 +4,8 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { supabase } from '@/services/client';
 import { FitnessService } from '@/services/fitness.service';
-import { Image } from 'expo-image';
 import { ExerciseMedia } from '@/components/ExerciseMedia';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
@@ -100,7 +99,9 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
     const [exercises, setExercises] = useState<ExerciseItem[]>([INITIAL_EXERCISE]);
     const [saving, setSaving] = useState(false);
 
-    useEffect(() => {
+    const [previousWorkout, setPreviousWorkout] = useState({ visible: false, initialWorkout });
+    if (previousWorkout.visible !== visible || previousWorkout.initialWorkout !== initialWorkout) {
+        setPreviousWorkout({ visible, initialWorkout });
         if (visible && initialWorkout) {
             if (initialWorkout.title) {
                 setTitle(initialWorkout.title);
@@ -113,7 +114,7 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
                         const setsVal = match && match[2] ? match[2] : '3';
                         const repsVal = match && match[3] ? match[3] : '10';
                         return {
-                            id: `${Date.now()}-${idx}`,
+                            id: `planned-${idx}`,
                             name: cleanName,
                             sets: setsVal,
                             reps: repsVal,
@@ -123,7 +124,7 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
                 );
             }
         }
-    }, [visible, initialWorkout]);
+    }
 
     const handleAddExercise = () => {
         setExercises(prev => [

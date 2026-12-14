@@ -44,7 +44,10 @@ export function useGymProfilePage() {
 
     useEffect(() => {
         if (!gymId) return;
-        loadGym(false);
+        const pendingLoad = setTimeout(() => {
+            void loadGym(false);
+        }, 0);
+        return () => clearTimeout(pendingLoad);
     }, [gymId, loadGym]);
 
     // Re-fetch in background when the screen comes into focus without full-screen flash

@@ -34,6 +34,29 @@ function toPersonOption(person: { id: string; username: string | null; full_name
     };
 }
 
+const SettingRow = ({ icon, title, value, onPress }: { icon: React.ComponentProps<typeof IconSymbol>['name']; title: string; value?: string; onPress: () => void }) => {
+    const border = useThemeColor({}, 'border');
+    const primaryColor = useThemeColor({}, 'primary');
+    const secondaryColor = useThemeColor({}, 'secondary');
+    return (
+        <TouchableOpacity
+            style={[styles.settingRow, { borderBottomColor: border }]}
+            onPress={onPress}
+        >
+            <View style={styles.settingLeft}>
+                <View style={[styles.settingIcon, { backgroundColor: primaryColor + '10' }]}>
+                    <IconSymbol name={icon} size={20} color={primaryColor} />
+                </View>
+                <ThemedText style={styles.settingTitle}>{title}</ThemedText>
+            </View>
+            <View style={styles.settingRight}>
+                {value && <ThemedText style={[styles.settingValue, { color: secondaryColor }]}>{value}</ThemedText>}
+                <IconSymbol name="chevron.right" size={16} color={secondaryColor} />
+            </View>
+        </TouchableOpacity>
+    );
+};
+
 export function PostPage() {
     const router = useRouter();
     const { bottom } = useSafeAreaInsets();
@@ -151,24 +174,6 @@ export function PostPage() {
             {personIdentity(person)}
             <IconSymbol name="plus" size={16} color={secondaryColor} />
         </Pressable>
-    );
-
-    const SettingRow = ({ icon, title, value, onPress }: any) => (
-        <TouchableOpacity
-            style={[styles.settingRow, { borderBottomColor: border }]}
-            onPress={onPress}
-        >
-            <View style={styles.settingLeft}>
-                <View style={[styles.settingIcon, { backgroundColor: primaryColor + '10' }]}>
-                    <IconSymbol name={icon} size={20} color={primaryColor} />
-                </View>
-                <ThemedText style={styles.settingTitle}>{title}</ThemedText>
-            </View>
-            <View style={styles.settingRight}>
-                {value && <ThemedText style={[styles.settingValue, { color: secondaryColor }]}>{value}</ThemedText>}
-                <IconSymbol name="chevron.right" size={16} color={secondaryColor} />
-            </View>
-        </TouchableOpacity>
     );
 
     return (

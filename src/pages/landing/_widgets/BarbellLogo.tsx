@@ -22,7 +22,7 @@ export function BarbellLogo() {
             -1,
             true
         );
-    }, []);
+    }, [breathe]);
 
     const leftPlateStyle = useAnimatedStyle(() => ({
         transform: [{ translateX: -4 * breathe.value }]

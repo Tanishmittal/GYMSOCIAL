@@ -6,7 +6,7 @@ import { MessageService } from '@/services/message.service';
 import { SocialService } from '@/services/social.service';
 import { Story } from '@/types';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     Animated,
@@ -50,12 +50,25 @@ export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0, onS
     const sendingRef = useRef(false);
     const holdingRef = useRef(false);
 
-    const progress = useRef(new Animated.Value(0)).current;
+    const [progress] = useState(() => new Animated.Value(0));
     const isTypingRef = useRef(false);
     const pausedProgressRef = useRef(0);
     const animRef = useRef<Animated.CompositeAnimation | null>(null);
 
-    const runProgress = (fromValue: number = 0) => {
+    const handleNext = useCallback(() => {
+        if (sendingRef.current) return;
+        if (currentIndex < stories.length - 1) {
+            setImageStatus('loading');
+            setReplyError(false);
+            setCurrentIndex(currentIndex + 1);
+            pausedProgressRef.current = 0;
+            setMessageText('');
+        } else {
+            onClose();
+        }
+    }, [currentIndex, stories.length, onClose]);
+
+    const runProgress = useCallback((fromValue: number = 0) => {
         if (imageStatus !== 'loaded' || sendingRef.current || holdingRef.current || isTypingRef.current) return;
         progress.setValue(fromValue);
         const remainingDuration = Math.max(500, STORY_DURATION * (1 - fromValue));
@@ -69,7 +82,7 @@ export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0, onS
                 handleNext();
             }
         });
-    };
+    }, [handleNext, imageStatus, progress]);
 
     const pauseStory = () => {
         isTypingRef.current = true;
@@ -85,36 +98,31 @@ export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0, onS
         runProgress(pausedProgressRef.current);
     };
 
+    const [previousStory, setPreviousStory] = useState({ isVisible, currentIndex, stories });
+    if (previousStory.isVisible !== isVisible || previousStory.currentIndex !== currentIndex || previousStory.stories !== stories) {
+        setPreviousStory({ isVisible, currentIndex, stories });
+        if (isVisible) {
+            setMessageText('');
+            setSentFeedback(false);
+        }
+    }
+
     useEffect(() => {
         if (isVisible) {
             pausedProgressRef.current = 0;
             isTypingRef.current = false;
-            setMessageText('');
-            setSentFeedback(false);
             const activeStory = stories[currentIndex];
             if (activeStory?.id) {
                 SocialService.recordStoryView(activeStory.id);
             }
         }
         return () => progress.stopAnimation();
-    }, [isVisible, currentIndex, stories]);
+    }, [isVisible, currentIndex, stories, progress]);
 
+    const startStory = useEffectEvent(() => runProgress(0));
     useEffect(() => {
-        if (isVisible && imageStatus === 'loaded') runProgress(0);
+        if (isVisible && imageStatus === 'loaded') startStory();
     }, [isVisible, imageStatus, currentIndex]);
-
-    const handleNext = () => {
-        if (sendingRef.current) return;
-        if (currentIndex < stories.length - 1) {
-            setImageStatus('loading');
-            setReplyError(false);
-            setCurrentIndex(currentIndex + 1);
-            pausedProgressRef.current = 0;
-            setMessageText('');
-        } else {
-            onClose();
-        }
-    };
 
     const handlePrev = () => {
         if (sendingRef.current) return;
@@ -170,7 +178,7 @@ export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0, onS
             } else {
                 setReplyError(true);
             }
-        } catch (err) {
+        } catch {
             setReplyError(true);
         } finally {
             sendingRef.current = false;

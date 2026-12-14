@@ -3,7 +3,7 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { GymService } from '@/services/gym.service';
 import * as Haptics from 'expo-haptics';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
     Alert,
     Modal,
@@ -92,9 +92,11 @@ export function PlansTab({
     });
 
     // Stay in sync when the parent refreshes gym data (e.g. after editing)
-    useEffect(() => {
+    const [previousPlans, setPreviousPlans] = useState(initialPlans);
+    if (previousPlans !== initialPlans) {
+        setPreviousPlans(initialPlans);
         setPlans(initialPlans || []);
-    }, [initialPlans]);
+    }
 
     const primaryColor = useThemeColor({}, 'primary');
     const backgroundColor = useThemeColor({}, 'background');

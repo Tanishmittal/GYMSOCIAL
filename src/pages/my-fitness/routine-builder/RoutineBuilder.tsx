@@ -99,7 +99,7 @@ export function RoutineBuilder({ visible, onClose, userId, onSuccess }: RoutineB
         if (visible) {
             loadDraft();
         }
-    }, [visible, userId]);
+    }, [visible, userId, DRAFT_STORAGE_KEY]);
 
     // Auto-save draft
     useEffect(() => {
@@ -119,7 +119,7 @@ export function RoutineBuilder({ visible, onClose, userId, onSuccess }: RoutineB
             }
         };
         saveDraft();
-    }, [routineName, days, totalExerciseCount, visible]);
+    }, [routineName, days, totalExerciseCount, visible, DRAFT_STORAGE_KEY]);
 
     const clearDraft = async () => {
         try {

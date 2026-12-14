@@ -1,7 +1,6 @@
 import { useThemeColor } from '@/hooks/use-theme-color';
 import React from 'react';
 import { Image, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
-import Svg, { Circle, Rect } from 'react-native-svg';
 
 export type LogoSize = 'sm' | 'md' | 'lg' | 'xl' | number;
 export type LogoVariant = 'icon' | 'horizontal' | 'stacked';

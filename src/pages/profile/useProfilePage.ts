@@ -24,8 +24,9 @@ export function useProfilePage(targetUserId?: string) {
     const { setHideHeader } = useNavigation();
     const { user: authUser, loading: authLoading } = useAuth();
 
-    const effectiveUserId = targetUserId || authUser?.id || '';
-    const isOwner = Boolean(authUser?.id && effectiveUserId === authUser.id);
+    const authUserId = authUser?.id;
+    const effectiveUserId = targetUserId || authUserId || '';
+    const isOwner = Boolean(authUserId && effectiveUserId === authUserId);
 
     const [profileLoading, setProfileLoading] = useState(true);
     const [profileError, setProfileError] = useState<string | null>(null);
@@ -58,7 +59,7 @@ export function useProfilePage(targetUserId?: string) {
         try {
             const [profileRes, followStatus] = await Promise.all([
                 ProfileService.getProfileDetails(effectiveUserId),
-                !isOwner && authUser?.id
+                !isOwner && authUserId
                     ? SocialService.isFollowing(effectiveUserId)
                     : Promise.resolve(false),
             ]);
@@ -87,7 +88,7 @@ export function useProfilePage(targetUserId?: string) {
         } finally {
             setProfileLoading(false);
         }
-    }, [effectiveUserId, isOwner, authUser?.id]);
+    }, [effectiveUserId, isOwner, authUserId]);
 
     const handleRefresh = useCallback(async () => {
         setRefreshing(true);

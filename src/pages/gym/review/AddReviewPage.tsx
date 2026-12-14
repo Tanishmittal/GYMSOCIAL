@@ -21,7 +21,6 @@ export function AddReviewPage() {
     const secondaryColor = useThemeColor({}, 'secondary');
     const cardBg = useThemeColor({}, 'card');
     const border = useThemeColor({}, 'border');
-    const accentColor = useThemeColor({}, 'accent');
     const primaryColor = useThemeColor({}, 'primary');
 
     return (

@@ -75,6 +75,10 @@ interface OwnerMemberDashboardProps {
     onRemoveMember: (membershipId: string, name: string) => void;
 }
 
+function createPaymentRequestKey() {
+    return `payment-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 export function OwnerMemberDashboard({
     gymId,
     members,
@@ -247,12 +251,19 @@ export function OwnerMemberDashboard({
             Alert.alert('Payment Method Required', 'Choose how you received the payment.');
             return;
         }
+        const target = paymentTermId ? paymentTerms.find(term => term.id === paymentTermId) : null;
+        const due = target ? target.price - target.amount_paid : basePayment?.amount ?? currentBalance;
+        if ((paymentTermId && !target) || Math.round(amount * 100) > Math.round(due * 100)) {
+            Alert.alert('Check amount', 'Enter an amount within the outstanding balance for the selected plan.');
+            return;
+        }
         const input = JSON.stringify([managedMember.id, paymentTermId, amount, payMethod, payNotes.trim()]);
         if (paymentAttempt.current?.input !== input) {
-            paymentAttempt.current = { input, key: `payment-${Date.now()}-${Math.random().toString(36).slice(2)}` };
+            paymentAttempt.current = { input, key: createPaymentRequestKey() };
         }
         const requestKey = paymentAttempt.current.key;
 
+        let recorded = false;
         setPaymentSaved(false);
         setSavingAction(true);
         try {
@@ -265,18 +276,24 @@ export function OwnerMemberDashboard({
             });
             if (error) throw error;
 
-            const { data, error: refreshError } = await GymService.getManagedMembership(managedMember.id);
-            if (refreshError || !data) throw refreshError || new Error('Could not refresh the recorded payment.');
+            recorded = true;
             paymentAttempt.current = null;
-            setManagedMember(data);
             setPayAmount('');
             setPayMethod(null);
             setPayNotes('');
             setPaymentSaved(true);
+            const { data, error: refreshError } = await GymService.getManagedMembership(managedMember.id);
+            if (refreshError || !data) throw refreshError || new Error('Could not refresh the record.');
+            setManagedMember(data);
 
             await Promise.all([loadPaymentHistory(data), onRefreshMembers()]);
         } catch (err: any) {
-            Alert.alert('Error', err?.message || 'Could not record payment.');
+            if (recorded) {
+                setManagedMember(null);
+                Alert.alert('Payment recorded', 'Could not refresh the balance. Refresh the member list before making another entry.');
+            } else {
+                Alert.alert('Error', err?.message || 'Could not record payment.');
+            }
         } finally {
             setSavingAction(false);
         }
@@ -1064,7 +1081,7 @@ Starts ${formatShortDate(data.start_date, timezone)} · Valid through ${formatMe
                                             placeholderTextColor={secondaryText}
                                             keyboardType="decimal-pad"
                                             value={payAmount}
-                                            onChangeText={setPayAmount}
+                                            onChangeText={value => { setPaymentSaved(false); setPayAmount(value); }}
                                         />
                                         <View style={styles.chipWrap}>
                                             {PAYMENT_METHODS.map(pm => {

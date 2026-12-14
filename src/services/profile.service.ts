@@ -134,7 +134,6 @@ export const ProfileService = {
                 title: updates.title,
                 bio: updates.bio,
                 avatar_url: updates.avatar,
-                is_verified: updates.isVerified,
                 // Biometrics (Phase 40)
                 age: updates.age,
                 height: updates.height,

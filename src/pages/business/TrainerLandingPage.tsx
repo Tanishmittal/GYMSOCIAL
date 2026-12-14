@@ -3,7 +3,7 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { AppShell } from '@/layouts/AppShell';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Animated, Easing, NativeScrollEvent, NativeSyntheticEvent, ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { FloatingCard } from './_widgets/FloatingCard';
 
@@ -13,17 +13,15 @@ export function TrainerLandingPage() {
     const isDesktop = width >= 1024;
 
     const primaryColor = useThemeColor({}, 'primary');
-    const backgroundColor = useThemeColor({}, 'background');
     const cardColor = useThemeColor({}, 'card');
-    const borderColor = useThemeColor({}, 'border');
     const secondaryText = useThemeColor({}, 'secondary');
 
     // Float animations
-    const floatAnim1 = useRef(new Animated.Value(0)).current;
-    const floatAnim2 = useRef(new Animated.Value(0)).current;
-    const floatAnim3 = useRef(new Animated.Value(0)).current;
+    const [floatAnim1] = useState(() => new Animated.Value(0));
+    const [floatAnim2] = useState(() => new Animated.Value(0));
+    const [floatAnim3] = useState(() => new Animated.Value(0));
 
-    const footerOpacity = useRef(new Animated.Value(1)).current;
+    const [footerOpacity] = useState(() => new Animated.Value(1));
     const [cardY, setCardY] = React.useState(0);
 
     const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -40,7 +38,7 @@ export function TrainerLandingPage() {
 
     useEffect(() => {
         const createFloat = (val: Animated.Value, delay: number) => {
-            Animated.loop(
+            return Animated.loop(
                 Animated.sequence([
                     Animated.timing(val, {
                         toValue: 1,
@@ -56,13 +54,13 @@ export function TrainerLandingPage() {
                         useNativeDriver: true,
                     }),
                 ])
-            ).start();
+            );
         };
 
-        createFloat(floatAnim1, 0);
-        createFloat(floatAnim2, 1000);
-        createFloat(floatAnim3, 2000);
-    }, []);
+        const animations = [createFloat(floatAnim1, 0), createFloat(floatAnim2, 1000), createFloat(floatAnim3, 2000)];
+        animations.forEach(animation => animation.start());
+        return () => animations.forEach(animation => animation.stop());
+    }, [floatAnim1, floatAnim2, floatAnim3]);
 
 
     return (

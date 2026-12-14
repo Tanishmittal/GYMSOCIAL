@@ -42,6 +42,8 @@ export function DiscoverPage() {
         setSearchQuery,
         searchResults,
         isSearching,
+        searchFailed,
+        retrySearch,
         loading,
         isRefreshing,
         refresh,
@@ -72,6 +74,10 @@ export function DiscoverPage() {
             <View style={styles.searchResultsOverlay}>
                 {isSearching ? (
                     <ThemedText style={styles.searchStatus}>Searching...</ThemedText>
+                ) : searchFailed ? (
+                    <ThemedText accessibilityRole="button" onPress={retrySearch} style={styles.searchStatus}>
+                        Could not load search results. Tap to retry.
+                    </ThemedText>
                 ) : (
                     <ScrollView contentContainerStyle={styles.searchResultContent} keyboardShouldPersistTaps="handled">
                         {searchResults.gyms.length > 0 && (

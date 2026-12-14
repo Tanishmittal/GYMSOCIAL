@@ -55,7 +55,6 @@ export function ProfileInfo({
         });
     };
 
-    const roleTitle = user.title?.trim() || 'ATHLETE';
     const cleanUsername = user.username.startsWith('@') ? user.username : `@${user.username}`;
     const hairlineColor = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(15,23,42,0.08)';
 

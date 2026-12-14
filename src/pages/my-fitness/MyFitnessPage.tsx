@@ -4,9 +4,8 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { AppShell } from '@/layouts/AppShell';
 import { AddMealModal } from '@/widgets/nutrition/add-meal-modal';
-import { useRouter } from 'expo-router';
 import React, { useMemo } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActivityLogWidget } from './_widgets/activity-log-widget';
 import { CommandBar } from './_widgets/command-bar';
@@ -19,7 +18,6 @@ import { WeeklySplit } from './_widgets/weekly-split';
 import { ExerciseDetailModal } from './_widgets/exercise-detail-modal';
 import { WorkoutHistoryModal } from './_widgets/workout-history-modal';
 import { FitnessService } from '@/services/fitness.service';
-import { Alert } from 'react-native';
 import { ExerciseLibrary } from './exercise-library/ExerciseLibrary';
 import { MyFitnessSetup } from './MyFitnessSetup';
 import { RoutineBuilder } from './routine-builder/RoutineBuilder';
@@ -50,11 +48,9 @@ const BentoBox = ({ children, style, title, action }: BentoBoxProps) => {
 
 export function MyFitnessPage() {
     const insets = useSafeAreaInsets();
-    const router = useRouter();
     const primaryColor = useThemeColor({}, 'primary');
     const secondaryText = useThemeColor({}, 'secondary');
     const borderColor = useThemeColor({}, 'border');
-    const cardColor = useThemeColor({}, 'card');
     const bgColor = useThemeColor({}, 'background');
     const textColor = useThemeColor({}, 'text');
 

@@ -1,8 +1,8 @@
 import { supabase } from '@/services/client';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import React, { useEffect } from 'react';
+import { Alert, ActivityIndicator, StyleSheet, View } from 'react-native';
 
 function parseTokensFromUrl(url: string) {
     const hashIndex = url.indexOf('#');
@@ -13,14 +13,12 @@ function parseTokensFromUrl(url: string) {
     const accessToken = params.get('access_token');
     const refreshToken = params.get('refresh_token');
     const error = params.get('error');
-    const errorDescription = params.get('error_description');
-    return { accessToken, refreshToken, error, errorDescription };
+    return { accessToken, refreshToken, error };
 }
 
 export default function AuthCallbackScreen() {
     const router = useRouter();
-    const params = useLocalSearchParams<{ access_token?: string; refresh_token?: string; error?: string; error_description?: string }>();
-    const [status, setStatus] = useState('Completing sign in...');
+    const params = useLocalSearchParams<{ access_token?: string; refresh_token?: string; error?: string }>();
 
     useEffect(() => {
         let cancelled = false;
@@ -30,7 +28,6 @@ export default function AuthCallbackScreen() {
                 let accessToken = params.access_token;
                 let refreshToken = params.refresh_token;
                 let oauthError = params.error;
-                let oauthErrorDescription = params.error_description;
 
                 if (!accessToken || !refreshToken) {
                     const url = await Linking.getInitialURL();
@@ -39,41 +36,24 @@ export default function AuthCallbackScreen() {
                         accessToken = (accessToken || parsed.accessToken) ?? undefined;
                         refreshToken = (refreshToken || parsed.refreshToken) ?? undefined;
                         oauthError = (oauthError || parsed.error) ?? undefined;
-                        oauthErrorDescription = (oauthErrorDescription || parsed.errorDescription) ?? undefined;
                     }
                 }
 
-                if (oauthError) {
-                    if (!cancelled) {
-                        setStatus(oauthErrorDescription || 'Sign in failed. Please try again.');
-                    }
-                    setTimeout(() => {
-                        if (!cancelled) router.replace('/(auth)/login');
-                    }, 1500);
-                    return;
-                }
-
-                if (!accessToken || !refreshToken) {
-                    if (!cancelled) setStatus('No session found. Redirecting...');
-                    setTimeout(() => {
-                        if (!cancelled) router.replace('/(auth)/login');
-                    }, 1500);
-                    return;
-                }
-
-                await supabase.auth.setSession({
+                if (oauthError || !accessToken || !refreshToken) throw new Error('Sign-in incomplete');
+                const { error } = await supabase.auth.setSession({
                     access_token: accessToken,
                     refresh_token: refreshToken,
                 });
 
+                if (error) throw error;
                 if (!cancelled) {
                     router.replace('/(tabs)');
                 }
-            } catch (err) {
-                if (!cancelled) setStatus('Something went wrong. Please try again.');
-                setTimeout(() => {
-                    if (!cancelled) router.replace('/(auth)/login');
-                }, 1500);
+            } catch {
+                if (!cancelled) {
+                    router.replace('/(auth)/login');
+                    Alert.alert('Sign-in incomplete', 'Please try signing in again.');
+                }
             }
         };
 
@@ -82,7 +62,7 @@ export default function AuthCallbackScreen() {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [params.access_token, params.error, params.refresh_token, router]);
 
     return (
         <View style={styles.container}>

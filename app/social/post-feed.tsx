@@ -3,7 +3,7 @@ import { SocialService } from '@/services/social.service';
 import { PostCard } from '@/widgets/feed/post-card';
 import { ScreenHeader } from '@/widgets/headers';
 import { useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 
 export default function PostFeedScreen() {
@@ -15,7 +15,7 @@ export default function PostFeedScreen() {
     const accentColor = useThemeColor({}, 'accent');
     const backgroundColor = useThemeColor({}, 'background');
 
-    const loadPosts = async () => {
+    const loadPosts = useCallback(async () => {
         setLoading(true);
         let response;
         if (isSaved === 'true') {
@@ -40,11 +40,14 @@ export default function PostFeedScreen() {
             }
         }
         setLoading(false);
-    };
+    }, [isSaved, userId, gymId, initialPostId]);
 
     useEffect(() => {
-        loadPosts();
-    }, [userId, gymId, isSaved]);
+        const pendingLoad = setTimeout(() => {
+            void loadPosts();
+        }, 0);
+        return () => clearTimeout(pendingLoad);
+    }, [loadPosts]);
 
     const handleRefresh = async () => {
         setRefreshing(true);

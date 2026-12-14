@@ -2,8 +2,7 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { Exercise, FitnessTrackingService } from '@/services/fitness-tracking.service';
-import { Image } from 'expo-image';
-import { ExerciseMedia, isVideoUrl } from '@/components/ExerciseMedia';
+import { ExerciseMedia } from '@/components/ExerciseMedia';
 import React, { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
@@ -36,54 +35,38 @@ export function ExerciseDetailModal({
     const bgColor = useThemeColor({}, 'background');
     const textColor = useThemeColor({}, 'text');
 
-    const [exercise, setExercise] = useState<Exercise | null>(exerciseObj || null);
-    const [loading, setLoading] = useState(false);
+    const [lookup, setLookup] = useState<{ name: string; exercise: Exercise | null } | null>(null);
+    const exercise = exerciseObj || (lookup?.name === exerciseName ? lookup?.exercise : null);
+    const loading = visible && !exerciseObj && Boolean(exerciseName) && lookup?.name !== exerciseName;
 
     useEffect(() => {
-        if (!visible) return;
+        if (!visible || exerciseObj || !exerciseName) return;
+        let active = true;
+        const cleanName = exerciseName.replace(/\s*\(\d+x[^)]+\)/gi, '').trim();
+        const query = cleanName.toLowerCase();
 
-        if (exerciseObj) {
-            setExercise(exerciseObj);
-            return;
-        }
+        FitnessTrackingService.getExercises().then(({ data }) => {
+            if (!active) return;
+            const match = data?.find((e) => {
+                const name = e.name.toLowerCase();
+                return name === query || query.includes(name) || name.includes(query);
+            });
+            const fallback = {
+                id: 'custom',
+                name: cleanName,
+                target_muscle: 'Full Body',
+                equipment: 'Gym Equipment',
+                category: 'Strength',
+            };
+            setLookup({ name: exerciseName, exercise: match ?? fallback });
+        }).catch((error) => {
+            if (!active) return;
+            console.error('Failed to fetch exercise details:', error);
+            setLookup({ name: exerciseName, exercise: null });
+        });
 
-        if (exerciseName) {
-            fetchExerciseByName(exerciseName);
-        }
+        return () => { active = false; };
     }, [visible, exerciseName, exerciseObj]);
-
-    const fetchExerciseByName = async (name: string) => {
-        setLoading(true);
-        try {
-            // Strip set/rep patterns like (3x10) from name
-            const cleanName = name.replace(/\s*\(\d+x[^)]+\)/gi, '').trim();
-            const { data } = await FitnessTrackingService.getExercises();
-            if (data && data.length > 0) {
-                const match = data.find(
-                    (e) =>
-                        e.name.toLowerCase() === cleanName.toLowerCase() ||
-                        cleanName.toLowerCase().includes(e.name.toLowerCase()) ||
-                        e.name.toLowerCase().includes(cleanName.toLowerCase())
-                );
-                if (match) {
-                    setExercise(match);
-                } else {
-                    // Fallback object if not matched in list
-                    setExercise({
-                        id: 'custom',
-                        name: cleanName,
-                        target_muscle: 'Full Body',
-                        equipment: 'Gym Equipment',
-                        category: 'Strength',
-                    });
-                }
-            }
-        } catch (e) {
-            console.error('Failed to fetch exercise details:', e);
-        } finally {
-            setLoading(false);
-        }
-    };
 
     const mediaUrl = exercise?.gif_url || exercise?.media_url;
 

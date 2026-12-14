@@ -24,7 +24,7 @@ const generateUpcomingDays = () => {
 export const UPCOMING_DAYS = generateUpcomingDays();
 
 export function useBookGymPage() {
-    const { trainer: trainerIdParam, gymId: gymIdParam, gymName: gymNameParam } = useLocalSearchParams();
+    const { trainer: trainerIdParam, gymId: gymIdParam } = useLocalSearchParams();
     const router = useRouter();
 
     const [selectedDate, setSelectedDate] = useState(UPCOMING_DAYS[0].full);

@@ -168,6 +168,6 @@ export function formatGymDetail(dbGym: any) {
         reviews: formattedReviews,
         faqs: formatFaqs(),
         contact: config.contact || {},
-        isVerified: Boolean(dbGym.is_verified || config.is_verified || config.isVerified),
+        isVerified: dbGym.is_verified === true,
     };
 }

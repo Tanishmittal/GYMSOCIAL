@@ -14,8 +14,7 @@ interface StoriesRowProps {
 export function StoriesRow({ stories }: StoriesRowProps) {
     const [playback, setPlayback] = useState<{ stories: Story[]; index: number } | null>(null);
     const [seenStories, setSeenStories] = useState<Record<string, Set<string>>>({});
-    const [currentUserAvatar, setCurrentUserAvatar] = useState<string | undefined>(undefined);
-    const [currentUserName, setCurrentUserName] = useState<string | undefined>(undefined);
+    const [currentProfile, setCurrentProfile] = useState<{ id: string; avatar?: string; name?: string } | null>(null);
 
     const router = useRouter();
     const { user } = useAuth();
@@ -29,24 +28,26 @@ export function StoriesRow({ stories }: StoriesRowProps) {
 
     const syncCurrentUserProfile = useCallback(() => {
         if (!user) return;
-        const metaAvatar = user.user_metadata?.avatar_url || user.user_metadata?.avatar;
-        const metaName = user.user_metadata?.full_name || user.user_metadata?.name || user.user_metadata?.username;
-        if (metaAvatar) setCurrentUserAvatar(metaAvatar);
-        if (metaName) setCurrentUserName(metaName);
-
+        let active = true;
         ProfileService.getProfile(user.id).then(({ data }) => {
-            if (data?.avatar !== undefined) setCurrentUserAvatar(data.avatar || undefined);
-            if (data?.name) setCurrentUserName(data.name);
+            if (active && data) setCurrentProfile({ id: user.id, avatar: data.avatar, name: data.name });
         }).catch(() => {});
+        return () => { active = false; };
     }, [user]);
 
+    const profile = currentProfile?.id === viewerKey ? currentProfile : null;
+    const currentUserAvatar = profile?.avatar !== undefined
+        ? profile.avatar || undefined
+        : user?.user_metadata?.avatar_url || user?.user_metadata?.avatar;
+    const currentUserName = profile?.name || user?.user_metadata?.full_name || user?.user_metadata?.name || user?.user_metadata?.username;
+
     useEffect(() => {
-        syncCurrentUserProfile();
+        return syncCurrentUserProfile();
     }, [syncCurrentUserProfile]);
 
     useFocusEffect(
         useCallback(() => {
-            syncCurrentUserProfile();
+            return syncCurrentUserProfile();
         }, [syncCurrentUserProfile])
     );
 

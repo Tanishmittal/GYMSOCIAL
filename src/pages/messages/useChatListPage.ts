@@ -3,7 +3,7 @@ import { ConversationItem, MessageService } from '@/services/message.service';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-export type ChatFilterType = 'all' | 'unread' | 'online';
+export type ChatFilterType = 'all' | 'unread';
 
 export function useChatListPage() {
     const router = useRouter();
@@ -25,11 +25,10 @@ export function useChatListPage() {
             setLoading(true);
         }
         setError(null);
-        const res = await MessageService.listConversations(200);
+        const res = await MessageService.listConversations();
 
         if (res.error) {
-            // @ts-ignore
-            setError(res.error.message || 'Failed to load messages');
+            setError('Could not load messages. Please try again.');
             if (showLoadingSpinner) setConversations([]);
         } else {
             setConversations(res.data ?? []);
@@ -39,15 +38,16 @@ export function useChatListPage() {
 
     useEffect(() => {
         if (authLoading) return;
-        loadConversations(true);
+        const pendingLoad = setTimeout(() => { void loadConversations(true); }, 0);
 
-        if (!user?.id) return;
+        if (!user?.id) return () => clearTimeout(pendingLoad);
 
         const cleanup = MessageService.subscribeToUnreadCount(user.id, () => {
             loadConversations(false);
         });
 
         return () => {
+            clearTimeout(pendingLoad);
             if (cleanup) cleanup();
         };
     }, [authLoading, user?.id, loadConversations]);
@@ -65,8 +65,6 @@ export function useChatListPage() {
 
         if (filter === 'unread') {
             list = list.filter((c) => c.unreadCount > 0);
-        } else if (filter === 'online') {
-            list = list.filter((c) => c.user.isOnline);
         }
 
         const q = search.trim().toLowerCase();

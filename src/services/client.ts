@@ -1,5 +1,6 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
-import { AppStateStatus, Platform } from 'react-native';
+import { AppState, AppStateStatus, Platform } from 'react-native';
 import 'react-native-url-polyfill/auto';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
@@ -49,7 +50,6 @@ if (Platform.OS === 'web') {
     };
 } else {
     // Native: use AsyncStorage
-    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
     storage = AsyncStorage;
 }
 
@@ -67,7 +67,6 @@ export const supabase = createClient(
 
 // Refresh auth session when app comes to foreground (native only)
 if (Platform.OS !== 'web') {
-    const { AppState } = require('react-native');
     AppState.addEventListener('change', (state: AppStateStatus) => {
         if (state === 'active') {
             supabase.auth.startAutoRefresh();
