@@ -1,3 +1,4 @@
+import { GymSocialLogo } from '@/elements/gym-social-logo';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
@@ -5,11 +6,13 @@ import { useUnreadMessages } from '@/hooks/use-unread-messages';
 import { useUnreadNotifications } from '@/hooks/use-unread-notifications';
 import { useNavigation } from '@/ui-state/navigation-context';
 import { useRouter } from 'expo-router';
-import { Platform, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Platform, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function GlobalHeader() {
     const insets = useSafeAreaInsets();
+    const { width, fontScale } = useWindowDimensions();
+    const showBrandName = width >= (Platform.OS === 'web' ? 272 : 228) + 120 * fontScale;
     const iconColor = useThemeColor({}, 'text');
     const cardBg = useThemeColor({}, 'card');
     const { toggleSidebar, toggleHub } = useNavigation();
@@ -45,7 +48,10 @@ export function GlobalHeader() {
                     <IconSymbol name="square.grid.2x2.fill" size={19} color={iconColor} />
                 </TouchableOpacity>
 
-                <ThemedText style={styles.brandText} numberOfLines={1}>GYMSOCIAL</ThemedText>
+                <GymSocialLogo size={32} />
+                {showBrandName && (
+                    <ThemedText style={styles.brandText} numberOfLines={1}>GYMSOCIAL</ThemedText>
+                )}
             </View>
 
             <View style={styles.rightSection}>
@@ -122,7 +128,7 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     brandText: {
-        fontSize: 22,
+        fontSize: 18,
         fontWeight: '900',
         letterSpacing: 0.5,
     },

@@ -1,3 +1,4 @@
+import { openAuthSessionAsync } from 'expo-web-browser';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './client';
 
@@ -83,26 +84,33 @@ export const AuthService = {
         return supabase.auth.verifyOtp({ email, token, type: 'email' });
     },
 
-    async signInWithGoogle() {
-        return supabase.auth.signInWithOAuth({
-            provider: 'google',
-            options: { redirectTo: 'gymsocial://auth/callback' }
+    async signInWithProvider(provider: 'google' | 'apple') {
+        const redirectTo = 'gymsocial://auth/callback';
+        const { data, error } = await supabase.auth.signInWithOAuth({
+            provider, options: { redirectTo, skipBrowserRedirect: true },
         });
-    },
-
-    async signInWithApple() {
-        return supabase.auth.signInWithOAuth({
-            provider: 'apple',
-            options: { redirectTo: 'gymsocial://auth/callback' }
-        });
+        if (error || !data.url) throw error ?? new Error('Could not open sign-in');
+        const result = await openAuthSessionAsync(data.url, redirectTo);
+        if (result.type !== 'success') return;
+        const callback = new URL(result.url);
+        if (callback.protocol !== 'gymsocial:' || callback.host !== 'auth' || callback.pathname !== '/callback') {
+            throw new Error('Unexpected sign-in response');
+        }
+        const tokens = new URLSearchParams(callback.hash.slice(1));
+        const access_token = tokens.get('access_token');
+        const refresh_token = tokens.get('refresh_token');
+        if (!access_token || !refresh_token) throw new Error('Sign-in incomplete. Please try again.');
+        const session = await supabase.auth.setSession({ access_token, refresh_token });
+        if (session.error) throw session.error;
     },
 
     async isProfileComplete(userId: string): Promise<boolean> {
-        const { data } = await supabase
+        const { data, error } = await supabase
             .from('profiles')
             .select('username, full_name')
             .eq('id', userId)
             .maybeSingle();
+        if (error) throw error;
         return !!(data?.username && data?.full_name);
     },
 

@@ -32,8 +32,9 @@ function MacroItem({ label, value, target, unit, color }: any) {
 
 export function LogNutritionPage() {
     const {
-        waterGlasses,
-        setWaterGlasses,
+        day, historical, loading,
+        waterMl,
+        adjustWater,
         meals,
         stats,
         macroTargets,
@@ -55,7 +56,7 @@ export function LogNutritionPage() {
     return (
         <ThemedView style={styles.container}>
             <ScreenHeader
-                title="Daily Nutrition"
+                title={historical ? day : 'Daily Nutrition'}
                 leftAction="close"
                 rightActions={[{ label: 'Done', onPress: handleDone, kind: 'primary' }]}
             />
@@ -86,26 +87,26 @@ export function LogNutritionPage() {
                 <View style={styles.section}>
                     <View style={styles.sectionHeader}>
                         <ThemedText style={styles.sectionTitle}>Water Tracker</ThemedText>
-                        <ThemedText style={{ color: secondaryText }}>{waterGlasses * 250}ml / {NUTRITION_DEFAULTS.waterGoalMl}ml</ThemedText>
+                        <ThemedText style={{ color: secondaryText }}>{waterMl}ml / {NUTRITION_DEFAULTS.waterGoalMl}ml</ThemedText>
                     </View>
-                    <WaterTracker
-                        glasses={waterGlasses * 0.25}
-                        onSetGlasses={(liters) => setWaterGlasses(Math.round(liters / 0.25))}
+                    {!historical && <WaterTracker
+                        waterMl={waterMl}
+                        onAdjust={adjustWater}
                         goalMl={NUTRITION_DEFAULTS.waterGoalMl}
-                    />
+                    />}
                 </View>
 
                 {/* Meals Section */}
                 <View style={styles.section}>
-                    <ThemedText style={styles.sectionTitle}>Today&apos;s Meals</ThemedText>
+                    <ThemedText style={styles.sectionTitle}>{historical ? 'Meals on ' + day : "Today's Meals"}</ThemedText>
 
-                    {['Breakfast', 'Lunch', 'Dinner', 'Snacks'].map((mealType) => {
+                    {!loading && ['Breakfast', 'Lunch', 'Dinner', 'Snacks'].map((mealType) => {
                         const mealItems = meals.filter(m => m.meal_type === mealType);
                         return (
                             <View key={mealType} style={styles.mealGroup}>
                                 <View style={styles.mealHeader}>
                                     <ThemedText style={styles.mealTypeName}>{mealType}</ThemedText>
-                                    <TouchableOpacity
+                                    {!historical && <TouchableOpacity
                                         style={styles.addMealBtn}
                                         onPress={() => {
                                             setSelectedMealType(mealType);
@@ -113,7 +114,7 @@ export function LogNutritionPage() {
                                         }}
                                     >
                                         <IconSymbol name="plus.circle.fill" size={24} color={primaryColor} />
-                                    </TouchableOpacity>
+                                    </TouchableOpacity>}
                                 </View>
 
                                 {mealItems.length > 0 ? (
@@ -125,12 +126,12 @@ export function LogNutritionPage() {
                                             </View>
                                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                                                 <ThemedText style={styles.mealCals}>{item.calories} kcal</ThemedText>
-                                                <TouchableOpacity
+                                                {!historical && <TouchableOpacity
                                                     onPress={() => handleDeleteMeal(item.id)}
                                                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                                 >
                                                     <IconSymbol name="xmark" size={16} color="#F04438" />
-                                                </TouchableOpacity>
+                                                </TouchableOpacity>}
                                             </View>
                                         </View>
                                     ))

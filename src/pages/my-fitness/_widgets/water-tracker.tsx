@@ -7,16 +7,16 @@ import { Pressable, StyleSheet, useColorScheme, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 interface WaterTrackerProps {
-    glasses?: number;
-    onSetGlasses: (glasses: number) => void;
+    waterMl: number;
+    onAdjust: (amountMl: number) => void;
     goalMl?: number;
 }
 
-export function WaterTracker({ glasses = 0, onSetGlasses, goalMl = 3000 }: WaterTrackerProps) {
+export function WaterTracker({ waterMl, onAdjust, goalMl = 3000 }: WaterTrackerProps) {
     const colorScheme = useColorScheme();
     const isDark = colorScheme === 'dark';
 
-    const currentMl = Math.max(0, (glasses || 0) * 1000);
+    const currentMl = Math.max(0, waterMl);
     const safeGoal = Math.max(1000, goalMl || 3000);
     const progress = Math.min(Math.max(currentMl / safeGoal, 0.08), 1); // min 8% for visual liquid
 
@@ -37,8 +37,8 @@ export function WaterTracker({ glasses = 0, onSetGlasses, goalMl = 3000 }: Water
         };
     });
 
-    const addWater = () => onSetGlasses(glasses + 0.25);
-    const removeWater = () => onSetGlasses(Math.max(0, glasses - 0.25));
+    const addWater = () => onAdjust(250);
+    const removeWater = () => onAdjust(-250);
 
     const plusIconColor = isDark ? '#000000' : '#FFFFFF';
     const tankBorderColor = isDark ? 'rgba(255,255,255,0.2)' : 'rgba(46,144,250,0.35)';

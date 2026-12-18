@@ -24,24 +24,8 @@ export function WorkoutPreviewPage() {
     const borderColor = useThemeColor({}, 'border');
     const primaryColor = useThemeColor({}, 'primary');
 
-    const [workout, setWorkout] = useState<any>({
-        id: id || '1',
-        title: 'Full Body Workout',
-        description: 'A comprehensive workout session targeting full body strength and endurance.',
-        imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800',
-        duration: '45 min',
-        difficulty: 'Intermediate',
-        calories: 400,
-        author: {
-            name: 'Coach',
-            avatar: '',
-        },
-        exercises: [
-            { name: 'Barbell Squat', sets: 4, reps: '8-10', restSeconds: 90 },
-            { name: 'Bench Press', sets: 4, reps: '8-10', restSeconds: 90 },
-            { name: 'Bent-Over Row', sets: 3, reps: '10-12', restSeconds: 60 },
-        ],
-    });
+    const [workout, setWorkout] = useState<any>(null);
+    const [failed, setFailed] = useState(false);
 
     useEffect(() => {
         if (!id) return;
@@ -60,41 +44,47 @@ export function WorkoutPreviewPage() {
                     .eq('id', id)
                     .maybeSingle();
 
-                if (data) {
-                    const mappedExercises = data.routine_exercises && data.routine_exercises.length > 0
-                        ? data.routine_exercises.map((re: any) => ({
-                            name: re.exercise?.name || 'Exercise',
+                if (data?.routine_exercises?.length) {
+                    const mappedExercises = data.routine_exercises.map((re: any) => ({
+                            name: re.exercise?.name || re.exercise_name || 'Exercise',
                             sets: re.target_sets || 3,
                             reps: re.target_reps ? String(re.target_reps) : '10-12',
                             restSeconds: re.rest_seconds || 60
-                        }))
-                        : null;
+                        }));
 
                     const durationMins = data.estimated_duration || 45;
 
-                    setWorkout((prev: any) => ({
-                        ...prev,
+                    setWorkout({
                         id: data.id,
-                        title: data.name || prev.title,
-                        description: data.description || prev.description,
-                        imageUrl: data.image_url || prev.imageUrl,
+                        title: data.name || 'Workout',
+                        description: data.description || '',
+                        imageUrl: data.image_url || '',
                         duration: `${durationMins} min`,
-                        difficulty: data.difficulty_level || prev.difficulty,
+                        difficulty: data.difficulty_level || 'Unspecified',
                         calories: Math.round((durationMins / 45) * 400),
                         author: {
                             name: data.creator?.full_name || data.creator?.username || 'Coach',
                             avatar: data.creator?.avatar_url || '',
                         },
-                        exercises: mappedExercises || prev.exercises
-                    }));
+                        exercises: mappedExercises
+                    });
+                } else {
+                    setFailed(true);
                 }
-            } catch (err) {
-                console.error('Failed to fetch routine:', err);
+            } catch {
+                setFailed(true);
             }
         };
 
         fetchRoutine();
     }, [id]);
+
+    if (!workout || workout.id !== id) {
+        return <ThemedView style={styles.container}>
+            <ScreenHeader title="Workout" leftAction="back" />
+            <ThemedText>{failed ? 'This workout is unavailable.' : 'Loading workout…'}</ThemedText>
+        </ThemedView>;
+    }
 
     const difficultyColor = difficultyColors[workout.difficulty] || secondaryColor;
 

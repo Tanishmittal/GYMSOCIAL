@@ -1,3 +1,5 @@
+import { aggregateCount } from '@/utils/aggregate-count';
+import { localDateKey } from '@/utils/date';
 import { supabase } from './client';
 
 export interface SetData {
@@ -289,7 +291,7 @@ export const FitnessService = {
         // Aggregate by date
         const counts: Record<string, number> = {};
         data.forEach(s => {
-            const date = s.started_at.split('T')[0];
+            const date = localDateKey(s.started_at);
             counts[date] = (counts[date] || 0) + 1;
         });
 
@@ -531,7 +533,7 @@ export const FitnessService = {
         if (error) return { data: null, error };
 
         const challenges = (data || []).map((c: any) => {
-            const participantCount = Array.isArray(c.participants) ? c.participants.length : (c.participants?.count ?? 0);
+            const participantCount = aggregateCount(c.participants);
             return {
                 id: c.id,
                 title: c.title,
@@ -562,7 +564,7 @@ export const FitnessService = {
         if (error) return { data: null, error };
         if (!data) return { data: null, error: new Error('Challenge not found') };
 
-        const participantCount = Array.isArray(data.participants) ? data.participants.length : (data.participants?.count ?? 0);
+        const participantCount = aggregateCount(data.participants);
 
         let userChallenge: any = null;
         if (userId) {
@@ -629,7 +631,7 @@ export const FitnessService = {
             const [workouts, nutrition, metrics] = await Promise.all([
                 supabase.from('workout_sessions').select('started_at').eq('user_id', userId).gte('started_at', startIso),
                 supabase.from('nutrition_logs').select('logged_at').eq('user_id', userId).gte('logged_at', startIso),
-                supabase.from('daily_metrics').select('log_date, water_intake').eq('user_id', userId).gte('log_date', startIso.split('T')[0])
+                supabase.from('daily_metrics').select('log_date, water_intake').eq('user_id', userId).gte('log_date', localDateKey(startDate))
             ]);
 
             const heatmap: Record<string, { workouts: boolean; nutrition: boolean; water: boolean }> = {};
@@ -638,20 +640,20 @@ export const FitnessService = {
             for (let i = 0; i < days; i++) {
                 const date = new Date(startDate);
                 date.setDate(date.getDate() + i);
-                const dateKey = date.toISOString().split('T')[0];
+                const dateKey = localDateKey(date);
                 heatmap[dateKey] = { workouts: false, nutrition: false, water: false };
             }
 
             workouts.data?.forEach((w: any) => {
                 if (w.started_at) {
-                    const day = w.started_at.split('T')[0];
+                    const day = localDateKey(w.started_at);
                     if (heatmap[day]) heatmap[day].workouts = true;
                 }
             });
 
             nutrition.data?.forEach((n: any) => {
                 if (n.logged_at) {
-                    const day = n.logged_at.split('T')[0];
+                    const day = localDateKey(n.logged_at);
                     if (heatmap[day]) heatmap[day].nutrition = true;
                 }
             });

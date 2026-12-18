@@ -1,9 +1,9 @@
+import { ExerciseMedia, isVideoUrl } from '@/components/ExerciseMedia';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { Exercise, FitnessTrackingService } from '@/services/fitness-tracking.service';
-import { ExerciseMedia, isVideoUrl } from '@/components/ExerciseMedia';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     FlatList,
@@ -510,7 +510,7 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
             {loading ? (
                 <View style={styles.centerContainer}>
                     <ActivityIndicator size="large" color={primaryColor} />
-                    <ThemedText style={{ color: secondaryText, marginTop: 12 }}>Loading 1,300+ exercises...</ThemedText>
+                    <ThemedText style={{ color: secondaryText, marginTop: 12 }}>Loading 400+ exercises...</ThemedText>
                 </View>
             ) : (
                 <FlatList

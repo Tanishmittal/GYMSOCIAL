@@ -71,19 +71,20 @@ export function useLoginPage(initialMode?: 'login' | 'signup') {
         }
     };
 
-    const handleGoogleLogin = async () => {
+    const signIn = async (provider: 'google' | 'apple') => {
+        if (loading) return;
+        setError(null);
         setLoading(true);
-        const { error } = await AuthService.signInWithGoogle();
-        if (error) setError(getFriendlyErrorMessage(error));
-        setLoading(false);
+        try {
+            await AuthService.signInWithProvider(provider);
+        } catch (error) {
+            setError(getFriendlyErrorMessage(error));
+        } finally {
+            setLoading(false);
+        }
     };
-
-    const handleAppleLogin = async () => {
-        setLoading(true);
-        const { error } = await AuthService.signInWithApple();
-        if (error) setError(getFriendlyErrorMessage(error));
-        setLoading(false);
-    };
+    const handleGoogleLogin = () => signIn('google');
+    const handleAppleLogin = () => signIn('apple');
 
     return {
         email,

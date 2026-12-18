@@ -89,3 +89,16 @@ export function formatMessageDateDivider(date: string | Date): string {
     });
 }
 
+
+export function localDateKey(input: Date | string = new Date()): string {
+    const d = typeof input === 'string' ? new Date(input) : input;
+    if (isNaN(d.getTime())) return '';
+    return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+}
+
+export function localDayBounds(date: string) {
+    const start = new Date(date + 'T00:00:00');
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    return { start: start.toISOString(), end: end.toISOString() };
+}

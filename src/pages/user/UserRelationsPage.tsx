@@ -7,12 +7,24 @@ import { UserFollowCard } from '@/pages/discover/_widgets/user-follow-card';
 import { ScreenHeader } from '@/widgets/headers';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
-import { useUserRelationsPage } from './useUserRelationsPage';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FollowedGymItem, RelationTab, useUserRelationsPage } from './useUserRelationsPage';
+
+const RELATION_TABS: { key: RelationTab; label: string }[] = [
+    { key: 'followers', label: 'Followers' },
+    { key: 'following', label: 'Following (People)' },
+    { key: 'following-gyms', label: 'Following (Gyms)' },
+];
+
+const EMPTY_MESSAGES: Record<RelationTab, string> = {
+    followers: 'No followers found.',
+    following: 'Not following any people yet.',
+    'following-gyms': 'Not following any gyms yet.',
+};
 
 export function UserRelationsPage() {
     const router = useRouter();
-    const { username, activeTab, setActiveTab, relations, followedGyms, loading } = useUserRelationsPage();
+    const { username, activeTab, setActiveTab, relations, followedGyms, counts, loading } = useUserRelationsPage();
 
     const accentColor = useThemeColor({}, 'accent');
     const borderColor = useThemeColor({}, 'border');
@@ -25,88 +37,101 @@ export function UserRelationsPage() {
 
             {/* Tab Bar */}
             <View style={[styles.tabBar, { borderBottomColor: borderColor }]}>
-                {['followers', 'following'].map((tab) => (
-                    <Pressable
-                        key={tab}
-                        style={[
-                            styles.tabItem,
-                            activeTab === tab && { borderBottomColor: accentColor, borderBottomWidth: 2 }
-                        ]}
-                        onPress={() => setActiveTab(tab)}
-                    >
-                        <ThemedText style={[
-                            styles.tabLabel,
-                            { color: activeTab === tab ? accentColor : secondaryColor }
-                        ]}>
-                            {tab}
-                        </ThemedText>
-                    </Pressable>
-                ))}
+                {RELATION_TABS.map((tab) => {
+                    const isActive = activeTab === tab.key;
+                    return (
+                        <Pressable
+                            key={tab.key}
+                            accessibilityRole="tab"
+                            accessibilityState={{ selected: isActive }}
+                            style={[
+                                styles.tabItem,
+                                isActive && { borderBottomColor: accentColor, borderBottomWidth: 2 },
+                            ]}
+                            onPress={() => setActiveTab(tab.key)}
+                        >
+                            <ThemedText
+                                numberOfLines={1}
+                                adjustsFontSizeToFit
+                                minimumFontScale={0.8}
+                                style={[
+                                    styles.tabLabel,
+                                    { color: isActive ? accentColor : secondaryColor },
+                                ]}
+                            >
+                                {loading ? tab.label : `${tab.label} · ${counts[tab.key]}`}
+                            </ThemedText>
+                        </Pressable>
+                    );
+                })}
             </View>
 
-            <FlatList
-                data={relations}
-                keyExtractor={(item) => item.id}
-                ListHeaderComponent={
-                    activeTab === 'following' && followedGyms.length > 0 ? (
-                        <View style={styles.gymsSection}>
-                            <ThemedText style={[styles.sectionTitle, { color: secondaryColor }]}>
-                                Gyms ({followedGyms.length})
-                            </ThemedText>
-                            {followedGyms.map((gym) => (
-                                <Pressable
-                                    key={gym.id}
-                                    accessibilityRole="button"
-                                    onPress={() => router.push({ pathname: '/gym/[id]', params: { id: gym.id } })}
-                                    style={({ pressed }) => [
-                                        styles.gymRow,
-                                        { backgroundColor: cardBg, borderColor, opacity: pressed ? 0.75 : 1 },
-                                    ]}
-                                >
-                                    <Avatar uri={gym.image_url || undefined} name={gym.name} size={42} />
-                                    <View style={styles.gymMeta}>
-                                        <View style={styles.gymNameRow}>
-                                            <ThemedText style={styles.gymName} numberOfLines={1}>
-                                                {gym.name}
-                                            </ThemedText>
-                                            {gym.is_verified && (
-                                                <IconSymbol name="checkmark.seal.fill" size={14} color="#0A84FF" />
-                                            )}
-                                        </View>
-                                        {!!gym.location && (
-                                            <ThemedText style={[styles.gymLocation, { color: secondaryColor }]} numberOfLines={1}>
-                                                {gym.location}
-                                            </ThemedText>
-                                        )}
-                                    </View>
-                                    <IconSymbol name="chevron.right" size={14} color={secondaryColor} />
-                                </Pressable>
-                            ))}
-                            {relations.length > 0 && (
-                                <ThemedText style={[styles.sectionTitle, { color: secondaryColor, marginTop: 8 }]}>
-                                    People ({relations.length})
-                                </ThemedText>
-                            )}
-                        </View>
-                    ) : undefined
-                }
-                renderItem={({ item }) => (
-                    <View style={styles.cardWrapper}>
-                        <UserFollowCard user={item} fullWidth />
-                    </View>
-                )}
-                contentContainerStyle={styles.listContent}
-                showsVerticalScrollIndicator={false}
-                ListEmptyComponent={
-                    !loading && !(activeTab === 'following' && followedGyms.length > 0) ? (
-                        <View style={{ padding: 30, alignItems: 'center' }}>
+            {loading ? (
+                <View style={styles.emptyState}>
+                    <ActivityIndicator size="small" color={accentColor} />
+                </View>
+            ) : activeTab === 'following-gyms' ? (
+                <FlatList<FollowedGymItem>
+                    data={followedGyms}
+                    keyExtractor={(item) => item.id}
+                    renderItem={({ item: gym }) => (
+                        <Pressable
+                            accessibilityRole="button"
+                            onPress={() => router.push({ pathname: '/gym/[id]', params: { id: gym.id } })}
+                            style={({ pressed }) => [
+                                styles.gymRow,
+                                { backgroundColor: cardBg, borderColor, opacity: pressed ? 0.75 : 1 },
+                            ]}
+                        >
+                            <Avatar uri={gym.image_url || undefined} name={gym.name} size={42} />
+                            <View style={styles.gymMeta}>
+                                <View style={styles.gymNameRow}>
+                                    <ThemedText style={styles.gymName} numberOfLines={1}>
+                                        {gym.name}
+                                    </ThemedText>
+                                    {gym.is_verified && (
+                                        <IconSymbol name="checkmark.seal.fill" size={14} color="#0A84FF" />
+                                    )}
+                                </View>
+                                {!!gym.location && (
+                                    <ThemedText style={[styles.gymLocation, { color: secondaryColor }]} numberOfLines={1}>
+                                        {gym.location}
+                                    </ThemedText>
+                                )}
+                            </View>
+                            <IconSymbol name="chevron.right" size={14} color={secondaryColor} />
+                        </Pressable>
+                    )}
+                    contentContainerStyle={styles.listContent}
+                    showsVerticalScrollIndicator={false}
+                    ListEmptyComponent={
+                        <View style={styles.emptyState}>
                             <ThemedText style={{ color: secondaryColor }}>
-                                No {activeTab} found.
+                                {EMPTY_MESSAGES['following-gyms']}
                             </ThemedText>
                         </View>
-                    ) : undefined
-                }
-            />
+                    }
+                />
+            ) : (
+                <FlatList
+                    data={relations}
+                    keyExtractor={(item) => item.id}
+                    renderItem={({ item }) => (
+                        <View style={styles.cardWrapper}>
+                            <UserFollowCard user={item} fullWidth />
+                        </View>
+                    )}
+                    contentContainerStyle={styles.listContent}
+                    showsVerticalScrollIndicator={false}
+                    ListEmptyComponent={
+                        <View style={styles.emptyState}>
+                            <ThemedText style={{ color: secondaryColor }}>
+                                {EMPTY_MESSAGES[activeTab]}
+                            </ThemedText>
+                        </View>
+                    }
+                />
+            )}
         </ThemedView>
     );
 }
@@ -122,28 +147,25 @@ const styles = StyleSheet.create({
     tabItem: {
         flex: 1,
         alignItems: 'center',
-        paddingVertical: 14,
+        justifyContent: 'center',
+        minHeight: 44,
+        paddingVertical: 12,
+        paddingHorizontal: 6,
     },
     tabLabel: {
-        fontSize: 14,
+        fontSize: 13,
         fontWeight: '600',
-        textTransform: 'capitalize',
+        textAlign: 'center',
+    },
+    emptyState: {
+        padding: 30,
+        alignItems: 'center',
     },
     listContent: {
         padding: 16,
     },
     cardWrapper: {
         marginBottom: 12,
-    },
-    gymsSection: {
-        gap: 10,
-        marginBottom: 12,
-    },
-    sectionTitle: {
-        fontSize: 12,
-        fontWeight: '700',
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
     },
     gymRow: {
         flexDirection: 'row',
@@ -153,6 +175,7 @@ const styles = StyleSheet.create({
         borderRadius: 14,
         borderWidth: 1,
         minHeight: 64,
+        marginBottom: 10,
     },
     gymMeta: {
         flex: 1,

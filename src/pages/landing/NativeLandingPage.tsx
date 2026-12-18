@@ -1,4 +1,5 @@
 import { PRIVACY_POLICY_URL } from '@/constants/config';
+import { GymSocialLogo } from '@/elements/gym-social-logo';
 import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -17,8 +18,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BarbellLogo } from './_widgets';
-
 export function NativeLandingPage() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
@@ -36,7 +35,7 @@ export function NativeLandingPage() {
             <View style={[styles.main, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}>
                 {/* Brand Area */}
                 <Animated.View entering={FadeInUp.duration(800).delay(200)} style={styles.header}>
-                    <BarbellLogo />
+                    <GymSocialLogo variant="stacked" size={64} />
                 </Animated.View>
 
                 {/* Content Area */}

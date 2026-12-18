@@ -79,21 +79,27 @@ export const ProfileService = {
     },
 
     async getProfileDetails(userId: string) {
-        const { data, error } = await supabase
-            .from('profiles')
-            .select(`
-                id,
-                username,
-                full_name,
-                avatar_url,
-                bio,
-                title,
-                is_verified,
-                followers:followers!following_id(count),
-                following:followers!follower_id(count)
-            `)
-            .eq('id', userId)
-            .single();
+        const [{ data, error }, followedGymsRes] = await Promise.all([
+            supabase
+                .from('profiles')
+                .select(`
+                    id,
+                    username,
+                    full_name,
+                    avatar_url,
+                    bio,
+                    title,
+                    is_verified,
+                    followers:followers!following_id(count),
+                    following:followers!follower_id(count)
+                `)
+                .eq('id', userId)
+                .single(),
+            supabase
+                .from('gym_followers')
+                .select('gym_id', { count: 'exact', head: true })
+                .eq('user_id', userId),
+        ]);
 
         if (error) return { error };
 
@@ -119,7 +125,7 @@ export const ProfileService = {
             title: profileData.title || DEFAULT_USER_TITLE,
             isVerified: !!profileData.is_verified,
             followersCount: extractCount(profileData.followers),
-            followingCount: extractCount(profileData.following),
+            followingCount: extractCount(profileData.following) + (followedGymsRes.count ?? 0),
         };
 
         return { data: profile, error: null };

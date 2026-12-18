@@ -1,3 +1,4 @@
+import { localDateKey } from '@/utils/date';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import React from 'react';
@@ -32,7 +33,7 @@ export function ConsistencyMatrix({ data = [] }: ConsistencyMatrixProps) {
         for (let i = 27; i >= 0; i--) {
             const d = new Date(today);
             d.setDate(d.getDate() - i);
-            const dateStr = d.toISOString().split('T')[0];
+            const dateStr = localDateKey(d);
             displayData.push(
                 existingMap[dateStr] || {
                     date: dateStr,

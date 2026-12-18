@@ -1,8 +1,10 @@
+import { estimateMaxLbs } from '@/utils/strength';
 import { useAuth } from '@/services/auth-context';
 import { supabase } from '@/services/client';
 import { FitnessService } from '@/services/fitness.service';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
+
 
 export function useRecordDetailPage() {
     const router = useRouter();
@@ -19,7 +21,7 @@ export function useRecordDetailPage() {
             try {
                 const exerciseName = typeof name === 'string' ? name : 'Bench Press';
 
-                if (exerciseName.toLowerCase().includes('weight') || exerciseName.toLowerCase().includes('body')) {
+                if (id === 'body-weight') {
                     const { data: weightLogs } = await FitnessService.getBodyWeightHistory(user.id);
                     if (weightLogs && weightLogs.length > 0) {
                         const formattedWeight = weightLogs.map((w: any) => ({
@@ -32,6 +34,8 @@ export function useRecordDetailPage() {
                         setHistory(formattedWeight);
                         return;
                     }
+                    setHistory([]);
+                    return;
                 }
 
                 const { data } = await supabase
@@ -43,13 +47,10 @@ export function useRecordDetailPage() {
                         session:workout_sessions!session_id(user_id, started_at),
                         sets(weight, reps, is_pr)
                     `)
-                    .ilike('exercise_name', `%${exerciseName}%`)
+                    .eq('exercise_name', exerciseName)
                     .order('created_at', { ascending: false });
 
                 const userLogs = (data || []).filter((log: any) => log.session?.user_id === user.id);
-
-                let globalMaxWeight = 0;
-                let globalEst1RM = 0;
 
                 const formatted = userLogs.map((log: any) => {
                     const sets = log.sets || [];
@@ -61,16 +62,8 @@ export function useRecordDetailPage() {
                     }));
 
                     const maxWeight = Math.max(...setsLbs.map((s: any) => s.weight), 0);
-                    if (maxWeight > globalMaxWeight) globalMaxWeight = maxWeight;
-
-                    // Epley 1RM calculation: weight * (1 + reps / 30)
-                    setsLbs.forEach((s: any) => {
-                        if (s.weight > 0 && s.reps > 0) {
-                            const oneRM = s.reps === 1 ? s.weight : Math.round(s.weight * (1 + s.reps / 30));
-                            if (oneRM > globalEst1RM) globalEst1RM = oneRM;
-                        }
-                    });
-
+                    const estimatedMax = Math.max(0, ...sets.map((set: any) =>
+                        estimateMaxLbs(set.weight, set.reps)));
                     const totalVolume = setsLbs.reduce((sum: number, s: any) => sum + (s.weight * s.reps), 0);
                     const hasPr = setsLbs.some((s: any) => s.is_pr);
 
@@ -80,7 +73,7 @@ export function useRecordDetailPage() {
 
                     return {
                         date: dateStr,
-                        weightVal: maxWeight,
+                        weightVal: maxWeight, estimatedMax,
                         weight: `${maxWeight} lbs`,
                         volume: `${totalVolume.toLocaleString()} lbs`,
                         pr: hasPr
@@ -96,7 +89,7 @@ export function useRecordDetailPage() {
         };
 
         fetchHistory();
-    }, [user?.id, name]);
+    }, [user?.id, name, id]);
 
     return {
         id,

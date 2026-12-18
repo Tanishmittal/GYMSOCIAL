@@ -43,17 +43,6 @@ export function TrainerProfilePage() {
                     onFollow={handleFollow}
                 />
 
-                <View style={styles.trainerMetaRow}>
-                    <View style={styles.metaBadge}>
-                        <IconSymbol name="star.fill" size={16} color="#FDB022" />
-                        <ThemedText style={styles.metaBadgeText}>{trainer.rating || '5.0'} ({trainer.reviewCount || '0'})</ThemedText>
-                    </View>
-                    <View style={styles.metaBadge}>
-                        <IconSymbol name="checkmark.seal.fill" size={16} color={accentColor} />
-                        <ThemedText style={styles.metaBadgeText}>Verified Pro</ThemedText>
-                    </View>
-                </View>
-
                 {/* Trainer Specific Sections */}
                 {(trainer.specialties?.length > 0) && (
                     <View style={styles.section}>

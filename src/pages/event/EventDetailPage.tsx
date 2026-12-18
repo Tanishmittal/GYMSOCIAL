@@ -71,7 +71,7 @@ export function EventDetailPage() {
         const { error } = await EventService.toggleRSVP(event.id, user.id);
         setIsToggling(false);
         if (error) {
-            Alert.alert('Error', 'Failed to update RSVP');
+            Alert.alert('RSVP failed', error.message === 'Event is full' ? 'This event is full.' : 'Please try again.');
             return;
         }
         const { data } = await EventService.getEvent(event.id, user.id);
@@ -189,7 +189,7 @@ export function EventDetailPage() {
                                 { backgroundColor: event.isAttending ? borderColor : primaryColor }
                             ]}
                             onPress={handleRSVP}
-                            disabled={isToggling}
+                            disabled={isToggling || (isFull && !event.isAttending)}
                         >
                             <IconSymbol
                                 name={event.isAttending ? 'checkmark.circle.fill' : 'plus.circle.fill'}

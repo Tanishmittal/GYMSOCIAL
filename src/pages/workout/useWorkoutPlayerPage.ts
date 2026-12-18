@@ -1,6 +1,6 @@
 import { useAuth } from '@/services/auth-context';
 import { supabase } from '@/services/client';
-import { FitnessService } from '@/services/fitness.service';
+import { useWorkoutSave } from '@/hooks/use-workout-save';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
@@ -20,6 +20,7 @@ interface Exercise {
 }
 
 export function useWorkoutPlayerPage() {
+    const saveWorkout = useWorkoutSave();
     const router = useRouter();
     const { id, title = 'Active Session' } = useLocalSearchParams();
     const { user } = useAuth();
@@ -51,7 +52,7 @@ export function useWorkoutPlayerPage() {
                         const loaded: Exercise[] = routineData.routine_exercises.map((re: any, idx: number) => {
                             const targetSets = re.target_sets || 3;
                             const targetReps = re.target_reps ? String(re.target_reps) : '10';
-                            const targetWeight = re.target_weight_kg ? String(re.target_weight_kg) : '50';
+                            const targetWeight = String(re.target_weight_kg ?? 0);
 
                             const setsArray: Set[] = [];
                             for (let s = 1; s <= targetSets; s++) {
@@ -67,7 +68,7 @@ export function useWorkoutPlayerPage() {
 
                             return {
                                 id: re.exercise_id || `re-${idx}`,
-                                name: re.exercise?.name || `Exercise ${idx + 1}`,
+                                name: re.exercise?.name || re.exercise_name || `Exercise ${idx + 1}`,
                                 restSeconds: restSecs,
                                 sets: setsArray
                             };
@@ -78,37 +79,9 @@ export function useWorkoutPlayerPage() {
                     }
                 }
 
-                // Fallback: Fetch general exercises from exercises table
-                const { data } = await supabase
-                    .from('exercises')
-                    .select('id, name')
-                    .limit(5);
-
-                if (data && data.length > 0) {
-                    const loaded: Exercise[] = data.map((ex: any) => ({
-                        id: ex.id,
-                        name: ex.name,
-                        sets: [
-                            { id: `${ex.id}-1`, weight: '50', reps: '10', isCompleted: false },
-                            { id: `${ex.id}-2`, weight: '60', reps: '8', isCompleted: false },
-                            { id: `${ex.id}-3`, weight: '70', reps: '6', isCompleted: false },
-                        ]
-                    }));
-                    setExercises(loaded);
-                } else {
-                    setExercises([
-                        {
-                            id: 'default-1',
-                            name: 'Barbell Bench Press',
-                            sets: [
-                                { id: 's1', weight: '60', reps: '10', isCompleted: false },
-                                { id: 's2', weight: '70', reps: '8', isCompleted: false },
-                            ]
-                        }
-                    ]);
-                }
-            } catch (err) {
-                console.error('Failed to load exercises:', err);
+                throw new Error('No routine exercises');
+            } catch {
+                Alert.alert('Workout unavailable', 'Could not load this routine. Please go back and try again.');
             }
         };
 
@@ -205,49 +178,25 @@ export function useWorkoutPlayerPage() {
                 {
                     text: "Finish",
                     onPress: async () => {
-                        if (user?.id) {
-                            try {
-                                const { session, error: sErr } = await FitnessService.startSession(
-                                    user.id,
-                                    typeof title === 'string' ? title : 'Workout Session'
-                                );
-                                if (sErr) throw sErr;
-
-                                if (session?.id) {
-                                    for (const ex of exercises) {
-                                        const completedSets = ex.sets.filter(s => s.isCompleted);
-                                        if (completedSets.length > 0) {
-                                            const isExerciseUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ex.id);
-                                            const { log, error: logErr } = await FitnessService.logExercise(
-                                                session.id,
-                                                ex.name,
-                                                isExerciseUUID ? ex.id : undefined
-                                            );
-                                            if (logErr) {
-                                                console.error('Error creating exercise log:', logErr);
-                                                continue;
-                                            }
-
-                                            if (log?.id) {
-                                                await FitnessService.saveSets(
-                                                    log.id,
-                                                    completedSets.map(s => ({
-                                                        weight: parseFloat(s.weight) || 0,
-                                                        reps: parseInt(s.reps) || 0,
-                                                    }))
-                                                );
-                                            }
-                                        }
-                                    }
-
-                                    const durationMinutes = Math.max(1, Math.floor(seconds / 60));
-                                    await FitnessService.finishSession(session.id, `${durationMinutes} mins`);
-                                }
-                            } catch (e) {
-                                console.error('Error saving workout session:', e);
-                            }
+                        if (!user) return Alert.alert('Please log in to save.');
+                        const completed = exercises.map(ex => ({
+                            name: ex.name,
+                            exerciseId: /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ex.id) ? ex.id : undefined,
+                            sets: ex.sets.filter(s => s.isCompleted).map(s => ({
+                                weight: Number(s.weight), reps: Number(s.reps),
+                            })),
+                        })).filter(ex => ex.sets.length);
+                        if (!completed.length) return Alert.alert('Complete at least one set to finish.');
+                        try {
+                            const saved = await saveWorkout(user.id, {
+                                title: typeof title === 'string' ? title : 'Workout Session',
+                                minutes: Math.max(1, Math.floor(seconds / 60)),
+                                exercises: completed,
+                            });
+                            if (saved) router.replace('/(tabs)/my-fitness');
+                        } catch (error) {
+                            Alert.alert('Workout save failed', error instanceof Error ? error.message : 'Please try again.');
                         }
-                        router.push('/(tabs)/my-fitness');
                     }
                 }
             ]

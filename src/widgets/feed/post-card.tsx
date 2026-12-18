@@ -68,6 +68,10 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, onUserMuted, st
     // Optimistic Save State
     const [saved, setSaved] = useState(post.hasSaved || false);
 
+    // Caption expand/collapse state (minimized to 2 lines in feed, expanded in detail view)
+    const [captionExpanded, setCaptionExpanded] = useState(Boolean(isDetail));
+    const [captionTruncated, setCaptionTruncated] = useState(false);
+
     // Follow State
     const [isFollowing, setIsFollowing] = useState(false);
     const isOwnPost = currentUserId === post.userId;
@@ -76,10 +80,15 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, onUserMuted, st
     const [previousPost, setPreviousPost] = useState(post);
     if (previousPost.id !== post.id || previousPost.hasLiked !== post.hasLiked ||
         previousPost.likesCount !== post.likesCount || previousPost.hasSaved !== post.hasSaved) {
+        const postChanged = previousPost.id !== post.id;
         setPreviousPost(post);
         setLiked(post.hasLiked || false);
         setLikesCount(post.likesCount);
         setSaved(post.hasSaved || false);
+        if (postChanged) {
+            setCaptionExpanded(Boolean(isDetail));
+            setCaptionTruncated(false);
+        }
     }
 
     const imageFailed = Boolean(post.imageUrl && failedImageUri === post.imageUrl);
@@ -436,13 +445,42 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, onUserMuted, st
                 )}
 
                 {/* Caption / Content */}
-                {post.content?.trim() ? (
-                    <View style={styles.captionContainer}>
-                        <ThemedText style={styles.captionText}>
-                            {post.content}
-                        </ThemedText>
-                    </View>
-                ) : null}
+                {post.content?.trim() ? (() => {
+                    const trimmedCaption = post.content.trim();
+                    const canToggleCaption = !isDetail && (
+                        captionTruncated
+                        || trimmedCaption.length > 100
+                        || trimmedCaption.split('\n').length > 2
+                    );
+                    const isExpanded = Boolean(isDetail) || captionExpanded;
+                    return (
+                        <Pressable
+                            style={styles.captionContainer}
+                            disabled={!canToggleCaption}
+                            onPress={() => setCaptionExpanded((prev) => !prev)}
+                            accessibilityRole={canToggleCaption ? 'button' : undefined}
+                            accessibilityLabel={canToggleCaption ? (isExpanded ? 'Show less caption' : 'Show full caption') : undefined}
+                            hitSlop={canToggleCaption ? { top: 6, bottom: 6, left: 4, right: 4 } : undefined}
+                        >
+                            <ThemedText
+                                style={styles.captionText}
+                                numberOfLines={isExpanded ? undefined : 2}
+                                onTextLayout={(e) => {
+                                    if (!isExpanded && e.nativeEvent.lines.length > 2 && !captionTruncated) {
+                                        setCaptionTruncated(true);
+                                    }
+                                }}
+                            >
+                                {post.content}
+                            </ThemedText>
+                            {canToggleCaption && (
+                                <ThemedText style={[styles.captionToggleText, { color: secondaryColor }]}>
+                                    {isExpanded ? 'See less' : 'See more'}
+                                </ThemedText>
+                            )}
+                        </Pressable>
+                    );
+                })() : null}
 
                 {!!post.taggedPeople?.length && (
                     <View style={styles.taggedPeople}>
@@ -721,6 +759,11 @@ const styles = StyleSheet.create({
         fontSize: 14,
         lineHeight: 20,
         fontWeight: '400',
+    },
+    captionToggleText: {
+        fontSize: 13,
+        fontWeight: '600',
+        marginTop: 4,
     },
     taggedPeople: {
         flexDirection: 'row',

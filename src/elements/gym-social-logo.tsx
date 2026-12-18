@@ -24,7 +24,7 @@ export interface GymSocialLogoProps {
      */
     variant?: LogoVariant;
     /**
-     * Custom color for the logo mark. Defaults to theme text color.
+     * Optional tint for the transparent mark. Defaults to the black app icon.
      */
     color?: string;
     /**
@@ -73,11 +73,13 @@ export function GymSocialLogo({
 
     const emblem = (
         <Image
-            source={BRAND_LOGO}
+            source={color ? require('@/assets/images/brand-logo.png') : BRAND_LOGO}
+            accessibilityLabel={variant === 'icon' ? 'GymSocial' : undefined}
             style={{
                 width: iconWidth,
                 height: iconHeight,
-                borderRadius: iconWidth * 0.2,
+                borderRadius: color ? 0 : iconWidth * 0.2,
+                tintColor: color,
             }}
             resizeMode="contain"
         />

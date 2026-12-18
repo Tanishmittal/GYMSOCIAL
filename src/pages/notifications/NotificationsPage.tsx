@@ -94,7 +94,11 @@ export function NotificationsPage() {
         switch (item.type) {
             case 'like':
             case 'comment':
-                router.push('/(tabs)');
+                if (item.data?.postId) {
+                    router.push({ pathname: '/post/[id]', params: { id: item.data.postId } });
+                } else {
+                    router.push('/(tabs)');
+                }
                 break;
             case 'follow':
                 if (item.actor?.id) {

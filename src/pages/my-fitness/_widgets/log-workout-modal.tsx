@@ -3,7 +3,7 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { supabase } from '@/services/client';
-import { FitnessService } from '@/services/fitness.service';
+import { repeatedSets, useWorkoutSave } from '@/hooks/use-workout-save';
 import { ExerciseMedia } from '@/components/ExerciseMedia';
 import React, { useState } from 'react';
 import {
@@ -81,6 +81,7 @@ const INITIAL_EXERCISE: ExerciseItem = {
 };
 
 export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: LogWorkoutModalProps) {
+    const saveWorkout = useWorkoutSave();
     const cardColor = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const primaryColor = useThemeColor({}, 'primary');
@@ -173,53 +174,14 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
             const durationMins = parseInt(duration) || 45;
             const caloriesBurned = parseFloat(calories) || 0;
 
-            // 1. Start workout session via FitnessService
-            const { session, error: sessionError } = await FitnessService.startSession(
-                user.id,
-                workoutTitle,
-                notes,
-                caloriesBurned,
-                workoutType
-            );
-
-            if (sessionError) throw sessionError;
-
-            // 2. Insert exercise logs & sets via FitnessService
-            for (const ex of validExercises) {
-                const { log, error: exLogError } = await FitnessService.logExercise(
-                    session.id,
-                    ex.name.trim()
-                );
-
-                if (exLogError || !log?.id) {
-                    console.error('Error logging exercise:', exLogError);
-                    continue;
-                }
-
-                const numSets = parseInt(ex.sets) || 3;
-                const repsCount = parseInt(ex.reps) || 10;
-                let weightVal = parseFloat(ex.weight) || 0;
-                if (unit === 'lbs') {
-                    weightVal = Math.round(weightVal * 0.453592 * 10) / 10; // convert lbs to kg
-                }
-
-                const setsToInsert = [];
-                for (let s = 1; s <= numSets; s++) {
-                    setsToInsert.push({
-                        weight: weightVal,
-                        reps: repsCount,
-                    });
-                }
-
-                if (setsToInsert.length > 0) {
-                    const { error: setsError } = await FitnessService.saveSets(log.id, setsToInsert);
-                    if (setsError) {
-                        console.error('Error saving sets:', setsError);
-                    }
-                }
-            }
-
-            await FitnessService.finishSession(session.id, `${durationMins} mins`);
+            const saved = await saveWorkout(user.id, {
+                title: workoutTitle, minutes: durationMins, calories: caloriesBurned,
+                notes, type: workoutType,
+                exercises: validExercises.map(ex => ({
+                    name: ex.name.trim(), sets: repeatedSets(ex, unit),
+                })),
+            });
+            if (!saved) return;
 
             resetForm();
             onClose();
@@ -238,13 +200,13 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
             visible={visible}
             transparent
             animationType="slide"
-            onRequestClose={onClose}
+            onRequestClose={saving ? undefined : onClose}
         >
             <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
                 style={styles.sheetOverlay}
             >
-                <Pressable style={styles.backdrop} onPress={onClose} />
+                <Pressable style={styles.backdrop} onPress={saving ? undefined : onClose} />
                 <View style={[styles.sheetContent, { backgroundColor: cardColor, borderColor }]}>
                     {/* Drag Handle Indicator */}
                     <View style={styles.handleBar} />
@@ -259,7 +221,7 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
                         </View>
                         <TouchableOpacity
                             style={styles.closeBtn}
-                            onPress={onClose}
+                            onPress={saving ? undefined : onClose}
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         >
                             <IconSymbol name="xmark" size={20} color={secondaryText} />

@@ -1,5 +1,6 @@
+import { localDateKey } from '@/utils/date';
 import { supabase } from '@/services/client';
-import { FitnessService } from '@/services/fitness.service';
+import { repeatedSets, useWorkoutSave } from '@/hooks/use-workout-save';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert } from 'react-native';
@@ -23,6 +24,7 @@ const INITIAL_EXERCISE: ExerciseSummary = {
 };
 
 export function useLogWorkoutPage() {
+    const saveWorkout = useWorkoutSave();
     const router = useRouter();
 
     const [title, setTitle] = useState('');
@@ -71,67 +73,14 @@ export function useLogWorkoutPage() {
             const durationMins = parseInt(duration) || 45;
             const caloriesBurned = parseFloat(calories) || 0;
 
-            // 1. Start session via FitnessService
-            const { session, error: sessionError } = await FitnessService.startSession(
-                user.id,
-                workoutTitle,
-                undefined,
-                caloriesBurned,
-                'Strength'
-            );
-
-            if (sessionError || !session?.id) throw sessionError || new Error('Failed to create session');
-
-            // 2. Insert exercises & sets via FitnessService
-            for (const ex of validExercises) {
-                const { log, error: exLogError } = await FitnessService.logExercise(
-                    session.id,
-                    ex.name.trim()
-                );
-
-                if (exLogError || !log?.id) {
-                    console.error('Failed to log exercise:', exLogError);
-                    continue;
-                }
-
-                const numSets = parseInt(ex.sets) || 3;
-                const repsCount = parseInt(ex.reps) || 10;
-                let weightVal = parseFloat(ex.weight) || 0;
-                if (ex.unit === 'lbs') {
-                    weightVal = Math.round(weightVal * 0.453592 * 10) / 10;
-                }
-
-                const setsToInsert = [];
-                for (let s = 1; s <= numSets; s++) {
-                    setsToInsert.push({
-                        weight: weightVal,
-                        reps: repsCount,
-                    });
-                }
-
-                if (setsToInsert.length > 0) {
-                    await FitnessService.saveSets(log.id, setsToInsert);
-                }
-            }
-
-            await FitnessService.finishSession(session.id, `${durationMins} mins`);
-
-            // 3. Update calories in daily_metrics if provided
-            if (caloriesBurned > 0) {
-                const today = new Date().toISOString().split('T')[0];
-                const { data: existingMetric } = await supabase
-                    .from('daily_metrics')
-                    .select('*')
-                    .eq('user_id', user.id)
-                    .eq('log_date', today)
-                    .maybeSingle();
-
-                await supabase.from('daily_metrics').upsert({
-                    user_id: user.id,
-                    log_date: today,
-                    calories_burned: (existingMetric?.calories_burned || 0) + caloriesBurned
-                }, { onConflict: 'user_id,log_date' });
-            }
+            const saved = await saveWorkout(user.id, {
+                title: workoutTitle, minutes: durationMins, calories: caloriesBurned,
+                metricsDay: localDateKey(),
+                exercises: validExercises.map(ex => ({
+                    name: ex.name.trim(), sets: repeatedSets(ex, ex.unit),
+                })),
+            });
+            if (!saved) return;
 
             Alert.alert("Success", "Workout logged successfully!", [
                 { text: "OK", onPress: () => router.back() }

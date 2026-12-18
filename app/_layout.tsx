@@ -37,27 +37,34 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
-  const [isProfileChecking, setIsProfileChecking] = useState(true);
-  const [isProfileComplete, setIsProfileComplete] = useState<boolean | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [profile, setProfile] = useState<{
+    user: NonNullable<typeof user>;
+    attempt: number;
+    complete: boolean | null;
+  }>();
+  const current = profile && profile.user === user && profile.attempt === attempt ? profile : undefined;
+  const isProfileComplete = current?.complete;
+  const isProfileChecking = !!user && !current;
+  const profileFailed = isProfileComplete === null;
 
   useEffect(() => {
-    if (loading) return;
-
-    const checkProfile = async () => {
-      if (user) {
-        const complete = await AuthService.isProfileComplete(user.id);
-        setIsProfileComplete(complete);
-      } else {
-        setIsProfileComplete(null);
-      }
-      setIsProfileChecking(false);
-    };
-
-    checkProfile();
-  }, [user, loading]);
+    if (loading || !user) return;
+    let cancelled = false;
+    void AuthService.isProfileComplete(user.id).then(complete => {
+      if (!cancelled) setProfile({ user, attempt, complete });
+    }).catch(() => {
+      if (cancelled) return;
+      // Keep the current screen during a failed background session refresh.
+      setProfile(previous => ({
+        user, attempt, complete: previous?.user.id === user.id && previous.complete ? true : null,
+      }));
+    });
+    return () => { cancelled = true; };
+  }, [user, loading, attempt]);
 
   useEffect(() => {
-    if (loading || isProfileChecking) return;
+    if (loading || isProfileChecking || profileFailed) return;
 
     const inAuthGroup = segments[0] === '(auth)';
     const isPublicRoute =
@@ -78,9 +85,20 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     } else if (user && (segments as any).length === 0) {
       router.replace('/(tabs)');
     }
-  }, [user, loading, segments, isProfileComplete, isProfileChecking, router]);
+  }, [user, loading, segments, isProfileComplete, isProfileChecking, profileFailed, router]);
 
-  if (loading || isProfileChecking) {
+  if (profileFailed && segments[0] !== 'auth') {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 16 }}>
+        <ThemedText>Could not load your profile.</ThemedText>
+        <TouchableOpacity accessibilityRole="button" onPress={() => setAttempt(value => value + 1)}>
+          <ThemedText style={{ color: '#2E90FA', padding: 12 }}>Try again</ThemedText>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  if (loading || (isProfileChecking && (profile?.user.id !== user?.id || profile?.complete === null))) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
         <ActivityIndicator size="large" color="#2E90FA" />

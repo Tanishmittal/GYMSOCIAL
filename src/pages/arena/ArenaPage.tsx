@@ -260,7 +260,7 @@ export function ArenaPage() {
                                     <View style={styles.attendeeRow}>
                                         <IconSymbol name="person.2.fill" size={14} color={secondaryColor} />
                                         <ThemedText style={[styles.attendeeText, { color: secondaryColor }]}>
-                                            {event.attendeeCount || 0} going • {event.maxCapacity || 30} max
+                                            {event.attendeeCount || 0} going • {event.maxCapacity ?? 30} max
                                         </ThemedText>
                                     </View>
                                     <View style={[styles.actionBtn, { backgroundColor: primaryColor }]}>

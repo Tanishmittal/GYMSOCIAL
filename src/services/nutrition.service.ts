@@ -1,3 +1,4 @@
+import { localDayBounds } from '@/utils/date';
 import { supabase } from './client';
 
 export interface MealLog {
@@ -12,6 +13,33 @@ export interface MealLog {
     logged_at: string;
 }
 
+const pendingWater = new Map<string, Promise<void>>();
+
+// Serialize taps locally and retry if another client changes the same day's total.
+async function adjustWater(userId: string, date: string, amountMl: number) {
+    for (let attempt = 0; attempt < 4; attempt++) {
+        const { data: row, error } = await supabase.from('daily_metrics')
+            .select('id, water_intake').eq('user_id', userId).eq('log_date', date).maybeSingle();
+        if (error) return { data: null, error };
+
+        const water_intake = Math.max(0, (row?.water_intake ?? 0) + amountMl);
+        if (!row) {
+            const inserted = await supabase.from('daily_metrics')
+                .insert({ user_id: userId, log_date: date, water_intake }).select('water_intake').single();
+            if (inserted.error?.code === '23505') continue;
+            return inserted;
+        }
+
+        const update = supabase.from('daily_metrics').update({ water_intake }).eq('id', row.id).eq('user_id', userId);
+        const matched = row.water_intake === null
+            ? update.is('water_intake', null)
+            : update.eq('water_intake', row.water_intake);
+        const result = await matched.select('water_intake').maybeSingle();
+        if (result.error || result.data) return result;
+    }
+    return { data: null, error: new Error('Water intake changed. Please try again.') };
+}
+
 export const NutritionService = {
     async getDailyLogs(userId: string, date?: string) {
         let query = supabase
@@ -21,9 +49,8 @@ export const NutritionService = {
             .order('logged_at', { ascending: false });
 
         if (date && date !== 'all' && date.trim() !== '') {
-            const startOfDay = `${date}T00:00:00.000Z`;
-            const endOfDay = `${date}T23:59:59.999Z`;
-            query = query.gte('logged_at', startOfDay).lte('logged_at', endOfDay);
+            const { start, end } = localDayBounds(date);
+            query = query.gte('logged_at', start).lt('logged_at', end);
         } else {
             query = query.limit(50);
         }
@@ -71,6 +98,7 @@ export const NutritionService = {
             return { data: data || [], error };
         }
 
+        await pendingWater.get(userId + '/' + date);
         const { data, error } = await supabase
             .from('daily_metrics')
             .select('*')
@@ -101,47 +129,24 @@ export const NutritionService = {
         return { data: data as MealLog[] | null, error };
     },
 
-    async updateWaterIntake(userId: string, date: string, amountMl: number) {
-        const { data: existing } = await this.getDailyMetrics(userId, date);
-        const newTotal = Math.max(0, (existing?.water_intake || 0) + amountMl);
-
-        const { data, error } = await supabase
-            .from('daily_metrics')
-            .upsert({
-                user_id: userId,
-                log_date: date,
-                water_intake: newTotal,
-                steps: existing?.steps || 0,
-                calories_burned: existing?.calories_burned || 0
-            }, { onConflict: 'user_id,log_date' })
-            .select()
-            .maybeSingle();
-
-        return { data, error };
-    },
-
-    async setWaterIntake(userId: string, date: string, totalMl: number) {
-        const { data: existing } = await this.getDailyMetrics(userId, date);
-        const { data, error } = await supabase
-            .from('daily_metrics')
-            .upsert({
-                user_id: userId,
-                log_date: date,
-                water_intake: Math.max(0, totalMl),
-                steps: existing?.steps || 0,
-                calories_burned: existing?.calories_burned || 0
-            }, { onConflict: 'user_id,log_date' })
-            .select()
-            .maybeSingle();
-
-        return { data, error };
+    updateWaterIntake(userId: string, date: string, amountMl: number) {
+        const key = userId + '/' + date;
+        const previous = pendingWater.get(key) ?? Promise.resolve();
+        const result = previous.then(() => adjustWater(userId, date, amountMl));
+        const done = result.then(() => {}, () => {});
+        pendingWater.set(key, done);
+        void done.then(() => {
+            if (pendingWater.get(key) === done) pendingWater.delete(key);
+        });
+        return result;
     },
 
     async deleteMeal(logId: string) {
         const { data, error } = await supabase
             .from('nutrition_logs')
             .delete()
-            .eq('id', logId);
+            .eq('id', logId)
+            .select('id').single();
 
         return { data, error };
     }

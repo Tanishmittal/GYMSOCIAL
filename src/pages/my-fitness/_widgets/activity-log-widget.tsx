@@ -1,3 +1,5 @@
+import { useLocalDay } from '@/hooks/use-local-day';
+import { localDateKey as toLocalIso, localDayBounds } from '@/utils/date';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -5,8 +7,8 @@ import { useThemeColor } from '@/hooks/use-theme-color';
 import { FitnessService } from '@/services/fitness.service';
 import { NutritionService } from '@/services/nutrition.service';
 import { ProfileService } from '@/services/profile.service';
-import { useRouter } from 'expo-router';
-import React, { useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
 import {
     ActivityIndicator,
     Modal,
@@ -504,20 +506,12 @@ export function ActivityLogWidget({ userId, heatmap: heatmapProp, onSelectWorkou
     const [selectedDateKey, setSelectedDateKey] = useState<string>('today');
     const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
 
-    // Helper for local YYYY-MM-DD string (prevents UTC timezone shift bug)
-    const toLocalIso = (input: Date | string) => {
-        const d = typeof input === 'string' ? new Date(input) : input;
-        if (isNaN(d.getTime())) return '';
-        const year = d.getFullYear();
-        const month = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
-    };
+    const localDay = useLocalDay();
 
     // Generate recent dates for dropdown
     const dateOptions = useMemo(() => {
         const list: { key: string; label: string; isoDate: string }[] = [];
-        const now = new Date();
+        const now = new Date(localDay + 'T12:00:00');
 
         const todayIso = toLocalIso(now);
         list.push({ key: 'today', label: 'Today', isoDate: todayIso });
@@ -537,7 +531,7 @@ export function ActivityLogWidget({ userId, heatmap: heatmapProp, onSelectWorkou
 
         list.push({ key: 'all', label: 'All History', isoDate: '' });
         return list;
-    }, []);
+    }, [localDay]);
 
     const selectedOption = useMemo(() => {
         return dateOptions.find((opt) => opt.key === selectedDateKey) || dateOptions[0];
@@ -603,7 +597,7 @@ export function ActivityLogWidget({ userId, heatmap: heatmapProp, onSelectWorkou
                 const sevenDaysIso = toLocalIso(sevenDaysAgo);
 
                 const [rangedLogsRes, rangedMetricsRes] = await Promise.all([
-                    NutritionService.getNutritionLogsRange(userId, `${sevenDaysIso}T00:00:00.000Z`),
+                    NutritionService.getNutritionLogsRange(userId, localDayBounds(sevenDaysIso).start),
                     NutritionService.getMetricsRange(userId, sevenDaysIso),
                 ]);
 
@@ -627,13 +621,13 @@ export function ActivityLogWidget({ userId, heatmap: heatmapProp, onSelectWorkou
                 });
 
                 const historicalNutrition = last7Days.map((dateIso) => {
-                    const d = new Date(dateIso + 'T12:00:00.000Z');
+                    const d = new Date(dateIso + 'T12:00:00.000');
                     const dateLabel = d.toLocaleDateString('en-US', { weekday: 'short' });
                     return { dateLabel, dateIso, calories: calsByDay[dateIso] || 0 };
                 });
 
                 const historicalWater = last7Days.map((dateIso) => {
-                    const d = new Date(dateIso + 'T12:00:00.000Z');
+                    const d = new Date(dateIso + 'T12:00:00.000');
                     const dateLabel = d.toLocaleDateString('en-US', { weekday: 'short' });
                     return { dateLabel, dateIso, waterMl: waterByDay[dateIso] || 0 };
                 });
@@ -727,14 +721,14 @@ export function ActivityLogWidget({ userId, heatmap: heatmapProp, onSelectWorkou
                     if (met.water_intake > 0) {
                         const waterMl = met.water_intake;
                         const liters = (waterMl / 1000).toFixed(1);
-                        const dateObj = new Date(`${met.log_date}T12:00:00.000Z`);
+                        const dateObj = new Date(`${met.log_date}T12:00:00.000`);
                         const dateLabel = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
                         combined.push({
                             id: `water-${met.id || met.log_date}`,
                             type: 'water',
                             title: `Hydration: ${waterMl.toLocaleString()} ml logged`,
                             subtitle: `${liters} Liters Total • Daily Water Goal`,
-                            timestamp: `${met.log_date}T12:00:00.000Z`,
+                            timestamp: `${met.log_date}T12:00:00.000`,
                             dateLabel,
                             icon: 'drop.fill',
                             badgeColor: '#2E90FA',
@@ -751,7 +745,7 @@ export function ActivityLogWidget({ userId, heatmap: heatmapProp, onSelectWorkou
                     type: 'water',
                     title: `Hydration: ${waterMl.toLocaleString()} ml logged`,
                     subtitle: `${liters} Liters Total • Daily Water Goal`,
-                    timestamp: `${targetIso || todayIso}T12:00:00.000Z`,
+                    timestamp: `${targetIso || todayIso}T12:00:00.000`,
                     dateLabel: selectedOption.label,
                     icon: 'drop.fill',
                     badgeColor: '#2E90FA',
@@ -819,12 +813,20 @@ export function ActivityLogWidget({ userId, heatmap: heatmapProp, onSelectWorkou
 
     const loadSelectedActivities = useEffectEvent(() => loadActivityFeed());
 
+    const [focused, setFocused] = useState(true);
+    useFocusEffect(
+        useCallback(() => {
+            setFocused(true);
+            return () => setFocused(false);
+        }, [])
+    );
     useEffect(() => {
+        if (!focused) return;
         const pendingLoad = setTimeout(() => {
             void loadSelectedActivities();
         }, 0);
         return () => clearTimeout(pendingLoad);
-    }, [userId, selectedDateKey, activeFilter]);
+    }, [userId, selectedDateKey, activeFilter, localDay, focused]);
 
     const filteredActivities = activities.filter((act) => {
         if (activeFilter === 'all') return true;
@@ -844,7 +846,7 @@ export function ActivityLogWidget({ userId, heatmap: heatmapProp, onSelectWorkou
         if (item.type === 'weight') {
             router.push({ pathname: '/record/[id]', params: { id: 'body-weight', name: 'Body Weight' } });
         } else if (item.type === 'nutrition' || item.type === 'water') {
-            router.push('/log-nutrition');
+            router.push({ pathname: '/log-nutrition', params: { date: toLocalIso(item.timestamp) } });
         } else if (item.type === 'workout' && onSelectWorkoutHistory) {
             onSelectWorkoutHistory();
         } else if (item.type === 'pr') {
@@ -1058,7 +1060,7 @@ export function ActivityLogWidget({ userId, heatmap: heatmapProp, onSelectWorkou
                             for (let i = 27; i >= 0; i--) {
                                 const d = new Date(today);
                                 d.setDate(d.getDate() - i);
-                                const dateStr = d.toISOString().split('T')[0];
+                                const dateStr = toLocalIso(d);
                                 days.push(
                                     existingMap[dateStr] || {
                                         date: dateStr,

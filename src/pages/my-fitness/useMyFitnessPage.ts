@@ -1,9 +1,12 @@
+import { useDailyWater } from '@/hooks/use-daily-water';
+import { useLocalDay } from '@/hooks/use-local-day';
 import { useAuth } from '@/services/auth-context';
 import { FitnessService } from '@/services/fitness.service';
 import { NutritionService } from '@/services/nutrition.service';
 import { ProfileService } from '@/services/profile.service';
 import { FitnessCalculator } from '@/utils/fitness-calculator.util';
-import { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 
 type UserGoal = any;
 
@@ -30,6 +33,8 @@ export interface NutritionStats {
 
 export function useMyFitnessPage() {
     const { user, loading: authLoading } = useAuth();
+    const today = useLocalDay();
+    const { waterMl, adjustWater } = useDailyWater(user?.id, today);
     const [readiness, setReadiness] = useState(100);
     const [loading, setLoading] = useState(true);
     const [nutritionStats, setNutritionStats] = useState<NutritionStats>({ calories: 0, protein: 0, carbs: 0, fats: 0, water: 0 });
@@ -50,17 +55,12 @@ export function useMyFitnessPage() {
         if (!user) return;
         setLoading(true);
 
-        // Check completeness first
-        // Optimization: Use profile service for real source of truth
-        const today = new Date().toISOString().split('T')[0];
-
         try {
-            const [profileRes, nutritionRes, fatigueRes, goalsRes, metricsRes, heatmapRes] = await Promise.all([
+            const [profileRes, nutritionRes, fatigueRes, goalsRes, heatmapRes] = await Promise.all([
                 ProfileService.getProfile(user.id),
                 NutritionService.getDailyStats(user.id, today),
                 FitnessService.getMuscleFatigue(user.id),
                 FitnessService.getUserGoals(user.id),
-                NutritionService.getDailyMetrics(user.id, today),
                 FitnessService.getActivityHeatmap(user.id)
             ]);
 
@@ -95,13 +95,6 @@ export function useMyFitnessPage() {
                 }));
             }
 
-            if (metricsRes.data) {
-                setNutritionStats((prev) => ({
-                    ...prev,
-                    water: (metricsRes.data.water_intake || 0) / 1000
-                }));
-            }
-
             if (fatigueRes.data) {
                 setFatigue(fatigueRes.data);
                 const avgRecovery = fatigueRes.data.reduce((acc: number, curr: FatigueData) => acc + curr.value, 0) / fatigueRes.data.length;
@@ -118,43 +111,17 @@ export function useMyFitnessPage() {
         } finally {
             setLoading(false);
         }
-    }, [user]);
+    }, [user, today]);
 
-    const updateWaterIntakeTotal = async (newTotalLiters: number) => {
-        if (!user) return;
-        const today = new Date().toISOString().split('T')[0];
-
-        // Optimistic update
-        setNutritionStats((prev) => ({
-            ...prev,
-            water: newTotalLiters
-        }));
-
-        // Calculate increment for the backend (which expects increment)
-        // Actually, NutritionService.updateWaterIntake currently takes 'increment'
-        // But we want to set absolute value if possible. 
-        // Let's modify NutritionService to support absolute set if needed, 
-        // OR just calculate the diff.
-        const currentMl = (nutritionStats.water || 0) * 1000;
-        const targetMl = newTotalLiters * 1000;
-        const diff = targetMl - currentMl;
-
-        await NutritionService.updateWaterIntake(user.id, today, diff);
-    };
-
-    const handleWaterUpdate = async (amountMl: number) => {
-        await updateWaterIntakeTotal(Math.max(0, nutritionStats.water + (amountMl / 1000)));
-    };
-
-    useEffect(() => {
+    useFocusEffect(useCallback(() => {
         if (authLoading || !user) return;
         const pendingLoad = setTimeout(() => { void loadDashboardData(); }, 0);
         return () => clearTimeout(pendingLoad);
-    }, [authLoading, user, loadDashboardData]);
+    }, [authLoading, user, loadDashboardData]));
 
     return {
         user,
-        nutritionStats,
+        nutritionStats: { ...nutritionStats, water: waterMl / 1000 },
         fatigue,
         goals,
         setGoals,
@@ -172,8 +139,7 @@ export function useMyFitnessPage() {
         selectedGoal,
         setSelectedGoal,
         loadDashboardData,
-        incrementWater: () => handleWaterUpdate(250),
-        decrementWater: () => handleWaterUpdate(-250),
-        setWaterAmount: (liters: number) => updateWaterIntakeTotal(liters),
+        incrementWater: () => adjustWater(250),
+        decrementWater: () => adjustWater(-250),
     };
 }

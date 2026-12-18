@@ -9,6 +9,7 @@ import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
 import React from 'react';
 import {
+    Alert,
     ScrollView,
     StyleSheet,
     TouchableOpacity,
@@ -48,6 +49,18 @@ const SectionHeader = ({ title }: { title: string }) => {
 export function SettingsPage() {
     const router = useRouter();
     const { signOut } = useAuth();
+    const [signingOut, setSigningOut] = React.useState(false);
+    const handleSignOut = async () => {
+        setSigningOut(true);
+        try {
+            const { error } = await signOut();
+            if (error) throw error;
+        } catch {
+            Alert.alert('Could not log out', 'Check your connection and try again.');
+        } finally {
+            setSigningOut(false);
+        }
+    };
     const { mutedUsers, muteError, mutedUsersLoading, unmuting, loadMutedUsers, unmute } = useSettingsPage();
 
     const primaryColor = useThemeColor({}, 'primary');
@@ -118,7 +131,7 @@ export function SettingsPage() {
                     onPress={() => { void Linking.openURL('mailto:support@gymsocial.in?subject=GymSocial%20account%20deletion'); }}
                 />
 
-                <TouchableOpacity style={styles.logoutButton} onPress={signOut}>
+                <TouchableOpacity style={styles.logoutButton} disabled={signingOut} onPress={handleSignOut}>
                     <ThemedText style={styles.logoutText}>Log Out</ThemedText>
                 </TouchableOpacity>
 

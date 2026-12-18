@@ -1,3 +1,4 @@
+import { aggregateCount } from '@/utils/aggregate-count';
 import { supabase } from './client';
 
 export const EventService = {
@@ -16,7 +17,7 @@ export const EventService = {
         if (error) return { data: null, error };
 
         const events = (data || []).map((e: any) => {
-            const attendeeCount = Array.isArray(e.attendee_count) ? e.attendee_count.length : (e.attendee_count?.count ?? 0);
+            const attendeeCount = aggregateCount(e.attendee_count);
             return {
                 id: e.id,
                 title: e.title,
@@ -25,7 +26,7 @@ export const EventService = {
                 startsAt: e.starts_at,
                 endsAt: e.ends_at,
                 location: e.location,
-                maxCapacity: e.max_capacity || 30,
+                maxCapacity: e.max_capacity ?? 30,
                 gymName: e.gym?.name || '',
                 attendeeCount,
             };
@@ -49,7 +50,7 @@ export const EventService = {
         if (error) return { data: null, error };
         if (!data) return { data: null, error: new Error('Event not found') };
 
-        const attendeeCount = Array.isArray(data.attendee_count) ? data.attendee_count.length : (data.attendee_count?.count ?? 0);
+        const attendeeCount = aggregateCount(data.attendee_count);
         const isAttending = !!userId && (data.attendees || []).some((a: any) => a.user_id === userId);
         const attendees = (data.attendees || []).map((a: any) => ({
             id: a.user_id,
@@ -66,7 +67,7 @@ export const EventService = {
                 startsAt: data.starts_at,
                 endsAt: data.ends_at,
                 location: data.location,
-                maxCapacity: data.max_capacity || 30,
+                maxCapacity: data.max_capacity ?? 30,
                 gymName: data.gym?.name || '',
                 gymImageUrl: data.gym?.image_url || '',
                 attendeeCount,
@@ -78,13 +79,14 @@ export const EventService = {
     },
 
     async toggleRSVP(eventId: string, userId: string) {
-        const { data: existing } = await supabase
+        const { data: existing, error: lookupError } = await supabase
             .from('event_attendees')
             .select('event_id')
             .eq('event_id', eventId)
             .eq('user_id', userId)
             .maybeSingle();
 
+        if (lookupError) return { isAttending: false, error: lookupError };
         if (existing) {
             const { error } = await supabase
                 .from('event_attendees')
