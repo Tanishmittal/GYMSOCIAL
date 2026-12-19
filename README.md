@@ -26,10 +26,9 @@ The export checks JavaScript and assets. Test a signed Android build separately 
 - Keep Android branding in `app.json` and `src/assets/images/`. EAS excludes the generated native directories.
 - Play Store materials live in `store-assets/` and `PLAY_STORE_METADATA.md`. The root HTML files serve the public site, privacy policy and account deletion instructions.
 
-## Account media cleanup rollout
+## Account media cleanup
 
-1. Run `node scripts/check-account-media.cjs` with the PGlite setup from `scripts/check-user-safety.cjs`. This test uses local mock storage.
-2. Apply `20261219000001_account_media_cleanup.sql` in staging first. The existing account purge remains responsible for the grace period. The new trigger queues owned files when the auth row is actually removed, including sender-owned legacy chat migrations. Earlier account deletions are outside its scope.
-3. Configure the GitHub Actions repository variable `SUPABASE_URL` and the encrypted secret `SUPABASE_SERVICE_ROLE_KEY` for the same project. Use the legacy service-role JWT only in the trusted runner. Never put it in Expo client variables. Protect the default branch and workflow edits.
-4. The default-branch workflow runs hourly or manually. Each run handles up to 100 queued files. Monitor failed runs and the age and size of `private.account_media_cleanup`. The next run clears confirmed removals and retries outstanding ones.
-5. Verify with disposable accounts before production rollout. Reactivate one during the grace period and expire another. Confirm the expired account's public URLs stop serving files, private files disappear, other owners keep theirs and a second run clears completed queue entries. Repeat the deployment and configuration for production only after these checks pass.
+- Apply the account media queue and instant deletion migrations in order. Deploy the Supabase Edge Function with `npx supabase functions deploy account-media-cleanup --no-verify-jwt`. It checks a single-use ticket through a service-only RPC before reading the queue. The service key stays in the Edge runtime.
+- Apply `20261219000003_schedule_media_cleanup.sql` after checking that its function URL matches the deployment project. The pg_cron job runs every minute, invokes the worker only when work exists and issues tickets valid for two minutes. Each invocation processes up to 100 objects. The following pass clears completed queue entries.
+- Monitor `cron.job_run_details`, function responses and the size of `private.account_media_cleanup`. A successful database dispatch alone does not establish successful file removal.
+- Run `node scripts/check-account-media.cjs` and `node scripts/check-instant-deletion.cjs` with the disposable PGlite setup from `scripts/check-user-safety.cjs`. For a live test use a disposable account and a harmless image, verify the public URL before deletion and confirm both file and queue entry disappear afterward.
