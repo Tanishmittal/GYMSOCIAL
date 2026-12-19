@@ -12,9 +12,11 @@ import {
     ScrollView,
     StyleSheet,
     TextInput,
+    useColorScheme,
     View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ExerciseDetailModal } from '../_widgets/exercise-detail-modal';
 
 function matchesMuscleFilter(ex: Exercise, selectedMuscle: string): boolean {
     if (selectedMuscle === 'All') return true;
@@ -66,20 +68,23 @@ function getExerciseMedia(exercise: (Exercise & { gifUrl?: string; mediaUrl?: st
 
 export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerciseIds = [] }: ExerciseLibraryProps = {}) {
     const insets = useSafeAreaInsets();
+    const isDark = useColorScheme() === 'dark';
+    const activeBtnTextColor = isDark ? '#000000' : '#FFFFFF';
     const cardBg = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const primaryColor = useThemeColor({}, 'primary');
     const secondaryText = useThemeColor({}, 'secondary');
-    const bgColor = useThemeColor({}, 'background');
     const textColor = useThemeColor({}, 'text');
 
     const equipButtonRef = useRef<any>(null);
     const muscleButtonRef = useRef<any>(null);
+    const addedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [activeDropdown, setActiveDropdown] = useState<'equipment' | 'muscle' | null>(null);
     const [popoverPos, setPopoverPos] = useState<{ top: number; left: number }>({ top: 220, left: 16 });
 
     const [exercises, setExercises] = useState<Exercise[]>([]);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedCategory, setSelectedCategory] = useState('All');
     const [selectedTargetMuscle, setSelectedTargetMuscle] = useState('All');
@@ -137,9 +142,16 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
         if (onSelectExercise) {
             onSelectExercise(item);
             setRecentlyAddedId(item.id);
-            setTimeout(() => setRecentlyAddedId(null), 1200);
+            if (addedTimerRef.current) clearTimeout(addedTimerRef.current);
+            addedTimerRef.current = setTimeout(() => setRecentlyAddedId(null), 1200);
         }
     };
+
+    useEffect(() => {
+        return () => {
+            if (addedTimerRef.current) clearTimeout(addedTimerRef.current);
+        };
+    }, []);
 
     const toggleEquipmentDropdown = () => {
         if (activeDropdown === 'equipment') {
@@ -178,39 +190,47 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
         setSelectedTargetMuscle('All');
     };
 
+    const [attempt, setAttempt] = useState(0);
     useEffect(() => {
         let active = true;
-        FitnessTrackingService.getExercises().then(({ data }) => {
+        FitnessTrackingService.getExercises().then(({ data, error }) => {
             if (!active) return;
-            if (data) setExercises(data);
-            setLoading(false);
+            if (error) setLoadError(true);
+            else setExercises(data ?? []);
+        }).catch(() => {
+            if (active) setLoadError(true);
+        }).finally(() => {
+            if (active) setLoading(false);
         });
         return () => { active = false; };
-    }, []);
+    }, [attempt]);
 
-    const filteredExercises = exercises.filter((ex) => {
+    const filteredExercises = useMemo(() => {
         const query = searchQuery.toLowerCase();
-        const matchesSearch =
-            !query ||
-            ex.name.toLowerCase().includes(query) ||
-            (ex.target_muscle && ex.target_muscle.toLowerCase().includes(query)) ||
-            (ex.body_part && ex.body_part.toLowerCase().includes(query)) ||
-            (ex.equipment && ex.equipment.toLowerCase().includes(query));
         const catQuery = selectedCategory.toLowerCase();
-        const matchesCategory =
-            selectedCategory === 'All' ||
-            (ex.category && ex.category.toLowerCase().includes(catQuery)) ||
-            (ex.body_part && ex.body_part.toLowerCase().includes(catQuery)) ||
-            (ex.target_muscle && ex.target_muscle.toLowerCase().includes(catQuery)) ||
-            (ex.muscles_worked && ex.muscles_worked.some((m) => m.toLowerCase().includes(catQuery)));
-        const matchesTargetMuscle = matchesMuscleFilter(ex, selectedTargetMuscle);
-        const matchesEquipment =
-            selectedEquipment === 'All' ||
-            (ex.equipment && ex.equipment.toLowerCase().includes(selectedEquipment.toLowerCase()));
-        return matchesSearch && matchesCategory && matchesTargetMuscle && matchesEquipment;
-    });
-
-    const detailMedia = getExerciseMedia(selectedExercise);
+        const eqQuery = selectedEquipment.toLowerCase();
+        return exercises.filter((ex) => {
+            const matchesSearch =
+                !query ||
+                ex.name.toLowerCase().includes(query) ||
+                (ex.target_muscle && ex.target_muscle.toLowerCase().includes(query)) ||
+                (ex.body_part && ex.body_part.toLowerCase().includes(query)) ||
+                (ex.equipment && ex.equipment.toLowerCase().includes(query)) ||
+                (ex.equipment_type && ex.equipment_type.toLowerCase().includes(query));
+            const matchesCategory =
+                selectedCategory === 'All' ||
+                (ex.category && ex.category.toLowerCase().includes(catQuery)) ||
+                (ex.body_part && ex.body_part.toLowerCase().includes(catQuery)) ||
+                (ex.target_muscle && ex.target_muscle.toLowerCase().includes(catQuery)) ||
+                (ex.muscles_worked && ex.muscles_worked.some((m) => m.toLowerCase().includes(catQuery)));
+            const matchesTargetMuscle = matchesMuscleFilter(ex, selectedTargetMuscle);
+            const matchesEquipment =
+                selectedEquipment === 'All' ||
+                (ex.equipment && ex.equipment.toLowerCase().includes(eqQuery)) ||
+                (ex.equipment_type && ex.equipment_type.toLowerCase().includes(eqQuery));
+            return matchesSearch && matchesCategory && matchesTargetMuscle && matchesEquipment;
+        });
+    }, [exercises, searchQuery, selectedCategory, selectedTargetMuscle, selectedEquipment]);
 
     const renderExerciseItem = ({ item }: { item: Exercise }) => {
         const { uri, posterUri } = getExerciseMedia(item);
@@ -285,9 +305,9 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
                                 <IconSymbol
                                     name={selectedExerciseIds.includes(item.id) || recentlyAddedId === item.id ? 'checkmark' : 'plus'}
                                     size={13}
-                                    color="#FFF"
+                                    color={activeBtnTextColor}
                                 />
-                                <ThemedText style={styles.cardAddBtnText}>
+                                <ThemedText style={[styles.cardAddBtnText, { color: activeBtnTextColor }]}>
                                     {selectedExerciseIds.includes(item.id) || recentlyAddedId === item.id ? 'Added' : 'Add'}
                                 </ThemedText>
                             </Pressable>
@@ -347,7 +367,7 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
                                 <ThemedText
                                     style={[
                                         styles.categoryBtnText,
-                                        { color: isSelected ? '#FFF' : secondaryText, fontWeight: isSelected ? '700' : '500' },
+                                        { color: isSelected ? activeBtnTextColor : secondaryText, fontWeight: isSelected ? '700' : '500' },
                                     ]}
                                 >
                                     {item}
@@ -374,6 +394,7 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
                                 },
                             ]}
                             onPress={toggleMuscleDropdown}
+                            hitSlop={8}
                         >
                             <IconSymbol name="flame.fill" size={11} color={selectedTargetMuscle !== 'All' ? '#00E676' : secondaryText} />
                             <ThemedText style={[styles.activePillText, { color: selectedTargetMuscle !== 'All' ? '#00E676' : secondaryText }]}>
@@ -393,6 +414,7 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
                                 },
                             ]}
                             onPress={toggleEquipmentDropdown}
+                            hitSlop={8}
                         >
                             <IconSymbol name="dumbbell.fill" size={11} color={selectedEquipment !== 'All' ? primaryColor : secondaryText} />
                             <ThemedText style={[styles.activePillText, { color: selectedEquipment !== 'All' ? primaryColor : secondaryText }]}>
@@ -510,7 +532,19 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
             {loading ? (
                 <View style={styles.centerContainer}>
                     <ActivityIndicator size="large" color={primaryColor} />
-                    <ThemedText style={{ color: secondaryText, marginTop: 12 }}>Loading 400+ exercises...</ThemedText>
+                    <ThemedText style={{ color: secondaryText, marginTop: 12 }}>Loading exercises...</ThemedText>
+                </View>
+            ) : loadError ? (
+                <View style={styles.centerContainer}>
+                    <IconSymbol name="questionmark.circle.fill" size={28} color="#F04438" />
+                    <ThemedText style={[styles.emptyTitle, { color: textColor }]}>Could not load exercises</ThemedText>
+                    <Pressable onPress={() => {
+                        setLoading(true);
+                        setLoadError(false);
+                        setAttempt(n => n + 1);
+                    }} style={{ minHeight: 44, justifyContent: 'center', marginTop: 8 }}>
+                        <ThemedText type="link">Tap to Retry</ThemedText>
+                    </Pressable>
                 </View>
             ) : (
                 <FlatList
@@ -531,123 +565,14 @@ export function ExerciseLibrary({ onSelectExercise, selectionMode, selectedExerc
                 />
             )}
 
-            {/* Exercise Detail / Instructions Modal */}
-            <Modal
+            <ExerciseDetailModal
                 visible={!!selectedExercise}
-                animationType="slide"
-                transparent={false}
-                onRequestClose={() => setSelectedExercise(null)}
-            >
-                <View style={[styles.modalRoot, { backgroundColor: bgColor, paddingTop: insets.top }]}>
-                    <View style={[styles.modalHeader, { borderBottomColor: borderColor }]}>
-                        <Pressable onPress={() => setSelectedExercise(null)} hitSlop={12}>
-                            <ThemedText style={{ color: primaryColor, fontSize: 16 }}>Done</ThemedText>
-                        </Pressable>
-                        <ThemedText style={styles.modalHeaderTitle} numberOfLines={1}>
-                            {selectedExercise?.name}
-                        </ThemedText>
-                        <View style={{ width: 40 }} />
-                    </View>
+                onClose={() => setSelectedExercise(null)}
+                exerciseObj={selectedExercise}
+                onSelectExercise={onSelectExercise}
+            />
 
-                    <ScrollView
-                        style={{ flex: 1 }}
-                        contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 16 }}
-                        showsVerticalScrollIndicator={false}
-                    >
-                        {(detailMedia.uri || detailMedia.posterUri) ? (
-                            <View style={[styles.mediaContainer, { borderColor, backgroundColor: '#F6F7F8' }]}>
-                                <ExerciseMedia
-                                    uri={detailMedia.uri}
-                                    posterUri={detailMedia.posterUri}
-                                    showVideoError
-                                    style={styles.mediaImage}
-                                    contentFit="cover"
-                                />
-                            </View>
-                        ) : null}
 
-                        {/* Title & Muscle Tags */}
-                        <View style={[styles.detailCard, { backgroundColor: cardBg, borderColor }]}>
-                            <ThemedText style={styles.detailTitle}>{selectedExercise?.name}</ThemedText>
-                            <View style={styles.badgesRow}>
-                                <View style={[styles.categoryBadge, { backgroundColor: primaryColor + '20' }]}>
-                                    <ThemedText style={[styles.categoryText, { color: primaryColor }]}>
-                                        {selectedExercise?.category}
-                                    </ThemedText>
-                                </View>
-                                {selectedExercise?.target_muscle && (
-                                    <View style={[styles.targetBadge, { backgroundColor: '#F2F4F720' }]}>
-                                        <ThemedText style={[styles.targetText, { color: secondaryText }]}>
-                                            Target: {selectedExercise.target_muscle}
-                                        </ThemedText>
-                                    </View>
-                                )}
-                                {selectedExercise?.equipment && (
-                                    <View style={[styles.targetBadge, { backgroundColor: '#F2F4F720' }]}>
-                                        <ThemedText style={[styles.targetText, { color: secondaryText }]}>
-                                            Equipment: {selectedExercise.equipment}
-                                        </ThemedText>
-                                    </View>
-                                )}
-                            </View>
-
-                            {selectedExercise?.muscles_worked && selectedExercise.muscles_worked.length > 0 ? (
-                                <View style={{ marginTop: 10 }}>
-                                    <ThemedText style={{ fontSize: 12, color: secondaryText, fontWeight: '600' }}>
-                                        Muscles Involved:
-                                    </ThemedText>
-                                    <ThemedText style={{ fontSize: 13, marginTop: 2, color: textColor }}>
-                                        {selectedExercise.muscles_worked.join(', ')}
-                                    </ThemedText>
-                                </View>
-                            ) : null}
-
-                            {selectedExercise?.secondary_muscles && selectedExercise.secondary_muscles.length > 0 ? (
-                                <View style={{ marginTop: 8 }}>
-                                    <ThemedText style={{ fontSize: 12, color: secondaryText, fontWeight: '600' }}>
-                                        Secondary Muscles:
-                                    </ThemedText>
-                                    <ThemedText style={{ fontSize: 13, marginTop: 2, color: secondaryText }}>
-                                        {selectedExercise.secondary_muscles.join(', ')}
-                                    </ThemedText>
-                                </View>
-                            ) : null}
-                        </View>
-
-                        {/* Step-by-Step Instructions */}
-                        {selectedExercise?.instructions && selectedExercise.instructions.length > 0 ? (
-                            <View style={[styles.detailCard, { backgroundColor: cardBg, borderColor }]}>
-                                <ThemedText style={styles.sectionHeaderTitle}>Instructions</ThemedText>
-                                <View style={{ gap: 12, marginTop: 8 }}>
-                                    {selectedExercise.instructions.map((step, idx) => (
-                                        <View key={idx} style={styles.stepRow}>
-                                            <View style={[styles.stepNumber, { backgroundColor: primaryColor + '20' }]}>
-                                                <ThemedText style={[styles.stepNumberText, { color: primaryColor }]}>
-                                                    {idx + 1}
-                                                </ThemedText>
-                                            </View>
-                                            <ThemedText style={styles.stepText}>{step}</ThemedText>
-                                        </View>
-                                    ))}
-                                </View>
-                            </View>
-                        ) : null}
-
-                        {onSelectExercise && selectedExercise ? (
-                            <Pressable
-                                style={[styles.selectCtaBtn, { backgroundColor: primaryColor }]}
-                                onPress={() => {
-                                    onSelectExercise(selectedExercise);
-                                    setSelectedExercise(null);
-                                }}
-                            >
-                                <IconSymbol name="plus.circle.fill" size={18} color="#FFF" />
-                                <ThemedText style={styles.selectCtaBtnText}>Add to Workout / Routine</ThemedText>
-                            </Pressable>
-                        ) : null}
-                    </ScrollView>
-                </View>
-            </Modal>
         </View>
     );
 }

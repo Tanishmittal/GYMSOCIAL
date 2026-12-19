@@ -6,7 +6,7 @@ import { useAuth } from '@/services/auth-context';
 import { NutritionService } from '@/services/nutrition.service';
 import React, { useState } from 'react';
 import {
-    ActivityIndicator,
+    ActivityIndicator, Alert,
     KeyboardAvoidingView,
     Modal,
     Platform,
@@ -36,6 +36,11 @@ export function AddMealModal({ visible, onClose, onSuccess, mealType: defaultMea
     const [carbs, setCarbs] = useState('');
     const [fats, setFats] = useState('');
     const [mealType, setMealType] = useState(defaultMealType || 'Breakfast');
+    const [wasVisible, setWasVisible] = useState(false);
+    if (visible !== wasVisible) {
+        setWasVisible(visible);
+        if (visible) setMealType(defaultMealType || 'Breakfast');
+    }
     const [saving, setSaving] = useState(false);
 
     const colorScheme = useColorScheme();
@@ -54,7 +59,10 @@ export function AddMealModal({ visible, onClose, onSuccess, mealType: defaultMea
 
         setSaving(true);
         try {
-            await NutritionService.addLog({
+            if ([calories, protein, carbs, fats].some(field => !Number.isFinite(Number(field)) || Number(field) < 0)) {
+                throw new Error('Enter non-negative amounts.');
+            }
+            const { error } = await NutritionService.addLog({
                 user_id: user.id,
                 name: name.trim(),
                 calories: parseInt(calories) || 0,
@@ -64,6 +72,7 @@ export function AddMealModal({ visible, onClose, onSuccess, mealType: defaultMea
                 meal_type: mealType,
             });
 
+            if (error) throw error;
             // Reset form
             setName('');
             setCalories('');
@@ -73,8 +82,8 @@ export function AddMealModal({ visible, onClose, onSuccess, mealType: defaultMea
 
             onSuccess();
             onClose();
-        } catch (err) {
-            console.error('Failed to log meal:', err);
+        } catch {
+            Alert.alert('Meal could not be saved', 'Check the amounts and connection, then try again.');
         } finally {
             setSaving(false);
         }

@@ -10,6 +10,7 @@ import {
     Pressable,
     ScrollView,
     StyleSheet,
+    useColorScheme,
     View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,6 +20,7 @@ interface ExerciseDetailModalProps {
     onClose: () => void;
     exerciseName?: string | null;
     exerciseObj?: Exercise | null;
+    onSelectExercise?: (exercise: Exercise) => void;
 }
 
 export function ExerciseDetailModal({
@@ -26,8 +28,11 @@ export function ExerciseDetailModal({
     onClose,
     exerciseName,
     exerciseObj,
+    onSelectExercise,
 }: ExerciseDetailModalProps) {
     const insets = useSafeAreaInsets();
+    const isDark = useColorScheme() === 'dark';
+    const activeBtnTextColor = isDark ? '#000000' : '#FFFFFF';
     const cardBg = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const primaryColor = useThemeColor({}, 'primary');
@@ -43,14 +48,8 @@ export function ExerciseDetailModal({
         if (!visible || exerciseObj || !exerciseName) return;
         let active = true;
         const cleanName = exerciseName.replace(/\s*\(\d+x[^)]+\)/gi, '').trim();
-        const query = cleanName.toLowerCase();
-
-        FitnessTrackingService.getExercises().then(({ data }) => {
+        FitnessTrackingService.getExerciseByName(cleanName).then(match => {
             if (!active) return;
-            const match = data?.find((e) => {
-                const name = e.name.toLowerCase();
-                return name === query || query.includes(name) || name.includes(query);
-            });
             const fallback = {
                 id: 'custom',
                 name: cleanName,
@@ -205,6 +204,21 @@ export function ExerciseDetailModal({
                                 </View>
                             </View>
                         ) : null}
+
+                        {onSelectExercise && exercise ? (
+                            <Pressable
+                                style={[styles.selectCtaBtn, { backgroundColor: primaryColor }]}
+                                onPress={() => {
+                                    onSelectExercise(exercise);
+                                    onClose();
+                                }}
+                            >
+                                <IconSymbol name="plus.circle.fill" size={18} color={activeBtnTextColor} />
+                                <ThemedText style={[styles.selectCtaBtnText, { color: activeBtnTextColor }]}>
+                                    Add to Workout / Routine
+                                </ThemedText>
+                            </Pressable>
+                        ) : null}
                     </ScrollView>
                 )}
             </View>
@@ -324,5 +338,19 @@ const styles = StyleSheet.create({
         flex: 1,
         fontSize: 13,
         lineHeight: 18,
+    },
+    selectCtaBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 14,
+        paddingHorizontal: 20,
+        borderRadius: 14,
+        gap: 8,
+        marginTop: 8,
+    },
+    selectCtaBtnText: {
+        fontSize: 15,
+        fontWeight: '800',
     },
 });

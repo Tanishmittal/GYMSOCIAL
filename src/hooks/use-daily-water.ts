@@ -40,5 +40,6 @@ export function useDailyWater(userId: string | undefined, day: string) {
             Alert.alert('Could not save water intake', 'Please check your total and try again.');
         }
     };
-    return { waterMl: saved?.key === key ? saved.ml : 0, adjustWater };
+    const confirmedWaterMl = saved?.key === key ? saved.ml : undefined;
+    return { waterMl: confirmedWaterMl ?? 0, confirmedWaterMl, adjustWater };
 }

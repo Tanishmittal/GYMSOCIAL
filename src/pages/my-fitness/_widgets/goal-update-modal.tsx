@@ -3,7 +3,7 @@ import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { FitnessService } from '@/services/fitness.service';
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, StyleSheet, TextInput, TouchableOpacity, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, TouchableOpacity, useColorScheme, View } from 'react-native';
 
 interface GoalUpdateModalProps {
     visible: boolean;
@@ -35,8 +35,8 @@ export function GoalUpdateModal({ visible, goal, onClose, onUpdate }: GoalUpdate
 
     const handleUpdate = async () => {
         if (!goal) return;
-        const numValue = parseFloat(value);
-        if (isNaN(numValue)) {
+        const numValue = Number(value);
+        if (!value.trim() || !Number.isFinite(numValue) || numValue < 0) {
             Alert.alert('Invalid Input', 'Please enter a valid numeric value.');
             return;
         }
@@ -63,6 +63,10 @@ export function GoalUpdateModal({ visible, goal, onClose, onUpdate }: GoalUpdate
             animationType="slide"
             onRequestClose={onClose}
         >
+            <KeyboardAvoidingView
+                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                style={{ flex: 1 }}
+            >
             <Pressable style={styles.overlay} onPress={onClose}>
                 <Pressable style={[styles.content, { backgroundColor: cardBg, borderColor: border }]} onPress={(e) => e.stopPropagation()}>
                     <View style={styles.header}>
@@ -105,6 +109,7 @@ export function GoalUpdateModal({ visible, goal, onClose, onUpdate }: GoalUpdate
                     </TouchableOpacity>
                 </Pressable>
             </Pressable>
+            </KeyboardAvoidingView>
         </Modal>
     );
 }

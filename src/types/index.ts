@@ -41,6 +41,7 @@ export interface Profile {
 export type User = Profile;
 
 export interface UserPR {
+    sessionId?: string;
     id: string;
     exercise: string;
     value: string;

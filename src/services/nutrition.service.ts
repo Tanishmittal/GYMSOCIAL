@@ -109,22 +109,25 @@ export const NutritionService = {
         return { data: data || { water_intake: 0, steps: 0, calories_burned: 0 }, error };
     },
 
-    async getMetricsRange(userId: string, startDateIso: string) {
+    async getMetricsRange(userId: string, startDateIso: string, throughDay: string) {
+        await pendingWater.get(userId + '/' + throughDay);
         const { data, error } = await supabase
             .from('daily_metrics')
             .select('*')
             .eq('user_id', userId)
-            .gte('log_date', startDateIso);
+            .gte('log_date', startDateIso)
+            .lte('log_date', throughDay);
 
         return { data, error };
     },
 
-    async getNutritionLogsRange(userId: string, startDateIso: string) {
+    async getNutritionLogsRange(userId: string, startDateIso: string, endDateIso: string) {
         const { data, error } = await supabase
             .from('nutrition_logs')
             .select('*')
             .eq('user_id', userId)
-            .gte('logged_at', startDateIso);
+            .gte('logged_at', startDateIso)
+            .lt('logged_at', endDateIso);
 
         return { data: data as MealLog[] | null, error };
     },

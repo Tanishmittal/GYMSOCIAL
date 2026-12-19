@@ -1,10 +1,9 @@
-import exerciseCatalog from '@/constants/exercise-catalog.json';
 import { OFFICIAL_ROUTINE_TEMPLATES } from '@/constants/routine-templates';
+import { getExerciseMediaByName } from '../exercise-catalog-lookup';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { FitnessTrackingService } from '@/services/fitness-tracking.service';
-import { FitnessService } from '@/services/fitness.service';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ExerciseMedia } from '@/components/ExerciseMedia';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -17,64 +16,15 @@ import {
     View,
 } from 'react-native';
 
-export const ACTIVE_SPLIT_STORAGE_KEY = '@gymsocial_active_split_routine';
-
-function findCatalogExerciseByName(name: string): any | undefined {
-    if (!name) return undefined;
-    const clean = name.replace(/\s*\(\d+x[^)]+\)/gi, '').trim().toLowerCase();
-    let match = (exerciseCatalog as any[]).find((e) => {
-        const catalogName = (e.name || '').toLowerCase();
-        return catalogName === clean || clean.includes(catalogName) || catalogName.includes(clean);
-    });
-
-    if (!match) {
-        const tokens = clean.split(/\s+/).filter((t) => t.length > 2);
-        let bestScore = 0;
-        let bestMatch: any = null;
-        for (const e of (exerciseCatalog as any[])) {
-            const catalogName = (e.name || '').toLowerCase();
-            let score = 0;
-            for (const token of tokens) {
-                if (catalogName.includes(token)) score++;
-            }
-            if (score > bestScore) {
-                bestScore = score;
-                bestMatch = e;
-            }
-        }
-        if (bestScore >= Math.min(2, tokens.length)) {
-            match = bestMatch;
-        }
-    }
-
-    return match;
-}
-
-function getExerciseMediaByName(name: string): { gifUrl?: string; posterUrl?: string } {
-    const match = findCatalogExerciseByName(name);
-    if (!match) return {};
-    return {
-        gifUrl: match.gifUrl || match.mediaUrl || match.gif_url || match.media_url,
-        posterUrl: match.posterUrl || match.mediaUrl,
-    };
-}
+import { dayExercises, PlannedWorkout, splitKey } from '@/utils/fitness-progress';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-const DEFAULT_SCHEDULE = [
-    { day_index: 0, ex_label: 'Chest & Tri', ex_icon: 'dumbbell.fill', ex_details: ['Bench Press (4x8)', 'Incline DB Press (3x10)', 'Tricep Pushdown (3x12)'] },
-    { day_index: 1, ex_label: 'Back & Bi', ex_icon: 'figure.run', ex_details: ['Deadlift (4x6)', 'Pull-Ups (3xMax)', 'Barbell Curl (3x10)'] },
-    { day_index: 2, ex_label: 'Rest & Mobility', ex_icon: 'heart.fill', ex_details: ['Light Cardio 30m', 'Full Body Mobility & Stretching'] },
-    { day_index: 3, ex_label: 'Legs & Core', ex_icon: 'bolt.fill', ex_details: ['Barbell Squats (4x8)', 'Romanian Deadlift (3x10)', 'Plank (3x60s)'] },
-    { day_index: 4, ex_label: 'Shoulders & Traps', ex_icon: 'flame.fill', ex_details: ['Overhead Press (4x8)', 'Lateral Raise (4x15)', 'Face Pull (3x12)'] },
-    { day_index: 5, ex_label: 'Upper Power', ex_icon: 'dumbbell.fill', ex_details: ['Incline Bench (3x8)', 'Chest Supported Row (3x10)', 'Dips (3x12)'] },
-    { day_index: 6, ex_label: 'Full Recovery', ex_icon: 'sparkles', ex_details: ['Full Rest Day', 'Hydration & Nutrition Focus'] }
-];
 
 interface WeeklySplitProps {
     userId?: string;
-    onLogWorkoutDay?: (dayData: { title: string; exercises: string[] }) => void;
+    onLogWorkoutDay?: (dayData: PlannedWorkout) => void;
     onSelectExerciseDetail?: (exerciseName: string) => void;
 }
 
@@ -85,6 +35,7 @@ export function WeeklySplit({ userId, onLogWorkoutDay, onSelectExerciseDetail }:
     const [activeDay, setActiveDay] = useState<number>(todayIndex);
     const [schedule, setSchedule] = useState<any[]>([]);
     const [routineName, setRoutineName] = useState<string | null>(null);
+    const [failed, setFailed] = useState(false);
     const [loading, setLoading] = useState(true);
 
     const colorScheme = useColorScheme();
@@ -96,9 +47,10 @@ export function WeeklySplit({ userId, onLogWorkoutDay, onSelectExerciseDetail }:
 
     const fetchSchedule = useCallback(async () => {
         setLoading(true);
+        setFailed(false);
         try {
             // 1. Check if user selected an active saved routine split or starter template
-            const activeRoutineId = (await AsyncStorage.getItem(ACTIVE_SPLIT_STORAGE_KEY)) || 'template-classic-7day';
+            const activeRoutineId = (await AsyncStorage.getItem(splitKey(userId || ''))) || 'template-classic-7day';
             let routine: any = OFFICIAL_ROUTINE_TEMPLATES.find((t: any) => t.id === activeRoutineId);
 
             if (!routine && userId && !activeRoutineId.startsWith('template-')) {
@@ -106,96 +58,35 @@ export function WeeklySplit({ userId, onLogWorkoutDay, onSelectExerciseDetail }:
                 if (data) routine = data;
             }
 
-            if (routine) {
-                setRoutineName(routine.name || null);
-                const hasDays = routine.structure?.days && routine.structure.days.length > 0;
-                if (hasDays) {
-                    const mappedDays = routine.structure.days.map((dayConfig: any, idx: number) => {
-                        let exercisesForDay = (routine.exercises || []).filter((re: any) => {
-                            return re.notes?.includes(`Day ${dayConfig.day_number}`) || (dayConfig.name && re.notes?.includes(dayConfig.name));
-                        });
-
-                        // Fallback for template exercise objects
-                        if (exercisesForDay.length === 0 && dayConfig.exercises && dayConfig.exercises.length > 0) {
-                            exercisesForDay = dayConfig.exercises;
-                        }
-
-                        const detailsList = exercisesForDay.length > 0 ? exercisesForDay : [];
-                        const formattedDetails = detailsList.map((re: any) => {
-                            const name = re.exercise?.name || re.exercise_name || 'Exercise';
-                            return `${name} (${re.target_sets || 3}x${re.target_reps || '10'})`;
-                        });
-                        const exObjects = detailsList.map((re: any) => {
-                            const exName = re.exercise?.name || re.exercise_name || 'Exercise';
-                            const catalogMedia = getExerciseMediaByName(exName);
-                            const resolvedGif =
-                                re.exercise?.gif_url ||
-                                re.exercise?.media_url ||
-                                re.gif_url ||
-                                re.media_url ||
-                                catalogMedia.gifUrl;
-                            const resolvedPoster =
-                                re.exercise?.poster_url ||
-                                re.poster_url ||
-                                catalogMedia.posterUrl;
-                            return {
-                                name: exName,
-                                target_sets: re.target_sets || 3,
-                                target_reps: re.target_reps || '10',
-                                gif_url: resolvedGif,
-                                poster_url: resolvedPoster,
-                            };
-                        });
-
-                        return {
-                            day_index: idx,
-                            day_label: dayConfig.name || `Day ${dayConfig.day_number}`,
-                            day_letter: `D${dayConfig.day_number}`,
-                            ex_label: dayConfig.name,
-                            ex_icon: dayConfig.is_rest_day ? 'heart.fill' : 'dumbbell.fill',
-                            ex_objects: exObjects,
-                            ex_details: formattedDetails.length > 0
-                                ? formattedDetails
-                                : [dayConfig.is_rest_day ? (dayConfig.rest_notes || 'Rest & Recovery Day') : 'No exercises added — Tap to log workout'],
-                        };
-                    });
-                    setSchedule(mappedDays);
-                    setLoading(false);
-                    return;
-                } else {
-                    const formattedDetails = (routine.exercises || []).map((re: any) => {
-                        const name = re.exercise?.name || re.exercise_name || 'Exercise';
-                        return `${name} (${re.target_sets || 3}x${re.target_reps || '10'})`;
-                    });
-                    setSchedule([
-                        {
-                            day_index: 0,
-                            day_label: routine.name,
-                            day_letter: 'D1',
-                            ex_label: routine.name,
-                            ex_icon: 'dumbbell.fill',
-                            ex_details: formattedDetails.length > 0 ? formattedDetails : ['No exercises added — Tap to log workout'],
-                        },
-                    ]);
-                    setLoading(false);
-                    return;
-                }
-            }
-
-            // 2. Fallback to weekly schedule table or default
-            setRoutineName(null);
-            if (userId) {
-                const { data } = await FitnessService.getWeeklySchedule(userId);
-                if (data && data.length > 0) {
-                    setSchedule(data);
-                    setLoading(false);
-                    return;
-                }
-            }
-            setSchedule(DEFAULT_SCHEDULE);
+            if (!routine) throw new Error('Routine unavailable');
+            setRoutineName(routine.name || null);
+            const days = routine.structure?.days;
+            const structured = Array.isArray(days) && days.length > 0;
+            const configs = structured ? days : [{ name: routine.name, day_number: 1 }];
+            setSchedule(configs.map((day: any, index: number) => {
+                const exercises = routine.exercises ?? [];
+                const rows = structured ? dayExercises(exercises, day) : exercises;
+                const label = day.name || ('Day ' + (index + 1));
+                return {
+                    day_label: label,
+                    day_letter: 'D' + (day.day_number ?? index + 1),
+                    ex_label: label,
+                    ex_icon: day.is_rest_day ? 'heart.fill' : 'dumbbell.fill',
+                    restDay: Boolean(day.is_rest_day),
+                    restNotes: day.rest_notes,
+                    ex_objects: rows.map((row: any) => ({
+                        name: row.exercise?.name || row.exercise_name || 'Exercise',
+                        exerciseId: row.exercise_id,
+                        rest: row.rest_seconds,
+                        target_sets: row.target_sets || 3,
+                        target_reps: row.target_reps || '10',
+                        gif_url: row.exercise?.gif_url || row.exercise?.media_url || row.gif_url || row.media_url,
+                        poster_url: row.exercise?.poster_url || row.poster_url,
+                    })),
+                };
+            }));
         } catch {
-            setRoutineName(null);
-            setSchedule(DEFAULT_SCHEDULE);
+            setFailed(true);
         } finally {
             setLoading(false);
         }
@@ -208,17 +99,27 @@ export function WeeklySplit({ userId, onLogWorkoutDay, onSelectExerciseDetail }:
         return () => clearTimeout(pendingLoad);
     }, [fetchSchedule]);
 
-    const getDayData = (index: number) => {
-        const item = schedule.find(s => s.day_index === index);
-        return item || schedule[index] || DEFAULT_SCHEDULE[index] || null;
+    const safeActiveIndex = activeDay >= schedule.length ? 0 : activeDay;
+    const currentDayData = schedule[safeActiveIndex];
+    const isViewingToday = schedule.length === 7 && safeActiveIndex === todayIndex;
+    const isRest = currentDayData?.restDay;
+    const moves = currentDayData?.ex_objects ?? [];
+    const plan: PlannedWorkout = {
+        title: currentDayData?.ex_label || 'Workout',
+        exercises: moves.map((move: any) => ({
+            name: move.name, exerciseId: move.exerciseId, sets: Number(move.target_sets),
+            reps: String(move.target_reps), rest: move.rest,
+        })),
     };
 
-    const safeActiveIndex = activeDay >= schedule.length ? 0 : activeDay;
-    const currentDayData = getDayData(safeActiveIndex);
-    const isViewingToday = safeActiveIndex === todayIndex;
-    const isRest = currentDayData?.ex_label?.toLowerCase().includes('rest') || currentDayData?.ex_label?.toLowerCase().includes('recovery');
-
     const activePillTextColor = isDark ? '#000000' : '#FFFFFF';
+
+    if (failed) return (
+        <TouchableOpacity accessibilityRole="button" onPress={fetchSchedule} style={{ paddingVertical: 16 }}>
+            <ThemedText type="link">Could not load your routine. Retry</ThemedText>
+            <ThemedText>Use Manage to select another routine.</ThemedText>
+        </TouchableOpacity>
+    );
 
     if (loading) {
         return (
@@ -240,8 +141,8 @@ export function WeeklySplit({ userId, onLogWorkoutDay, onSelectExerciseDetail }:
             <View style={styles.daysRow}>
                 {schedule.map((dayData, index) => {
                     const isSelected = index === safeActiveIndex;
-                    const isToday = index === todayIndex;
-                    const dayIsRest = dayData?.ex_label?.toLowerCase().includes('rest') || dayData?.ex_label?.toLowerCase().includes('recovery');
+                    const isToday = schedule.length === 7 && index === todayIndex;
+                    const dayIsRest = dayData.restDay;
                     const dayLetterTitle = dayData?.day_letter || DAY_LETTERS[index] || `D${index + 1}`;
 
                     return (
@@ -294,7 +195,11 @@ export function WeeklySplit({ userId, onLogWorkoutDay, onSelectExerciseDetail }:
                             <View style={styles.badgeRow}>
                                 <View style={[styles.dayBadge, { backgroundColor: isViewingToday ? '#12B76A20' : (isDark ? '#262626' : '#EAECF0') }]}>
                                     <ThemedText style={[styles.dayBadgeText, { color: isViewingToday ? '#12B76A' : secondaryColor }]}>
-                                        {isViewingToday ? 'TODAY' : DAYS[activeDay].toUpperCase()}
+                                        {isViewingToday
+                                            ? 'TODAY'
+                                            : schedule.length === 7
+                                                ? (DAYS[safeActiveIndex] || `Day ${safeActiveIndex + 1}`).toUpperCase()
+                                                : (currentDayData.day_letter || `D${safeActiveIndex + 1}`).toUpperCase()}
                                     </ThemedText>
                                 </View>
                             </View>
@@ -320,23 +225,8 @@ export function WeeklySplit({ userId, onLogWorkoutDay, onSelectExerciseDetail }:
                         showsVerticalScrollIndicator
                     >
                         {(() => {
-                            const displayExObjects = (currentDayData.ex_objects && currentDayData.ex_objects.length > 0)
-                                ? currentDayData.ex_objects
-                                : (currentDayData.ex_details || []).map((detailStr: string) => {
-                                    const cleanName = detailStr.replace(/\s*\(\d+x[^)]+\)/gi, '').trim();
-                                    const setsRepsMatch = detailStr.match(/\((\d+)x([^)]+)\)/);
-                                    const catalogMedia = getExerciseMediaByName(cleanName);
-                                    return {
-                                        name: cleanName,
-                                        target_sets: setsRepsMatch ? parseInt(setsRepsMatch[1], 10) : 3,
-                                        target_reps: setsRepsMatch ? setsRepsMatch[2] : '10',
-                                        gif_url: catalogMedia.gifUrl,
-                                        poster_url: catalogMedia.posterUrl,
-                                    };
-                                });
-
-                            if (displayExObjects.length > 0 && !isRest) {
-                                return displayExObjects.map((exItem: any, i: number) => {
+                            if (moves.length > 0 && !isRest) {
+                                return moves.map((exItem: any, i: number) => {
                                     const catalogMedia = getExerciseMediaByName(exItem.name);
                                     const gif = exItem.gif_url || catalogMedia.gifUrl;
                                     const poster = exItem.poster_url || catalogMedia.posterUrl;
@@ -379,30 +269,17 @@ export function WeeklySplit({ userId, onLogWorkoutDay, onSelectExerciseDetail }:
 
                             return (
                                 <ThemedText style={{ fontSize: 13, opacity: 0.5, fontStyle: 'italic' }}>
-                                    {isRest ? (currentDayData.ex_details?.[0] || 'Rest & Recovery Day') : 'No specific exercises configured for this day.'}
+                                    {isRest ? (currentDayData.restNotes || 'Rest & Recovery Day') : 'No specific exercises configured for this day.'}
                                 </ThemedText>
                             );
                         })()}
                     </ScrollView>
 
-                    {/* Inline "Log Workout" Action */}
                     {!isRest && (
-                        <TouchableOpacity
-                            style={[styles.startWorkoutBtn, { backgroundColor: primaryColor }]}
-                            activeOpacity={0.8}
-                            onPress={() => {
-                                if (onLogWorkoutDay) {
-                                    onLogWorkoutDay({
-                                        title: currentDayData.ex_label,
-                                        exercises: currentDayData.ex_details || []
-                                    });
-                                }
-                            }}
-                        >
-                            <IconSymbol name="plus.circle.fill" size={14} color={activePillTextColor} />
-                            <ThemedText style={[styles.startWorkoutBtnText, { color: activePillTextColor }]}>
-                                Log {isViewingToday ? 'Today\'s' : DAYS[activeDay]} Workout
-                            </ThemedText>
+                        <TouchableOpacity accessibilityRole="button"
+                            style={[styles.logWorkoutBtn, { backgroundColor: primaryColor }]}
+                            onPress={() => onLogWorkoutDay?.(plan)}>
+                            <ThemedText style={[styles.logWorkoutBtnText, { color: activePillTextColor }]}>Log workout</ThemedText>
                         </TouchableOpacity>
                     )}
                 </View>
@@ -549,7 +426,7 @@ const styles = StyleSheet.create({
         fontSize: 11,
         fontWeight: '700',
     },
-    startWorkoutBtn: {
+    logWorkoutBtn: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
@@ -558,7 +435,7 @@ const styles = StyleSheet.create({
         gap: 8,
         marginTop: 2,
     },
-    startWorkoutBtnText: {
+    logWorkoutBtnText: {
         fontSize: 13,
         fontWeight: '800',
     },

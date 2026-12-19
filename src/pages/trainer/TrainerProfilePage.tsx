@@ -2,14 +2,18 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { useAuth } from '@/services/auth-context';
 import { ScreenHeader } from '@/widgets/headers';
 import { ProfileInfo } from '@/widgets/profile/profile-info';
+import { useUserSafety } from '@/widgets/shared/user-safety';
 import React from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useTrainerProfilePage } from './useTrainerProfilePage';
 
 export function TrainerProfilePage() {
     const { trainer, loading, isFollowing, handleFollow } = useTrainerProfilePage();
+    const { user } = useAuth();
+    const safety = useUserSafety(user?.id, trainer?.id, trainer?.username || 'Trainer');
     const accentColor = useThemeColor({}, 'accent');
     const secondaryColor = useThemeColor({}, 'secondary');
     const badgeBg = useThemeColor({}, 'badgeBg');
@@ -33,9 +37,9 @@ export function TrainerProfilePage() {
 
     return (
         <ThemedView style={styles.container}>
-            <ScreenHeader title={trainer.username || 'Trainer'} leftAction="back" />
+            <ScreenHeader title={trainer.username || 'Trainer'} leftAction="back" rightAccessory={safety.menu} />
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+            {safety.notice ?? <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
                 <ProfileInfo
                     user={trainer}
                     isOwner={false}
@@ -69,7 +73,7 @@ export function TrainerProfilePage() {
                     </View>
                 )}
 
-            </ScrollView>
+            </ScrollView>}
         </ThemedView>
     );
 }

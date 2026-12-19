@@ -285,8 +285,8 @@ export const ProfileService = {
         return { data, error };
     },
 
-    async getUserPRs(userId: string) {
-        const { data, error } = await supabase
+    async getUserPRs(userId: string, range?: { from: string; until: string }) {
+        let query = supabase
             .from('sets')
             .select(`
                 id,
@@ -295,22 +295,34 @@ export const ProfileService = {
                 created_at,
                 exercise_log:exercise_logs!inner(
                     exercise_name,
-                    session:workout_sessions!inner(user_id)
+                    session:workout_sessions!inner(user_id,id,ended_at)
                 )
             `)
             .eq('is_pr', true)
             .eq('exercise_log.session.user_id', userId)
             .order('created_at', { ascending: false });
-
+        if (range) {
+            query = query.or(`and(ended_at.gte.${range.from},ended_at.lt.${range.until}),ended_at.is.null`, {
+                referencedTable: 'exercise_log.session',
+            });
+        }
+        const { data, error } = await query;
         if (error) return { error };
 
-        const prs: UserPR[] = (data || []).map((item: any) => ({
+        const seen = new Set<string>();
+        const prs: UserPR[] = (data || []).filter((item: any) => {
+            const key = item.exercise_log.session.id + ':' + item.exercise_log.exercise_name.trim().toLowerCase();
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        }).map((item: any) => ({
+            sessionId: item.exercise_log.session.id,
             id: item.id || `${item.exercise_log?.exercise_name || 'pr'}-${item.created_at}`,
             exercise: item.exercise_log?.exercise_name || 'Exercise',
-            value: String(item.weight || item.reps),
+            value: String(item.weight ? Number(Number(item.weight).toFixed(2)) : item.reps),
             unit: item.weight ? 'kg' : 'reps',
-            date: new Date(item.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }).toUpperCase(),
-            created_at: item.created_at,
+            date: new Date(item.exercise_log.session.ended_at || item.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }),
+            created_at: item.exercise_log.session.ended_at || item.created_at,
         }));
 
         return { data: prs, error: null };

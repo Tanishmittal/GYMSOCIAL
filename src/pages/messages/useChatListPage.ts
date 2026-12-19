@@ -1,7 +1,7 @@
 import { useAuth } from '@/services/auth-context';
 import { ConversationItem, MessageService } from '@/services/message.service';
-import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 
 export type ChatFilterType = 'all' | 'unread';
 
@@ -36,7 +36,7 @@ export function useChatListPage() {
         setLoading(false);
     }, [user]);
 
-    useEffect(() => {
+    useFocusEffect(useCallback(() => {
         if (authLoading) return;
         const pendingLoad = setTimeout(() => { void loadConversations(true); }, 0);
 
@@ -50,7 +50,7 @@ export function useChatListPage() {
             clearTimeout(pendingLoad);
             if (cleanup) cleanup();
         };
-    }, [authLoading, user?.id, loadConversations]);
+    }, [authLoading, user, loadConversations]));
 
     const totalUnreadCount = useMemo(() => {
         return conversations.reduce((acc, curr) => acc + (curr.unreadCount || 0), 0);

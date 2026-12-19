@@ -83,7 +83,7 @@ export function PostGrid({ userId, gymId, showPRsTab = false, isOwner = true }: 
     ];
     const tabs = allTabs.filter((t) => {
         if (t.id === 'saved') return !gymId && isOwner;
-        if (t.id === 'prs') return showPRsTab && Boolean(userId);
+        if (t.id === 'prs') return isOwner && showPRsTab && Boolean(userId);
         return true;
     });
 

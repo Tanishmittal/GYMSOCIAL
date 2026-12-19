@@ -1,3 +1,5 @@
+import { uuid } from 'expo';
+import { splitKey } from '@/utils/fitness-progress';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ExerciseMedia } from '@/components/ExerciseMedia';
 import { ExerciseLibrary } from '../exercise-library/ExerciseLibrary';
@@ -9,11 +11,14 @@ import React, { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
+    KeyboardAvoidingView,
     Modal,
+    Platform,
     Pressable,
     ScrollView,
     StyleSheet,
     TextInput,
+    useColorScheme,
     View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -61,6 +66,8 @@ interface RoutineBuilderProps {
 
 export function RoutineBuilder({ visible, onClose, userId, onSuccess }: RoutineBuilderProps) {
     const insets = useSafeAreaInsets();
+    const isDark = useColorScheme() === 'dark';
+    const activeBtnTextColor = isDark ? '#000000' : '#FFFFFF';
     const cardBg = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const primaryColor = useThemeColor({}, 'primary');
@@ -72,6 +79,7 @@ export function RoutineBuilder({ visible, onClose, userId, onSuccess }: RoutineB
     const [days, setDays] = useState<DayConfig[]>(DEFAULT_DAYS);
     const [activeDayIndex, setActiveDayIndex] = useState<number>(0);
     const [isAddingExercise, setIsAddingExercise] = useState(false);
+    const pendingPlan = React.useRef<{signature: string; id: string} | null>(null);
     const [isSaving, setIsSaving] = useState(false);
 
     const DRAFT_STORAGE_KEY = `@gymsocial_routine_split_draft_${userId}`;
@@ -82,68 +90,72 @@ export function RoutineBuilder({ visible, onClose, userId, onSuccess }: RoutineB
     // Total exercise count across all workout days
     const totalExerciseCount = days.reduce((sum, d) => sum + (d.is_rest_day ? 0 : d.exercises.length), 0);
 
-    // Auto-load draft
+    const [draftState, setDraftState] = useState<'loading' | 'ready' | 'failed'>('loading');
+    const [retry, setRetry] = useState(0);
+    // Wait for restoration before allowing edits or writes.
     useEffect(() => {
+        let active = true;
         const loadDraft = async () => {
             try {
                 const saved = await AsyncStorage.getItem(DRAFT_STORAGE_KEY);
+                if (!active) return;
                 if (saved) {
                     const parsed = JSON.parse(saved);
-                    if (parsed.routineName) setRoutineName(parsed.routineName);
-                    if (parsed.days && parsed.days.length > 0) setDays(parsed.days);
+                    if (!Array.isArray(parsed.days) || !parsed.days.length || !parsed.days.every((day: DayConfig) => Array.isArray(day?.exercises))) throw new Error('Invalid draft');
+                    setRoutineName(typeof parsed.routineName === 'string' ? parsed.routineName : '');
+                    setDays(parsed.days);
                 }
-            } catch (e) {
-                console.error('Failed to load split draft:', e);
+                setDraftState('ready');
+            } catch {
+                if (active) setDraftState('failed');
             }
         };
         if (visible) {
             loadDraft();
         }
-    }, [visible, userId, DRAFT_STORAGE_KEY]);
+        return () => { active = false; };
+    }, [visible, retry, DRAFT_STORAGE_KEY]);
 
-    // Auto-save draft
+    const draft = JSON.stringify({ routineName, days });
+    const hasDraft = draft !== JSON.stringify({ routineName: '', days: DEFAULT_DAYS });
+    const lastWrite = React.useRef<Promise<void>>(Promise.resolve());
+    const [writeFailed, setWriteFailed] = useState(false);
+    // Serialize writes and wait for the last one before closing or clearing.
     useEffect(() => {
-        if (!visible) return;
-        const saveDraft = async () => {
-            try {
-                if (totalExerciseCount > 0 || routineName.trim().length > 0) {
-                    await AsyncStorage.setItem(
-                        DRAFT_STORAGE_KEY,
-                        JSON.stringify({ routineName, days })
-                    );
-                } else {
-                    await AsyncStorage.removeItem(DRAFT_STORAGE_KEY);
-                }
-            } catch (e) {
-                console.error('Failed to save split draft:', e);
-            }
-        };
-        saveDraft();
-    }, [routineName, days, totalExerciseCount, visible, DRAFT_STORAGE_KEY]);
+        if (!visible || draftState !== 'ready') return;
+        lastWrite.current = lastWrite.current.then(() => hasDraft
+            ? AsyncStorage.setItem(DRAFT_STORAGE_KEY, draft)
+            : AsyncStorage.removeItem(DRAFT_STORAGE_KEY)
+        ).then(() => setWriteFailed(false), () => setWriteFailed(true));
+    }, [draftState, draft, hasDraft, visible, DRAFT_STORAGE_KEY]);
 
     const clearDraft = async () => {
-        try {
-            await AsyncStorage.removeItem(DRAFT_STORAGE_KEY);
-        } catch (e) {
-            console.error('Failed to clear draft:', e);
-        }
-    };
-
-    const resetForm = () => {
-        setRoutineName('');
-        setDays(DEFAULT_DAYS);
-        setActiveDayIndex(0);
-        setIsSaving(false);
+        await lastWrite.current;
+        await AsyncStorage.removeItem(DRAFT_STORAGE_KEY);
     };
 
     const handleDiscardDraft = async () => {
-        await clearDraft();
-        resetForm();
-        onClose();
+        try {
+            await clearDraft();
+            onClose();
+        } catch {
+            Alert.alert('Could not discard draft', 'Please try again.');
+        }
+    };
+
+    const keepDraft = async () => {
+        try {
+            await lastWrite.current;
+            await AsyncStorage.setItem(DRAFT_STORAGE_KEY, draft);
+            onClose();
+        } catch {
+            Alert.alert('Could not save draft', 'Your edits are still open. Try again before closing.');
+        }
     };
 
     const handleClose = () => {
-        if (totalExerciseCount > 0) {
+        if (isSaving) return;
+        if (hasDraft) {
             Alert.alert(
                 'Routine Draft',
                 'Do you want to keep your multi-day split draft for later or discard it?',
@@ -155,7 +167,7 @@ export function RoutineBuilder({ visible, onClose, userId, onSuccess }: RoutineB
                     },
                     {
                         text: 'Keep Draft & Close',
-                        onPress: () => onClose(),
+                        onPress: keepDraft,
                     },
                 ]
             );
@@ -282,46 +294,35 @@ export function RoutineBuilder({ visible, onClose, userId, onSuccess }: RoutineB
                 })),
             };
 
-            const { data: routine, error } = await FitnessTrackingService.createRoutine(
-                userId,
-                routineName.trim(),
-                `Multi-Day Split (${days.length} Days)`,
-                structureData
-            );
-
-            if (error || !routine) {
-                Alert.alert('Error', error?.message || 'Failed to create routine split. Please try again.');
-                setIsSaving(false);
+            const rows = days.flatMap((day, dayIdx) => day.is_rest_day ? [] : day.exercises.map((ex, index) => ({
+                exercise_id: ex.exercise_id,
+                exercise_name: ex.exercise?.name || ex.exercise_name,
+                order_index: dayIdx * 100 + index,
+                target_sets: Number(ex.target_sets),
+                target_reps: String(ex.target_reps || '').trim(),
+                target_weight_kg: ex.target_weight_kg ?? ex.weight_kg ?? 0,
+                rest_seconds: ex.rest_seconds ?? 60,
+                notes: 'Day ' + day.day_number + ': ' + day.name,
+            })));
+            if (rows.some(row => !Number.isInteger(row.target_sets) || row.target_sets < 1 || row.target_sets > 100 || !row.target_reps)) {
+                Alert.alert('Check your exercises', 'Enter 1 to 100 sets and a rep target.');
                 return;
             }
-
-            // 2. Flatten all exercises across all workout days and insert into routine_exercises
-            const allRoutineExercises: Partial<RoutineExercise>[] = [];
-            days.forEach((day, dayIdx) => {
-                if (!day.is_rest_day) {
-                    day.exercises.forEach((ex, exIdx) => {
-                        allRoutineExercises.push({
-                            ...ex,
-                            order_index: dayIdx * 100 + exIdx, // Preserve day & exercise sequence
-                            notes: `Day ${day.day_number}: ${day.name}`,
-                        });
-                    });
-                }
-            });
-
-            const { error: batchError } = await FitnessTrackingService.addExercisesToRoutine(
-                routine.id,
-                allRoutineExercises
+            const signature = JSON.stringify([userId, routineName, structureData, rows]);
+            if (pendingPlan.current?.signature !== signature) pendingPlan.current = { signature, id: uuid.v4() };
+            const { data, error } = await FitnessTrackingService.savePrivatePlan(
+                pendingPlan.current.id,
+                routineName,
+                structureData,
+                rows,
             );
-
-            if (batchError) {
-                Alert.alert('Warning', 'Routine split created, but some exercises could not be saved.');
-            } else {
-                Alert.alert('Success', `"${routineName.trim()}" split created with ${days.length} days!`);
+            if (error || !data) {
+                Alert.alert('Plan could not be saved', 'Your draft is still here. Try again.');
+                return;
             }
-
-            await clearDraft();
-            resetForm();
+            await AsyncStorage.setItem(splitKey(userId), data);
+            pendingPlan.current = null;
+            await clearDraft().catch(() => Alert.alert('Plan saved', 'The local draft could not be cleared.'));
             onClose();
             if (onSuccess) onSuccess();
         } catch (err: any) {
@@ -330,6 +331,23 @@ export function RoutineBuilder({ visible, onClose, userId, onSuccess }: RoutineB
             setIsSaving(false);
         }
     };
+
+    if (draftState !== 'ready') return (
+        <Modal visible={visible} onRequestClose={onClose}>
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20, backgroundColor: bgColor }}>
+                {draftState === 'loading' ? <ActivityIndicator /> : <>
+                    <ThemedText>Could not open your routine draft.</ThemedText>
+                    <Pressable onPress={() => { setDraftState('loading'); setRetry(n => n + 1); }}>
+                        <ThemedText type="link">Retry</ThemedText>
+                    </Pressable>
+                    <Pressable onPress={() => Alert.alert('Discard saved draft?', 'This removes the local draft.', [
+                        { text: 'Cancel' }, { text: 'Discard', style: 'destructive', onPress: handleDiscardDraft },
+                    ])}><ThemedText>Discard draft</ThemedText></Pressable>
+                </>}
+                <Pressable onPress={onClose}><ThemedText>Close</ThemedText></Pressable>
+            </View>
+        </Modal>
+    );
 
     return (
         <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={handleClose}>
@@ -354,12 +372,17 @@ export function RoutineBuilder({ visible, onClose, userId, onSuccess }: RoutineB
                     </Pressable>
                 </View>
 
+                <KeyboardAvoidingView
+                    behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                    style={{ flex: 1 }}
+                >
                 <ScrollView
                     style={styles.content}
                     contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
                 >
+                    {writeFailed && <ThemedText style={{ color: '#F04438' }}>Draft could not be saved on this device.</ThemedText>}
                     {/* Routine Name Input */}
                     <View style={styles.inputSection}>
                         <ThemedText style={styles.label}>Split / Program Name</ThemedText>
@@ -396,12 +419,12 @@ export function RoutineBuilder({ visible, onClose, userId, onSuccess }: RoutineB
                                         <IconSymbol
                                             name={d.is_rest_day ? 'heart.fill' : 'dumbbell.fill'}
                                             size={12}
-                                            color={isSelected ? '#FFF' : d.is_rest_day ? '#00E676' : secondaryText}
+                                            color={isSelected ? activeBtnTextColor : d.is_rest_day ? '#00E676' : secondaryText}
                                         />
                                         <ThemedText
                                             style={[
                                                 styles.dayTabText,
-                                                { color: isSelected ? '#FFF' : textColor, fontWeight: isSelected ? '700' : '500' },
+                                                { color: isSelected ? activeBtnTextColor : textColor, fontWeight: isSelected ? '700' : '500' },
                                             ]}
                                         >
                                             Day {d.day_number}
@@ -460,12 +483,12 @@ export function RoutineBuilder({ visible, onClose, userId, onSuccess }: RoutineB
                                 <IconSymbol
                                     name="dumbbell.fill"
                                     size={13}
-                                    color={!activeDay.is_rest_day ? '#FFF' : secondaryText}
+                                    color={!activeDay.is_rest_day ? activeBtnTextColor : secondaryText}
                                 />
                                 <ThemedText
                                     style={[
                                         styles.typeToggleText,
-                                        { color: !activeDay.is_rest_day ? '#FFF' : secondaryText, fontWeight: !activeDay.is_rest_day ? '700' : '500' },
+                                        { color: !activeDay.is_rest_day ? activeBtnTextColor : secondaryText, fontWeight: !activeDay.is_rest_day ? '700' : '500' },
                                     ]}
                                 >
                                     Workout Day
@@ -483,12 +506,12 @@ export function RoutineBuilder({ visible, onClose, userId, onSuccess }: RoutineB
                                 <IconSymbol
                                     name="heart.fill"
                                     size={13}
-                                    color={activeDay.is_rest_day ? '#FFF' : secondaryText}
+                                    color={activeDay.is_rest_day ? '#000000' : secondaryText}
                                 />
                                 <ThemedText
                                     style={[
                                         styles.typeToggleText,
-                                        { color: activeDay.is_rest_day ? '#FFF' : secondaryText, fontWeight: activeDay.is_rest_day ? '700' : '500' },
+                                        { color: activeDay.is_rest_day ? '#000000' : secondaryText, fontWeight: activeDay.is_rest_day ? '700' : '500' },
                                     ]}
                                 >
                                     Rest & Recovery
@@ -524,8 +547,8 @@ export function RoutineBuilder({ visible, onClose, userId, onSuccess }: RoutineB
                                         style={[styles.addExerciseBtn, { backgroundColor: primaryColor }]}
                                         onPress={() => setIsAddingExercise(true)}
                                     >
-                                        <IconSymbol name="plus" size={13} color="#FFF" />
-                                        <ThemedText style={styles.addExerciseBtnText}>Add Exercises</ThemedText>
+                                        <IconSymbol name="plus" size={13} color={activeBtnTextColor} />
+                                        <ThemedText style={[styles.addExerciseBtnText, { color: activeBtnTextColor }]}>Add Exercises</ThemedText>
                                     </Pressable>
                                 </View>
 
@@ -570,15 +593,19 @@ export function RoutineBuilder({ visible, onClose, userId, onSuccess }: RoutineB
                                                     <TextInput
                                                         style={[styles.settingInput, { color: textColor, borderColor }]}
                                                         keyboardType="numeric"
-                                                        value={item.target_sets ? String(item.target_sets) : '3'}
-                                                        onChangeText={(val) => handleUpdateExerciseField(index, 'target_sets', parseInt(val, 10) || 0)}
+                                                        placeholder="3"
+                                                        placeholderTextColor={secondaryText}
+                                                        value={item.target_sets === 0 ? '' : String(item.target_sets ?? 3)}
+                                                        onChangeText={(val) => handleUpdateExerciseField(index, 'target_sets', val === '' ? 0 : (parseInt(val, 10) || 0))}
                                                     />
                                                 </View>
                                                 <View style={styles.settingBox}>
                                                     <ThemedText style={styles.settingLabel}>Reps</ThemedText>
                                                     <TextInput
                                                         style={[styles.settingInput, { color: textColor, borderColor }]}
-                                                        value={item.target_reps ? String(item.target_reps) : '10'}
+                                                        placeholder="10"
+                                                        placeholderTextColor={secondaryText}
+                                                        value={item.target_reps ?? '10'}
                                                         onChangeText={(val) => handleUpdateExerciseField(index, 'target_reps', val)}
                                                     />
                                                 </View>
@@ -601,6 +628,7 @@ export function RoutineBuilder({ visible, onClose, userId, onSuccess }: RoutineB
                         )}
                     </View>
                 </ScrollView>
+                </KeyboardAvoidingView>
 
                 {/* Add Exercise Modal (Filtered for Active Day) */}
                 <Modal visible={isAddingExercise} animationType="slide" onRequestClose={() => setIsAddingExercise(false)}>
@@ -615,7 +643,7 @@ export function RoutineBuilder({ visible, onClose, userId, onSuccess }: RoutineB
                                 style={{ backgroundColor: primaryColor, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16 }}
                                 onPress={() => setIsAddingExercise(false)}
                             >
-                                <ThemedText style={{ color: '#FFF', fontSize: 14, fontWeight: '700' }}>
+                                <ThemedText style={{ color: activeBtnTextColor, fontSize: 14, fontWeight: '700' }}>
                                     Done ({activeDay.exercises.length})
                                 </ThemedText>
                             </Pressable>
@@ -784,7 +812,6 @@ const styles = StyleSheet.create({
         borderRadius: 16,
     },
     addExerciseBtnText: {
-        color: '#FFF',
         fontSize: 12,
         fontWeight: '700',
     },

@@ -7,6 +7,7 @@ import { useThemeColor } from '@/hooks/use-theme-color';
 import { parseMessageMedia } from '@/services/message.service';
 import { formatMessageDateDivider, formatMessageTime } from '@/utils/date';
 import { ActionItem, PostActionMenu } from '@/widgets/feed/post-action-menu';
+import { useUserSafety } from '@/widgets/shared/user-safety';
 import * as Haptics from 'expo-haptics';
 import { Redirect } from 'expo-router';
 import React, { useRef } from 'react';
@@ -74,6 +75,7 @@ export function ChatDetailPage() {
         handleBack,
         loading,
     } = useChatDetailPage();
+    const safety = useUserSafety(userId, partnerId, recipient.name);
 
     const insets = useSafeAreaInsets();
     const scrollViewRef = useRef<any>(null);
@@ -172,27 +174,11 @@ export function ChatDetailPage() {
                     </View>
                 </TouchableOpacity>
 
-                {/* Header Right Action (View Profile) */}
-                <TouchableOpacity
-                    onPress={navigateToProfile}
-                    style={[
-                        styles.headerProfileIconBtn,
-                        {
-                            backgroundColor: isDark ? '#16161A' : '#FFFFFF',
-                            borderColor: isDark ? '#2A2A30' : '#E8E8ED',
-                        },
-                    ]}
-                    activeOpacity={0.7}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                    accessibilityLabel="View profile"
-                    accessibilityRole="button"
-                >
-                    <IconSymbol name="person.fill" size={18} color={secondaryText} />
-                </TouchableOpacity>
+                {safety.menu}
             </View>
 
             {/* Main Chat Flow */}
-            <KeyboardAvoidingView
+            {safety.notice ?? <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
                 style={{ flex: 1 }}
                 keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
@@ -630,7 +616,7 @@ export function ChatDetailPage() {
                         </View>
                     </View>
                 </View>
-            </KeyboardAvoidingView>
+            </KeyboardAvoidingView>}
 
             {/* Fullscreen Image Viewer Modal */}
             <ImageViewerModal
@@ -704,19 +690,6 @@ const styles = StyleSheet.create({
         fontSize: 11.5,
         fontWeight: '600',
         marginTop: 1,
-    },
-    headerProfileIconBtn: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        borderWidth: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.04,
-        shadowRadius: 2,
-        elevation: 1,
     },
     scrollContent: {
         paddingHorizontal: 16,

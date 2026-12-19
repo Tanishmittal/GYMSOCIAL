@@ -174,8 +174,8 @@ export const FitnessService = {
         return { session: data, error };
     },
 
-    async getHistory(userId: string, limit = 10) {
-        const { data, error } = await supabase
+    async getHistory(userId: string, limit = 10, sessionId?: string) {
+        const query = supabase
             .from('workout_sessions')
             .select(`
                 *,
@@ -187,200 +187,64 @@ export const FitnessService = {
             .eq('user_id', userId)
             .order('created_at', { ascending: false })
             .limit(limit);
-
-        return { data, error };
+        if (sessionId) query.eq('id', sessionId);
+        return await query;
     },
 
-    async addBodyWeightLog(userId: string, weightKg: number) {
-        const { data, error } = await supabase
-            .from('body_weight_logs')
-            .insert({
-                user_id: userId,
-                weight_kg: weightKg,
-                logged_at: new Date().toISOString()
-            })
-            .select()
-            .single();
-
-        if (!error) {
-            await supabase
-                .from('profiles')
-                .update({ weight_kg: weightKg })
-                .eq('id', userId);
-        }
-
-        return { data, error };
+    async getActivityWorkouts(userId: string, start: string, end: string) {
+        // Use the same effective date as the activity feed, including legacy sessions.
+        return await supabase.from('workout_sessions')
+            .select('id,title,started_at,ended_at,created_at,duration,calories_burned,exercises:exercise_logs(sets(weight,reps))')
+            .eq('user_id', userId)
+            .or([
+                'and(ended_at.gte.' + start + ',ended_at.lt.' + end + ')',
+                'and(ended_at.is.null,started_at.gte.' + start + ',started_at.lt.' + end + ')',
+                'and(ended_at.is.null,started_at.is.null,created_at.gte.' + start + ',created_at.lt.' + end + ')',
+            ].join(','));
     },
 
-    async getBodyWeightHistory(userId: string) {
-        const { data, error } = await supabase
+    async getBodyWeightHistory(userId: string, range?: { from: string; until: string }) {
+        const query = supabase
             .from('body_weight_logs')
             .select('*')
             .eq('user_id', userId)
             .order('logged_at', { ascending: true });
-
+        if (range) query.gte('logged_at', range.from).lt('logged_at', range.until);
+        const { data, error } = await query;
         return { data, error };
     },
 
-    async getWorkoutStats(userId: string) {
-        const { data, error } = await supabase
-            .from('workout_sessions')
-            .select(`
-                id,
-                duration,
-                exercise_logs(
-                    sets(weight, reps)
-                )
-            `)
-            .eq('user_id', userId);
-
-        if (error || !data) return { data: { workouts: 0, volume: 0, hours: 0 }, error };
-
-        let totalVolume = 0;
-        let totalWorkouts = data.length;
-        let totalMinutes = 0;
-
-        (data as any[]).forEach(session => {
-            const logs = session.exercise_logs || session.exercises || [];
-            logs.forEach((log: any) => {
-                log.sets?.forEach((set: any) => {
-                    totalVolume += (set.weight || 0) * (set.reps || 0);
-                });
-            });
-
-            if (session.duration) {
-                const durStr = String(session.duration);
-                const match = durStr.match(/(\d+)\s*(hour|minute|min)/g);
-                if (match) {
-                    match.forEach(part => {
-                        const [value, unit] = part.split(/\s+/);
-                        const num = parseInt(value, 10);
-                        if (unit.startsWith('hour')) totalMinutes += num * 60;
-                        else totalMinutes += num;
-                    });
-                } else {
-                    const parsedNum = parseInt(durStr, 10);
-                    totalMinutes += !isNaN(parsedNum) && parsedNum > 0 ? parsedNum : 45;
-                }
-            } else {
-                totalMinutes += 45;
-            }
-        });
-
-        const hours = parseFloat((totalMinutes / 60).toFixed(1));
-
-        return {
-            data: {
-                workouts: totalWorkouts,
-                volume: Math.round(totalVolume),
-                hours,
-            },
-            error: null
-        };
+    async getWorkoutStats() {
+        const { data, error } = await supabase.rpc('my_workout_stats');
+        if (error || !data) throw new Error('Workout totals unavailable');
+        return data as { workouts: number; volume: number; hours: number };
     },
 
-    async getHeatmapData(userId: string) {
-        const { data, error } = await supabase
-            .from('workout_sessions')
-            .select('started_at')
-            .eq('user_id', userId)
-            .order('started_at', { ascending: true });
-
-        if (error) return { error };
-
-        // Aggregate by date
-        const counts: Record<string, number> = {};
-        data.forEach(s => {
-            const date = localDateKey(s.started_at);
-            counts[date] = (counts[date] || 0) + 1;
-        });
-
-        return { data: counts, error: null };
-    },
-
-    async getMuscleFatigue(userId: string) {
-        // Query last 7 days of training with muscle target info
-        const { data, error } = await supabase
-            .from('exercise_logs')
-            .select(`
-                exercise:exercises(target_muscle),
-                session:workout_sessions!inner(started_at)
-            `)
-            .eq('session.user_id', userId)
-            .gte('session.started_at', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString());
-
-        if (error) return { error };
-
-        // Default recovery (100 = fresh)
-        const recovery: Record<string, number> = {
-            'Chest': 100,
-            'Back': 100,
-            'Legs': 100,
-            'Arms': 100
-        };
-
-        const now = Date.now();
-        // Training reduces recovery to 20%, and it takes 48 hours to reach 100%.
-
-        (data as any[] || [])?.forEach((log: any) => {
-            const muscle = log.exercise?.target_muscle;
-            if (!muscle || !recovery[muscle]) return;
-
-            const sessionTime = new Date(log.session.started_at).getTime();
-            const hoursSince = (now - sessionTime) / (1000 * 60 * 60);
-
-            // Simple recovery model: 
-            // Training sets recovery to 20. 
-            // It recovers linearly to 100 over 48 hours.
-            const currentRecovery = Math.min(100, 20 + (hoursSince * (80 / 48)));
-
-            // If multiple sessions, take the most fatigued one
-            if (currentRecovery < recovery[muscle]) {
-                recovery[muscle] = Math.round(currentRecovery);
-            }
-        });
-
-        return {
-            data: Object.entries(recovery).map(([label, value]) => ({ label, value })),
-            error: null
-        };
-    },
-
-    async updateGoalProgress(goalId: string, newValue: number) {
-        if (typeof newValue !== 'number' || isNaN(newValue) || newValue < 0) {
+    async updateGoalProgress(goalId: string, newValue: number, onlyIncrease = false) {
+        if (!Number.isFinite(newValue) || newValue < 0) {
             return { error: new Error('Progress value must be a valid non-negative number') };
         }
 
-        // Fetch current goal to update history
-        const { data: goal } = await supabase
-            .from('user_goals')
-            .select('*')
-            .eq('id', goalId)
-            .single();
-
-        if (!goal) return { error: new Error('Goal not found') };
-
-        const history = goal.history || [];
-        history.push({ date: new Date().toISOString(), value: newValue });
-
-        // Calculate direction-aware completion (e.g. weight loss target < start)
-        const isDecreasingGoal = typeof goal.start_value === 'number' && goal.target_value < goal.start_value;
-        const isCompleted = isDecreasingGoal 
-            ? newValue <= goal.target_value 
-            : newValue >= goal.target_value;
-
-        const { data, error } = await supabase
-            .from('user_goals')
-            .update({
-                current_value: newValue,
-                history,
-                is_completed: isCompleted
-            })
-            .eq('id', goalId)
-            .select()
-            .single();
-
-        return { data, error };
+        // Compare the original history on write so simultaneous updates cannot erase entries.
+        for (let attempt = 0; attempt < 3; attempt++) {
+            const { data: goal, error: readError } = await supabase.from('user_goals')
+                .select('*').eq('id', goalId).single();
+            if (readError || !goal) return { error: readError || new Error('Goal not found') };
+            const decreasing = Number(goal.target_value) < Number(goal.start_value);
+            if (onlyIncrease && (decreasing || goal.is_completed || newValue <= Number(goal.current_value))) {
+                return { data: goal, error: null };
+            }
+            const history = [...(goal.history ?? []), { date: new Date().toISOString(), value: newValue }];
+            const query = supabase.from('user_goals').update({
+                current_value: newValue, history,
+                is_completed: decreasing ? newValue <= goal.target_value : newValue >= goal.target_value,
+            }).eq('id', goalId);
+            // History is append-only. The next slot must still be empty at commit time.
+            query.is('history->' + (history.length - 1), null);
+            const { data, error } = await query.select().maybeSingle();
+            if (error || data) return { data, error };
+        }
+        return { error: new Error('Goal changed during save. Refresh and retry.') };
     },
 
     async createGoal(userId: string, goal: any) {
@@ -412,25 +276,26 @@ export const FitnessService = {
     },
 
     async syncGoalsWithLogs(userId: string, exerciseName: string, value: number) {
-        if (!exerciseName || !exerciseName.trim()) return;
+        return this.syncStrengthGoals(userId, new Map([[exerciseName.trim().toLowerCase(), value]]));
+    },
 
-        // Find matching active strength goals for this exercise using case-insensitive ilike
-        const { data: goals } = await supabase
-            .from('user_goals')
-            .select('*')
-            .eq('user_id', userId)
-            .eq('goal_type', 'strength')
-            .ilike('exercise_name', exerciseName.trim())
-            .eq('is_completed', false);
-
-        if (!goals || goals.length === 0) return;
-
-        // Update all matching goals if the new value is higher than current
-        for (const goal of goals) {
-            if (value > goal.current_value) {
-                await this.updateGoalProgress(goal.id, value);
+    async syncStrengthGoals(userId: string, best: Map<string, number>, byId = new Map<string, number>()) {
+        if (![...best.values(), ...byId.values()].some(value => value > 0)) return { error: null };
+        const { data, error } = await supabase.from('user_goals').select('id,exercise_id,exercise_name,unit,current_value')
+            .eq('user_id', userId).eq('goal_type', 'strength').eq('is_completed', false);
+        if (error) return { error };
+        let failure = null;
+        for (const goal of data ?? []) {
+            const value = (goal.exercise_id && byId.get(goal.exercise_id)) ?? best.get(goal.exercise_name?.trim().toLowerCase());
+            const unit = (goal.unit || 'kg').toLowerCase().trim();
+            if (!value || !['lb', 'lbs', 'kg'].includes(unit)) continue;
+            const next = unit === 'kg' ? value : Math.round(value * 22.0462262) / 10;
+            if (next > goal.current_value) {
+                const result = await this.updateGoalProgress(goal.id, next, true);
+                if (result.error) failure = result.error;
             }
         }
+        return { error: failure };
     },
 
     async getRoutines(userId: string) {
@@ -621,58 +486,9 @@ export const FitnessService = {
             .eq('challenge_id', challengeId);
     },
 
-    async getActivityHeatmap(userId: string, days = 28) {
-        const startDate = new Date();
-        startDate.setDate(startDate.getDate() - days + 1);
-        startDate.setHours(0, 0, 0, 0);
-        const startIso = startDate.toISOString();
-
-        try {
-            const [workouts, nutrition, metrics] = await Promise.all([
-                supabase.from('workout_sessions').select('started_at').eq('user_id', userId).gte('started_at', startIso),
-                supabase.from('nutrition_logs').select('logged_at').eq('user_id', userId).gte('logged_at', startIso),
-                supabase.from('daily_metrics').select('log_date, water_intake').eq('user_id', userId).gte('log_date', localDateKey(startDate))
-            ]);
-
-            const heatmap: Record<string, { workouts: boolean; nutrition: boolean; water: boolean }> = {};
-
-            // Initialize heatmap with empty days
-            for (let i = 0; i < days; i++) {
-                const date = new Date(startDate);
-                date.setDate(date.getDate() + i);
-                const dateKey = localDateKey(date);
-                heatmap[dateKey] = { workouts: false, nutrition: false, water: false };
-            }
-
-            workouts.data?.forEach((w: any) => {
-                if (w.started_at) {
-                    const day = localDateKey(w.started_at);
-                    if (heatmap[day]) heatmap[day].workouts = true;
-                }
-            });
-
-            nutrition.data?.forEach((n: any) => {
-                if (n.logged_at) {
-                    const day = localDateKey(n.logged_at);
-                    if (heatmap[day]) heatmap[day].nutrition = true;
-                }
-            });
-
-            metrics.data?.forEach((m: any) => {
-                const day = m.log_date;
-                if (heatmap[day] && m.water_intake > 0) heatmap[day].water = true;
-            });
-
-            return {
-                data: Object.entries(heatmap).map(([date, activity]) => ({
-                    date,
-                    ...activity,
-                    score: (activity.workouts ? 1 : 0) + (activity.nutrition ? 1 : 0) + (activity.water ? 1 : 0)
-                })).sort((a, b) => a.date.localeCompare(b.date)),
-                error: null
-            };
-        } catch (err) {
-            return { data: null, error: err };
-        }
-    }
+    async getActivityHeatmap(today = localDateKey()) {
+        return supabase.rpc('my_tracking_days', {
+            p_today: today, p_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        });
+    },
 };

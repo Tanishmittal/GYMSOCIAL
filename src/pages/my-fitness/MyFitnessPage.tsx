@@ -1,3 +1,6 @@
+import { useAuth } from '@/services/auth-context';
+import { goalPercent, trackingStreak, PlannedWorkout } from '@/utils/fitness-progress';
+import { useRouter } from 'expo-router';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -47,6 +50,11 @@ const BentoBox = ({ children, style, title, action }: BentoBoxProps) => {
 };
 
 export function MyFitnessPage() {
+    const { user } = useAuth();
+    return <FitnessDashboard key={user?.id ?? 'guest'} />;
+}
+
+function FitnessDashboard() {
     const insets = useSafeAreaInsets();
     const primaryColor = useThemeColor({}, 'primary');
     const secondaryText = useThemeColor({}, 'secondary');
@@ -58,10 +66,10 @@ export function MyFitnessPage() {
     const isDark = colorScheme === 'dark';
 
     const {
-        user,
+        user, loadError, revision, refreshActivity, confirmedWaterMl,
         nutritionStats,
         goals,
-        setGoals,
+        refreshGoals, goalsError, refreshNutrition, nutritionError, nutritionReady,
         calorieTarget,
         macroTargets,
         profile,
@@ -81,13 +89,9 @@ export function MyFitnessPage() {
 
     // Live streak calculated from heatmap
     const streak = useMemo(() => {
-        let count = 0;
-        const sorted = [...(heatmap || [])].sort((a, b) => b.date.localeCompare(a.date));
-        for (const d of sorted) {
-            if (d.score > 0) count++;
-            else break;
-        }
-        return count;
+        const latest = heatmap[heatmap.length - 1];
+        if (latest?.prior_streak != null) return latest.prior_streak + Number(latest.score > 0);
+        return trackingStreak([...heatmap].sort((a, b) => b.date.localeCompare(a.date)).map(day => day.score));
     }, [heatmap]);
 
     const briefing = useMemo(() => {
@@ -105,15 +109,17 @@ export function MyFitnessPage() {
         }
     }, [calorieTarget, nutritionStats, macroTargets, streak]);
 
+    const router = useRouter();
+    const [section, setSection] = React.useState('Today');
+    const [sessionId, setSessionId] = React.useState<string>();
     const [routineBuilderVisible, setRoutineBuilderVisible] = React.useState(false);
     const [exerciseLibraryVisible, setExerciseLibraryVisible] = React.useState(false);
-    const [logWorkoutModalVisible, setLogWorkoutModalVisible] = React.useState(false);
     const [workoutHistoryModalVisible, setWorkoutHistoryModalVisible] = React.useState(false);
     const [addMealModalVisible, setAddMealModalVisible] = React.useState(false);
     const [selectSplitModalVisible, setSelectSplitModalVisible] = React.useState(false);
     const [weeklySplitVersion, setWeeklySplitVersion] = React.useState(0);
     const [selectedDetailExerciseName, setSelectedDetailExerciseName] = React.useState<string | null>(null);
-    const [prefilledWorkout, setPrefilledWorkout] = React.useState<{ title: string; exercises: string[] } | null>(null);
+    const [prefilledWorkout, setPrefilledWorkout] = React.useState<PlannedWorkout | null | undefined>(undefined);
 
     const [goalTab, setGoalTab] = React.useState<'active' | 'completed'>('active');
 
@@ -121,6 +127,20 @@ export function MyFitnessPage() {
     const completedGoals = React.useMemo(() => (goals || []).filter((g: any) => g.is_completed), [goals]);
     const displayedGoals = goalTab === 'active' ? activeGoals : completedGoals;
 
+    if (!loading && !user) return (
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: bgColor }}>
+            <ThemedText type="link" accessibilityRole="button" onPress={() => router.replace('/(auth)/login')}>
+                Sign in to view MyFitness
+            </ThemedText>
+        </View>
+    );
+
+    if (loadError && !profile) return (
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: bgColor }}>
+            <ThemedText>Could not load your fitness profile.</ThemedText>
+            <ThemedText type="link" accessibilityRole="button" onPress={loadDashboardData}>Try again</ThemedText>
+        </View>
+    );
     if (isProfileComplete === null || (loading && !profile)) {
         return (
             <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: bgColor }}>
@@ -150,37 +170,60 @@ export function MyFitnessPage() {
                     <View style={styles.header}>
                         <View style={{ flex: 1 }}>
                             <ThemedText type="title" style={styles.headerTitle}>MyFitness</ThemedText>
-                            <ThemedText style={{ color: secondaryText }}>Athlete Command Center</ThemedText>
+                            <ThemedText style={{ color: secondaryText }}>Daily overview</ThemedText>
                         </View>
-                        <View style={[styles.streakBadge, { backgroundColor: isDark ? '#261F12' : '#FEF3F2', borderColor: '#F0443840' }]}>
+                        {heatmap.length > 0 && <View style={[styles.streakBadge, { backgroundColor: isDark ? '#261F12' : '#FEF3F2', borderColor: '#F0443840' }]}>
                             <IconSymbol name="flame.fill" size={14} color="#F04438" />
-                            <ThemedText style={styles.streakText}>{streak} Day Streak</ThemedText>
-                        </View>
+                            <ThemedText style={styles.streakText}>{streak}-day tracking streak</ThemedText>
+                        </View>}
                     </View>
 
                     {/* 1. ATHLETE HERO CARD (Weight, Height, Age, BMI + Calories, Macros & Water) */}
-                    <VitalSignCard
+                    <View style={{ flexDirection: 'row', marginBottom: 16, borderRadius: 15, padding: 4, backgroundColor: borderColor }}>
+                        {['Today', 'Training', 'Progress'].map(label => (
+                            <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: section === label }}
+                                onPress={() => setSection(label)}
+                                style={{ flex: 1, paddingVertical: 11, alignItems: 'center', borderRadius: 12,
+                                    backgroundColor: section === label ? textColor : 'transparent' }}>
+                                <ThemedText style={{ fontWeight: '700', color: section === label ? bgColor : textColor }}>{label}</ThemedText>
+                            </Pressable>
+                        ))}
+                    </View>
+                    {loadError && (
+                        <Pressable accessibilityRole="button" onPress={loadDashboardData} style={{ minHeight: 44, justifyContent: 'center' }}>
+                            <ThemedText type="link">Could not refresh. Retry</ThemedText>
+                        </Pressable>
+                    )}
+                    {section === 'Today' && nutritionError && (
+                        <Pressable accessibilityRole="button" onPress={refreshNutrition} style={{ paddingVertical: 12 }}>
+                            <ThemedText type="link">Nutrition unavailable. Retry</ThemedText>
+                        </Pressable>
+                    )}
+                    {section === 'Today' && <VitalSignCard
                         profile={profile}
-                        briefing={briefing}
+                        briefing={nutritionReady ? briefing : undefined}
+                        nutritionReady={nutritionReady}
                         nutritionStats={nutritionStats}
                         calorieTarget={calorieTarget}
                         macroTargets={macroTargets}
                         onAddWater={incrementWater}
                         onMinusWater={decrementWater}
                         onUpdate={loadDashboardData}
-                    />
+                    />}
 
                     {/* 2. ZERO-SCROLL 6 BUTTONS COMMAND GRID (3 in Row 1, 3 in Row 2) */}
+                    {section === 'Today' && <Pressable accessibilityRole="button" style={{ paddingVertical: 12 }}
+                        onPress={() => router.push('/log-nutrition')}>
+                        <ThemedText type="link">View daily nutrition</ThemedText>
+                    </Pressable>}
+                    {section !== 'Progress' && <>
                     <CommandBar
                         onNewMeal={() => setAddMealModalVisible(true)}
-                        onStartWorkout={() => {
-                            setPrefilledWorkout(null);
-                            setLogWorkoutModalVisible(true);
-                        }}
+                        onStartWorkout={() => setPrefilledWorkout(null)}
                         onCreateRoutine={() => setRoutineBuilderVisible(true)}
                         onExerciseLibrary={() => setExerciseLibraryVisible(true)}
                         onCreateGoal={() => setNewGoalModalVisible(true)}
-                        onHistory={() => setWorkoutHistoryModalVisible(true)}
+                        onHistory={() => { setSessionId(undefined); setWorkoutHistoryModalVisible(true); }}
                     />
 
                     {/* 3. active routine (7-Day Zero-Scroll Routine & 1-Tap Log) */}
@@ -202,6 +245,7 @@ export function MyFitnessPage() {
                                     style={styles.changeSplitBtn}
                                     onPress={() => setSelectSplitModalVisible(true)}
                                     activeOpacity={0.7}
+                                    hitSlop={8}
                                 >
                                     <IconSymbol name="sparkles" size={13} color={primaryColor} />
                                     <ThemedText style={[styles.changeSplitBtnText, { color: primaryColor }]}>Manage</ThemedText>
@@ -212,16 +256,15 @@ export function MyFitnessPage() {
                         <WeeklySplit
                             key={`weekly-split-${weeklySplitVersion}`}
                             userId={user?.id}
-                            onLogWorkoutDay={(data) => {
-                                setPrefilledWorkout(data);
-                                setLogWorkoutModalVisible(true);
-                            }}
+                            onLogWorkoutDay={setPrefilledWorkout}
                             onSelectExerciseDetail={(exName) => {
                                 setSelectedDetailExerciseName(exName);
                             }}
                         />
                     </BentoBox>
 
+                    </>}
+                    {section === 'Progress' && <>
                     {/* 4. GOALS */}
                     <BentoBox
                         title="GOALS"
@@ -259,13 +302,17 @@ export function MyFitnessPage() {
                                         </ThemedText>
                                     </TouchableOpacity>
                                 </View>
-                                <TouchableOpacity style={styles.addGoalBtn} onPress={() => setNewGoalModalVisible(true)}>
+                                <TouchableOpacity style={styles.addGoalBtn} onPress={() => setNewGoalModalVisible(true)} hitSlop={10}>
                                     <IconSymbol name="plus.circle.fill" size={20} color={primaryColor} />
                                 </TouchableOpacity>
                             </View>
                         }
                     >
-                        {displayedGoals.length === 0 ? (
+                        {goalsError ? (
+                            <Pressable accessibilityRole="button" onPress={refreshGoals} style={{ paddingVertical: 12 }}>
+                                <ThemedText type="link">Goals unavailable. Retry</ThemedText>
+                            </Pressable>
+                        ) : displayedGoals.length === 0 ? (
                             <View style={styles.emptyGoalBox}>
                                 <ThemedText style={[styles.emptyGoalText, { color: secondaryText }]}>
                                     {goalTab === 'active'
@@ -288,9 +335,8 @@ export function MyFitnessPage() {
                         ) : (
                             <View style={{ gap: 10 }}>
                                 {displayedGoals.map((goal: any) => {
-                                    const rawPercent = Math.round((goal.current_value / (goal.target_value || 1)) * 100);
-                                    const percent = isNaN(rawPercent) ? 0 : rawPercent;
-                                    const isCompleted = goal.is_completed || percent >= 100;
+                                    const percent = goalPercent(Number(goal.start_value || 0), Number(goal.current_value), Number(goal.target_value));
+                                    const isCompleted = goal.is_completed;
                                     return (
                                         <View key={goal.id} style={{ flexDirection: 'row', alignItems: 'center' }}>
                                             <Pressable
@@ -308,6 +354,9 @@ export function MyFitnessPage() {
                                                         {isCompleted ? '✓ Done' : `${percent}%`}
                                                     </ThemedText>
                                                 </View>
+                                                <ThemedText style={{ color: secondaryText, fontSize: 13 }}>
+                                                    {Number(Number(goal.current_value).toFixed(2))} / {goal.target_value} {goal.unit}
+                                                </ThemedText>
                                                 <View style={styles.goalProgressBase}>
                                                     <View style={[styles.goalProgressFill, { width: `${Math.min(100, Math.max(0, percent))}%`, backgroundColor: isCompleted ? '#12B76A' : primaryColor }]} />
                                                 </View>
@@ -325,13 +374,11 @@ export function MyFitnessPage() {
                                                                 style: "destructive",
                                                                 onPress: async () => {
                                                                     if (!goal?.id) return;
-                                                                    // Optimistic UI update
-                                                                    setGoals((prev: any[]) => prev.filter((g: any) => g.id !== goal.id));
                                                                     const { error } = await FitnessService.deleteGoal(goal.id);
                                                                     if (error) {
                                                                         Alert.alert("Error", error.message || "Failed to delete goal.");
-                                                                        loadDashboardData();
                                                                     }
+                                                                    void refreshGoals();
                                                                 }
                                                             }
                                                         ]
@@ -360,15 +407,20 @@ export function MyFitnessPage() {
                     </BentoBox>
 
 
+                    </>}
                     {/* 6. ACTIVITY LOG FEED WIDGET (Includes Lean 1-Row Consistency Matrix under 'All') */}
-                    <ActivityLogWidget
+                    {section !== 'Training' && <ActivityLogWidget
+                        showConsistency={section === 'Progress'}
                         userId={user?.id}
                         heatmap={heatmap}
-                        onSelectWorkoutHistory={() => setWorkoutHistoryModalVisible(true)}
-                    />
+                        calorieTarget={calorieTarget}
+                        revision={String(revision)}
+                        waterMl={confirmedWaterMl}
+                        onSelectWorkoutHistory={(id) => { setSessionId(id); setWorkoutHistoryModalVisible(true); }}
+                    />}
                 </ScrollView>
 
-                <WorkoutHistoryModal
+                <WorkoutHistoryModal key={sessionId || "all"} sessionId={sessionId}
                     visible={workoutHistoryModalVisible}
                     onClose={() => setWorkoutHistoryModalVisible(false)}
                     userId={user?.id || ''}
@@ -378,15 +430,15 @@ export function MyFitnessPage() {
                     visible={updateModalVisible}
                     goal={selectedGoal}
                     onClose={() => setUpdateModalVisible(false)}
-                    onUpdate={loadDashboardData}
+                    onUpdate={refreshGoals}
                 />
 
-                <RoutineBuilder
-                    visible={routineBuilderVisible}
+                {routineBuilderVisible && <RoutineBuilder
+                    visible
                     onClose={() => setRoutineBuilderVisible(false)}
                     userId={user?.id || ''}
-                    onSuccess={loadDashboardData}
-                />
+                    onSuccess={() => { setWeeklySplitVersion(v => v + 1); }}
+                />}
 
                 <SelectSplitModal
                     visible={selectSplitModalVisible}
@@ -423,24 +475,21 @@ export function MyFitnessPage() {
                     onClose={() => setNewGoalModalVisible(false)}
                     onCreated={() => {
                         setGoalTab('active');
-                        loadDashboardData();
+                        void refreshGoals();
                     }}
                 />
 
-                <LogWorkoutModal
-                    visible={logWorkoutModalVisible}
+                {prefilledWorkout !== undefined && <LogWorkoutModal
+                    visible
                     initialWorkout={prefilledWorkout}
-                    onClose={() => {
-                        setLogWorkoutModalVisible(false);
-                        setPrefilledWorkout(null);
-                    }}
-                    onSaved={loadDashboardData}
-                />
+                    onClose={() => setPrefilledWorkout(undefined)}
+                    onSaved={() => { void refreshActivity(); void refreshGoals(); }}
+                />}
 
                 <AddMealModal
                     visible={addMealModalVisible}
                     onClose={() => setAddMealModalVisible(false)}
-                    onSuccess={loadDashboardData}
+                    onSuccess={() => { void refreshActivity(); void refreshNutrition(); }}
                 />
             </View>
         </AppShell>

@@ -8,6 +8,7 @@ import { AppShell } from '@/layouts/AppShell';
 import { getAppShareUrl } from '@/utils/share';
 import { ProfileInfo } from '@/widgets/profile/profile-info';
 import { PostGrid } from '@/widgets/shared/post-grid';
+import { useUserSafety } from '@/widgets/shared/user-safety';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import {
@@ -53,6 +54,7 @@ export function ProfilePage({ targetUserId, isTabMode = !targetUserId }: Profile
         handleFollow,
         handleMessage,
     } = useProfilePage(targetUserId);
+    const safety = useUserSafety(user?.id, effectiveUserId, profile?.name || 'User');
 
     const textColor = useThemeColor({}, 'text');
     const secondaryText = useThemeColor({}, 'secondary');
@@ -215,6 +217,7 @@ export function ProfilePage({ targetUserId, isTabMode = !targetUserId }: Profile
                     </View>
 
                     <View style={styles.headerActions}>
+                        {safety.menu}
                         <TouchableOpacity
                             style={[
                                 styles.headerCircleBtn,
@@ -295,20 +298,19 @@ export function ProfilePage({ targetUserId, isTabMode = !targetUserId }: Profile
                         />
                     }
                 >
-                    <ProfileInfo
-                        user={profile}
-                        isOwner={isOwner}
-                        isFollowing={isFollowing}
-                        onEditProfile={() => router.push('/edit-profile')}
-                        onFollow={handleFollow}
-                        onMessage={handleMessage}
-                    />
-
-                    <PostGrid
-                        userId={effectiveUserId}
-                        showPRsTab={true}
-                        isOwner={isOwner}
-                    />
+                    {safety.notice ?? (
+                        <>
+                            <ProfileInfo
+                                user={profile}
+                                isOwner={isOwner}
+                                isFollowing={isFollowing}
+                                onEditProfile={() => router.push('/edit-profile')}
+                                onFollow={handleFollow}
+                                onMessage={handleMessage}
+                            />
+                            <PostGrid userId={effectiveUserId} showPRsTab={true} isOwner={isOwner} />
+                        </>
+                    )}
                 </ScrollView>
             </View>
         </AppShell>

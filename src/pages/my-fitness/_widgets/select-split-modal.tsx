@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-export const ACTIVE_SPLIT_STORAGE_KEY = '@gymsocial_active_split_routine';
+import { splitKey } from '@/utils/fitness-progress';
 
 interface SelectSplitModalProps {
     visible: boolean;
@@ -42,6 +42,8 @@ export function SelectSplitModal({
     const colorScheme = useColorScheme();
     const isDark = colorScheme === 'dark';
 
+    const [failed, setFailed] = useState(false);
+    const [retry, setRetry] = useState(0);
     const [routines, setRoutines] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [activeRoutineId, setActiveRoutineId] = useState<string | null>('template-classic-7day');
@@ -51,20 +53,22 @@ export function SelectSplitModal({
         let active = true;
         const loadRoutinesAndActiveId = async () => {
             try {
-                const savedActiveId = await AsyncStorage.getItem(ACTIVE_SPLIT_STORAGE_KEY);
+                const savedActiveId = await AsyncStorage.getItem(splitKey(userId || ''));
                 if (!active) return;
                 setActiveRoutineId(savedActiveId || 'template-classic-7day');
                 if (userId) {
-                    const { data } = await FitnessTrackingService.getUserRoutines(userId);
+                    const { data, error } = await FitnessTrackingService.getUserRoutines(userId);
+                    if (error || !data) throw error;
                     if (active && data) setRoutines(data);
                 }
-            } catch (e) {
-                console.error('Failed to load routines:', e);
+            } catch {
+                if (active) { setFailed(true); setRoutines([]); setActiveRoutineId(null); }
             } finally {
                 if (active) setLoading(false);
             }
         };
         const pendingLoad = setTimeout(() => {
+            setFailed(false);
             setLoading(true);
             void loadRoutinesAndActiveId();
         }, 0);
@@ -72,11 +76,11 @@ export function SelectSplitModal({
             active = false;
             clearTimeout(pendingLoad);
         };
-    }, [visible, userId]);
+    }, [visible, userId, retry]);
 
     const handleApplySplit = async (routine: any) => {
         try {
-            await AsyncStorage.setItem(ACTIVE_SPLIT_STORAGE_KEY, routine.id);
+            await AsyncStorage.setItem(splitKey(userId || ''), routine.id);
             setActiveRoutineId(routine.id);
             onSelectRoutine(routine);
             Alert.alert('Active Routine Updated', `"${routine.name}" is now your active weekly training routine!`);
@@ -131,7 +135,7 @@ export function SelectSplitModal({
                         ]}
                         onPress={() => handleApplySplit(item)}
                     >
-                        <ThemedText style={[styles.applyBtnText, { color: isCurrentActive ? primaryColor : '#FFF' }]}>
+                        <ThemedText style={[styles.applyBtnText, { color: isCurrentActive ? primaryColor : (isDark ? '#000000' : '#FFFFFF') }]}>
                             {isCurrentActive ? 'Active' : 'Apply'}
                         </ThemedText>
                     </Pressable>
@@ -187,6 +191,9 @@ export function SelectSplitModal({
                     </View>
                 ) : (
                     <ScrollView style={styles.content} contentContainerStyle={{ gap: 18, paddingBottom: insets.bottom + 30 }}>
+                        {failed && <Pressable onPress={() => setRetry(n => n + 1)} style={{ paddingVertical: 16 }}>
+                            <ThemedText type="link">Saved routines unavailable. Retry</ThemedText>
+                        </Pressable>}
                         {/* Section 1: User Custom Routines */}
                         {routines.length > 0 && (
                             <View style={styles.section}>

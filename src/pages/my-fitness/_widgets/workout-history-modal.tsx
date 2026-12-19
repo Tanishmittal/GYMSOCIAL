@@ -1,3 +1,4 @@
+import { durationLabel } from '@/utils/fitness-progress';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
@@ -19,9 +20,10 @@ interface WorkoutHistoryModalProps {
     visible: boolean;
     onClose: () => void;
     userId: string;
+    sessionId?: string;
 }
 
-export function WorkoutHistoryModal({ visible, onClose, userId }: WorkoutHistoryModalProps) {
+export function WorkoutHistoryModal({ visible, onClose, userId, sessionId }: WorkoutHistoryModalProps) {
     const cardColor = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const primaryColor = useThemeColor({}, 'primary');
@@ -39,17 +41,19 @@ export function WorkoutHistoryModal({ visible, onClose, userId }: WorkoutHistory
         if (!userId) return;
         setLoading(true);
         try {
-            const { data } = await FitnessService.getHistory(userId, 20);
+            const { data, error } = await FitnessService.getHistory(userId, 50, sessionId);
+            if (error) throw error;
             if (data) {
                 setHistory(data);
             }
         } catch (e) {
+            setHistory([]);
             console.error('Failed to load workout history:', e);
         } finally {
             setLoading(false);
             setRefreshing(false);
         }
-    }, [userId]);
+    }, [userId, sessionId]);
 
     useEffect(() => {
         if (!visible || !userId) return;
@@ -77,7 +81,7 @@ export function WorkoutHistoryModal({ visible, onClose, userId }: WorkoutHistory
                 {/* Header */}
                 <View style={styles.sheetHeader}>
                     <View>
-                        <ThemedText style={styles.sheetTitle}>Workout History</ThemedText>
+                        <ThemedText style={styles.sheetTitle}>{sessionId ? 'Workout details' : 'Recent workouts'}</ThemedText>
                         <ThemedText style={{ color: secondaryText, fontSize: 12, marginTop: 2 }}>
                             Past completed sessions & personal records
                         </ThemedText>
@@ -109,8 +113,9 @@ export function WorkoutHistoryModal({ visible, onClose, userId }: WorkoutHistory
                         }
                     >
                         {history.map((session) => {
-                            const dateStr = session.started_at
-                                ? new Date(session.started_at).toLocaleDateString(undefined, {
+                            const finished = session.ended_at || session.started_at || session.created_at;
+                            const dateStr = finished
+                                ? new Date(finished).toLocaleDateString(undefined, {
                                       weekday: 'short',
                                       month: 'short',
                                       day: 'numeric',
@@ -127,7 +132,7 @@ export function WorkoutHistoryModal({ visible, onClose, userId }: WorkoutHistory
                                         <View style={{ flex: 1 }}>
                                             <ThemedText style={styles.workoutTitle}>{session.title || 'Workout'}</ThemedText>
                                             <ThemedText style={{ color: secondaryText, fontSize: 12, marginTop: 2 }}>
-                                                {dateStr} • {session.duration || '45 min'}
+                                                {dateStr} • {durationLabel(session.duration)}
                                             </ThemedText>
                                         </View>
                                         <View
@@ -201,7 +206,7 @@ export function WorkoutHistoryModal({ visible, onClose, userId }: WorkoutHistory
                                                                         { color: s.is_pr ? '#DC6803' : textColor },
                                                                     ]}
                                                                 >
-                                                                    {s.weight ? `${s.weight}kg × ` : ''}
+                                                                    {s.weight ? `${Number(Number(s.weight).toFixed(2))}kg × ` : ''}
                                                                     {s.reps}r
                                                                 </ThemedText>
                                                             </View>

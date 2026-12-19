@@ -1,3 +1,4 @@
+import { NUTRITION_DEFAULTS } from '@/constants/config';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
@@ -12,13 +13,13 @@ interface WaterTrackerProps {
     goalMl?: number;
 }
 
-export function WaterTracker({ waterMl, onAdjust, goalMl = 3000 }: WaterTrackerProps) {
+export function WaterTracker({ waterMl, onAdjust, goalMl = NUTRITION_DEFAULTS.waterGoalMl }: WaterTrackerProps) {
     const colorScheme = useColorScheme();
     const isDark = colorScheme === 'dark';
 
     const currentMl = Math.max(0, waterMl);
-    const safeGoal = Math.max(1000, goalMl || 3000);
-    const progress = Math.min(Math.max(currentMl / safeGoal, 0.08), 1); // min 8% for visual liquid
+    const safeGoal = Math.max(1000, goalMl || NUTRITION_DEFAULTS.waterGoalMl);
+    const progress = Math.min(Math.max(currentMl / safeGoal, 0), 1);
 
     // Animation Values
     const liquidHeight = useSharedValue(0);

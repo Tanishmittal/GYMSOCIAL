@@ -2,8 +2,9 @@ import { IconSymbol, IconSymbolName } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { FitnessService } from '@/services/fitness.service';
+import { Exercise, FitnessTrackingService } from '@/services/fitness-tracking.service';
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, TextInput, TouchableOpacity, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, TouchableOpacity, useColorScheme, View } from 'react-native';
 
 interface NewGoalModalProps {
     visible: boolean;
@@ -22,9 +23,18 @@ const GOAL_TYPES: { id: string; label: string; icon: IconSymbolName }[] = [
 export function NewGoalModal({ visible, userId, onClose, onCreated }: NewGoalModalProps) {
     const [title, setTitle] = useState('');
     const [type, setType] = useState('strength');
+    const [catalog, setCatalog] = useState<Exercise[]>([]);
     const [exercise, setExercise] = useState('');
     const [start, setStart] = useState('');
     const [target, setTarget] = useState('');
+    const query = exercise.trim().toLowerCase();
+    React.useEffect(() => {
+        if (visible && type === 'strength' && !catalog.length) {
+            void FitnessTrackingService.getExercises().then(({ data }) => setCatalog(data));
+        }
+    }, [visible, type, catalog.length]);
+    const matches = query ? catalog.filter(item => item.name.toLowerCase().includes(query)) : [];
+    const linked = matches.find(item => item.name.toLowerCase() === query);
     const [unit, setUnit] = useState('kg');
     const [loading, setLoading] = useState(false);
 
@@ -56,28 +66,41 @@ export function NewGoalModal({ visible, userId, onClose, onCreated }: NewGoalMod
             Alert.alert('Missing Title', 'Please enter a title for your goal.');
             return;
         }
-        const parsedTarget = parseFloat(target);
-        if (isNaN(parsedTarget)) {
+        const parsedTarget = Number(target);
+        if (!target.trim() || !Number.isFinite(parsedTarget) || parsedTarget < 0) {
             Alert.alert('Invalid Target', 'Please enter a valid target number.');
             return;
         }
+        if ((type === 'weight' || type === 'bodyfat') && !start.trim()) {
+            Alert.alert('Missing Start Value', 'Please enter your current starting value.');
+            return;
+        }
+        const parsedStart = start.trim() ? Number(start) : 0;
+        if (!Number.isFinite(parsedStart) || parsedStart < 0) {
+            Alert.alert('Invalid Start Value', 'Please enter a valid starting number.');
+            return;
+        }
 
+        if (parsedStart === parsedTarget) {
+            Alert.alert('Check target', 'Choose a target different from your starting value.');
+            return;
+        }
+        if (type === 'strength' && exercise.trim() &&
+            (parsedTarget < parsedStart || !['kg', 'lb', 'lbs'].includes(unit.trim().toLowerCase()))) {
+            Alert.alert('Check linked goal', 'Auto-sync requires a higher target in kg or lbs. Clear the exercise name to track manually.');
+            return;
+        }
         setLoading(true);
-
-        const startVal = parseFloat(start) || 0;
-        // Direction check: e.g. weight loss target < start value
-        const isDecreasingGoal = parsedTarget < startVal;
-        const isCompleted = isDecreasingGoal ? startVal <= parsedTarget : startVal >= parsedTarget;
-
         const goalData = {
             title: title.trim(),
             goal_type: type,
+            exercise_id: type === 'strength' && linked && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(linked.id) ? linked.id : null,
             exercise_name: type === 'strength' ? (exercise.trim() || null) : null,
-            start_value: startVal,
+            start_value: parsedStart,
             target_value: parsedTarget,
             unit: unit.trim() || 'kg',
-            current_value: startVal,
-            is_completed: isCompleted
+            current_value: parsedStart,
+            is_completed: false
         };
 
         const { error } = await FitnessService.createGoal(userId, goalData);
@@ -99,6 +122,10 @@ export function NewGoalModal({ visible, userId, onClose, onCreated }: NewGoalMod
             animationType="slide"
             onRequestClose={handleClose}
         >
+            <KeyboardAvoidingView
+                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                style={{ flex: 1 }}
+            >
             <Pressable style={styles.overlay} onPress={handleClose}>
                 <Pressable style={[styles.content, { backgroundColor: cardBg, borderColor: border }]} onPress={(e) => e.stopPropagation()}>
                     <View style={styles.header}>
@@ -108,7 +135,7 @@ export function NewGoalModal({ visible, userId, onClose, onCreated }: NewGoalMod
                         </TouchableOpacity>
                     </View>
 
-                    <ScrollView showsVerticalScrollIndicator={false}>
+                    <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                         <ThemedText style={styles.label}>Goal Type</ThemedText>
                         <View style={styles.typeGrid}>
                             {GOAL_TYPES.map((t) => (
@@ -148,16 +175,22 @@ export function NewGoalModal({ visible, userId, onClose, onCreated }: NewGoalMod
                             placeholderTextColor={secondaryColor}
                         />
 
+                        {type !== 'strength' && <ThemedText style={{ color: secondaryColor }}>Update progress manually in Goals.</ThemedText>}
                         {type === 'strength' && (
                             <>
-                                <ThemedText style={styles.label}>Link to Exercise (Auto-sync)</ThemedText>
+                                <ThemedText style={styles.label}>Link exercise for auto-sync, or leave blank for manual updates</ThemedText>
                                 <TextInput
                                     style={[styles.input, { color: textColor, borderColor: border }]}
                                     value={exercise}
                                     onChangeText={setExercise}
-                                    placeholder="Exact exercise name (e.g. Bench Press)"
+                                    placeholder="Search exercises or enter a custom name"
                                     placeholderTextColor={secondaryColor}
                                 />
+                                {!linked && matches.slice(0, 5).map(item => (
+                                    <Pressable key={item.id} onPress={() => setExercise(item.name)} style={{ paddingVertical: 12 }}>
+                                        <ThemedText type="link">{item.name}</ThemedText>
+                                    </Pressable>
+                                ))}
                             </>
                         )}
 
@@ -211,6 +244,7 @@ export function NewGoalModal({ visible, userId, onClose, onCreated }: NewGoalMod
                     </ScrollView>
                 </Pressable>
             </Pressable>
+            </KeyboardAvoidingView>
         </Modal>
     );
 }

@@ -70,7 +70,55 @@ export function normalizeExerciseCategory(category?: string, targetMuscle?: stri
     return category && category !== 'Full Body' ? category : 'Other';
 }
 
+function normalizeExercise(item: Exercise): Exercise {
+    return {
+        ...item,
+        category: normalizeExerciseCategory(item.category, item.target_muscle, item.body_part, item.muscles_worked),
+        equipment: item.equipment || item.equipment_type,
+        media_url: item.media_url || item.gif_url,
+        muscles_worked: item.muscles_worked || (item.target_muscle ? [item.target_muscle] : []),
+    };
+}
+
+function localExercises(): Exercise[] {
+    return (exerciseCatalog as any[]).map((ex) => ({
+        id: ex.id,
+        external_id: ex.externalId,
+        name: ex.name,
+        category: normalizeExerciseCategory(ex.category, ex.targetMuscle, ex.bodyPart, ex.musclesWorked),
+        body_part: ex.bodyPart,
+        target_muscle: ex.targetMuscle,
+        equipment: ex.equipment,
+        equipment_type: ex.equipmentType,
+        media_url: ex.mediaUrl,
+        gif_url: ex.gifUrl,
+        muscles_worked: ex.musclesWorked,
+        secondary_muscles: ex.secondaryMuscles,
+        instructions: ex.instructions,
+        images: ex.images,
+        level: ex.level,
+    }));
+}
+
 export const FitnessTrackingService = {
+    async getExerciseByName(name: string): Promise<Exercise | undefined> {
+        const key = name.trim().toLowerCase();
+        if (!key) return undefined;
+        try {
+            const pattern = key.replace(/[\\%_]/g, '\\$&');
+            const { data } = await supabase.from('exercises').select('*').ilike('name', pattern).limit(1);
+            if (data?.[0]) return normalizeExercise(data[0]);
+        } catch {
+            // Offline or no exact database match: use the bundled catalog.
+        }
+        const local = localExercises();
+        return local.find(item => item.name.toLowerCase() === key) ?? local.find(item => {
+            const candidate = item.name.toLowerCase();
+            return key.includes(candidate) || candidate.includes(key);
+        });
+    },
+
+
     /**
      * Fetch the complete exercise library with local fallback
      */
@@ -84,13 +132,7 @@ export const FitnessTrackingService = {
 
             if (data && data.length > 0) {
                 return {
-                    data: data.map((item: any) => ({
-                        ...item,
-                        category: normalizeExerciseCategory(item.category, item.target_muscle, item.body_part, item.muscles_worked),
-                        equipment: item.equipment || item.equipment_type,
-                        media_url: item.media_url || item.gif_url,
-                        muscles_worked: item.muscles_worked || (item.target_muscle ? [item.target_muscle] : []),
-                    })),
+                    data: data.map(normalizeExercise),
                     error: null,
                 };
             }
@@ -103,23 +145,7 @@ export const FitnessTrackingService = {
         }
 
         // Fallback to rich embedded catalog
-        let fallbackList: Exercise[] = (exerciseCatalog as any[]).map((ex) => ({
-            id: ex.id,
-            external_id: ex.externalId,
-            name: ex.name,
-            category: normalizeExerciseCategory(ex.category, ex.targetMuscle, ex.bodyPart, ex.musclesWorked),
-            body_part: ex.bodyPart,
-            target_muscle: ex.targetMuscle,
-            equipment: ex.equipment,
-            equipment_type: ex.equipmentType,
-            media_url: ex.mediaUrl,
-            gif_url: ex.gifUrl,
-            muscles_worked: ex.musclesWorked,
-            secondary_muscles: ex.secondaryMuscles,
-            instructions: ex.instructions,
-            images: ex.images,
-            level: ex.level,
-        }));
+        let fallbackList = localExercises();
 
         if (category && category !== 'All') {
             fallbackList = fallbackList.filter((ex) => ex.category?.toLowerCase() === category.toLowerCase());
@@ -285,6 +311,15 @@ export const FitnessTrackingService = {
         }
 
         return { session, error: null };
+    },
+
+    async savePrivatePlan(planId: string, name: string, structure: unknown, rows: unknown[]) {
+        return await supabase.rpc('save_private_plan', {
+            p_id: planId,
+            p_name: name,
+            p_structure: structure,
+            p_rows: rows,
+        });
     },
 };
 

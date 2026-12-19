@@ -1,12 +1,13 @@
+import { NUTRITION_DEFAULTS } from '@/constants/config';
+import { parseFitnessBasics } from '../fitness-basics';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { FitnessService } from '@/services/fitness.service';
 import { ProfileService } from '@/services/profile.service';
 import React, { useState } from 'react';
 import {
-    ActivityIndicator,
+    ActivityIndicator, Alert,
     KeyboardAvoidingView,
     Modal,
     Platform,
@@ -20,6 +21,7 @@ import {
 
 interface VitalSignCardProps {
     profile: any;
+    nutritionReady?: boolean;
     briefing?: string;
     nutritionStats?: {
         calories: number;
@@ -41,6 +43,7 @@ interface VitalSignCardProps {
 
 export function VitalSignCard({
     profile,
+    nutritionReady = true,
     briefing,
     nutritionStats,
     calorieTarget = 2400,
@@ -59,6 +62,7 @@ export function VitalSignCard({
     const colorScheme = useColorScheme();
     const isDark = colorScheme === 'dark';
 
+    const [weightOnly, setWeightOnly] = useState(false);
     const [modalVisible, setModalVisible] = useState(false);
     const [saving, setSaving] = useState(false);
 
@@ -69,19 +73,6 @@ export function VitalSignCard({
     const [gender, setGender] = useState<'male' | 'female'>('male');
     const [activityLevel, setActivityLevel] = useState<string>('moderate');
     const [fitnessGoal, setFitnessGoal] = useState<string>('maintenance');
-
-    const [previousProfile, setPreviousProfile] = useState<typeof profile>(undefined);
-    if (previousProfile !== profile) {
-        setPreviousProfile(profile);
-        if (profile) {
-            setWeight(profile.weight ? String(profile.weight) : '');
-            setHeight(profile.height ? String(profile.height) : '');
-            setAge(profile.age ? String(profile.age) : '');
-            setGender(profile.gender || 'male');
-            setActivityLevel(profile.activityLevel || 'moderate');
-            setFitnessGoal(profile.fitnessGoal || 'maintenance');
-        }
-    }
 
     if (!profile) return null;
 
@@ -120,32 +111,29 @@ export function VitalSignCard({
 
     const waterLiters = nutritionStats?.water || 0;
     const waterMl = Math.round(waterLiters * 1000);
-    const waterGoalMl = 3000;
+    const waterGoalMl = NUTRITION_DEFAULTS.waterGoalMl;
     const waterPercent = Math.min(100, Math.round((waterMl / waterGoalMl) * 100));
 
     const handleSave = async () => {
         if (!profile?.id) return;
         setSaving(true);
         try {
-            const newWeight = parseFloat(weight);
-            const updates = {
-                weight: newWeight || profile.weight,
-                height: parseFloat(height) || profile.height,
-                age: parseInt(age) || profile.age,
-                gender,
-                activityLevel,
-                fitnessGoal,
-            };
-            const { error } = await ProfileService.updateProfile(profile.id, updates as any);
-            if (!error) {
-                if (newWeight && newWeight > 0) {
-                    await FitnessService.addBodyWeightLog(profile.id, newWeight);
-                }
-                setModalVisible(false);
-                if (onUpdate) onUpdate();
+            const basics = parseFitnessBasics(age, height, weight);
+            if (!basics.age || !basics.height || !basics.weight) {
+                Alert.alert('Check your details', 'Enter an age from 13 to 120 and positive height and weight.');
+                return;
             }
-        } catch (err) {
-            console.error('Error saving vitals:', err);
+            const { error } = await ProfileService.updateProfile(profile.id, {
+                ...(weightOnly ? { weight: basics.weight } : {
+                    ...basics, gender, activityLevel, fitnessGoal,
+                    weight: basics.weight === Number(profile.weight) ? undefined : basics.weight,
+                }),
+            } as any);
+            if (error) throw error;
+            setModalVisible(false);
+            onUpdate?.();
+        } catch {
+            Alert.alert('Could not update profile', 'Try again.');
         } finally {
             setSaving(false);
         }
@@ -185,7 +173,16 @@ export function VitalSignCard({
                     <TouchableOpacity
                         key={vital.label}
                         activeOpacity={vital.editable ? 0.6 : 1}
-                        onPress={vital.editable ? () => setModalVisible(true) : undefined}
+                        onPress={vital.editable ? () => {
+                            setWeightOnly(vital.label === 'WEIGHT');
+                            setWeight(String(profile.weight));
+                            setHeight(String(profile.height));
+                            setAge(String(profile.age));
+                            setGender(profile.gender || 'male');
+                            setActivityLevel(profile.activityLevel || 'moderate');
+                            setFitnessGoal(profile.fitnessGoal || 'maintenance');
+                            setModalVisible(true);
+                        } : undefined}
                         style={[
                             styles.vitalItem,
                             index < vitals.length - 1 && { borderRightWidth: 1, borderRightColor: borderColor }
@@ -212,7 +209,7 @@ export function VitalSignCard({
             <View style={[styles.sectionDivider, { backgroundColor: isDark ? '#262626' : '#EAECF0' }]} />
 
             {/* SECTION 2: Daily Fuel & Macros Bar */}
-            <View style={styles.fuelRow}>
+            {nutritionReady && <View style={styles.fuelRow}>
                 {/* Calories Block */}
                 <View style={styles.calorieBlock}>
                     <View style={styles.fuelHeaderRow}>
@@ -266,10 +263,9 @@ export function VitalSignCard({
                         <ThemedText style={[styles.macroTargetNum, { color: secondaryText }]} numberOfLines={1}>/{fatsTarget}g</ThemedText>
                     </View>
                 </View>
-            </View>
+            </View>}
 
-            {/* SUBTLE DIVIDER */}
-            <View style={[styles.sectionDivider, { backgroundColor: isDark ? '#262626' : '#EAECF0' }]} />
+            {nutritionReady &&             <View style={[styles.sectionDivider, { backgroundColor: isDark ? '#262626' : '#EAECF0' }]} />}
 
             {/* SECTION 3: Water Hydration Bar */}
             <View style={styles.waterContainer}>
@@ -343,9 +339,9 @@ export function VitalSignCard({
                         {/* Sheet Header */}
                         <View style={styles.sheetHeader}>
                             <View>
-                                <ThemedText style={styles.sheetTitle}>Edit Vitals</ThemedText>
+                                <ThemedText style={styles.sheetTitle}>{weightOnly ? 'Log Weight' : 'Edit Vitals'}</ThemedText>
                                 <ThemedText style={{ color: secondaryText, fontSize: 12, marginTop: 2 }}>
-                                    Keep your weight, height, and age up to date
+                                    {weightOnly ? 'Save today’s measurement, even if unchanged.' : 'Keep your weight, height, and age up to date'}
                                 </ThemedText>
                             </View>
                             <TouchableOpacity
@@ -376,6 +372,7 @@ export function VitalSignCard({
                                 </View>
                             </View>
 
+                            {!weightOnly && <>
                             {/* Height */}
                             <View style={styles.inputGroup}>
                                 <ThemedText style={styles.inputLabel}>HEIGHT</ThemedText>
@@ -487,6 +484,7 @@ export function VitalSignCard({
                                 </ScrollView>
                             </View>
 
+                            </>}
                             {/* Live BMI Preview Card */}
                             <View style={[styles.bmiPreviewCard, { backgroundColor: isDark ? '#1C1C1E' : '#F2F4F7' }]}>
                                 <ThemedText style={{ fontSize: 13, fontWeight: '700' }}>Calculated BMI</ThemedText>
@@ -506,7 +504,7 @@ export function VitalSignCard({
                                     <ActivityIndicator color={activeBtnTextColor} />
                                 ) : (
                                     <ThemedText style={[styles.saveBtnText, { color: activeBtnTextColor }]}>
-                                        Save Changes
+                                        {weightOnly ? 'Log Weight' : 'Save Changes'}
                                     </ThemedText>
                                 )}
                             </TouchableOpacity>

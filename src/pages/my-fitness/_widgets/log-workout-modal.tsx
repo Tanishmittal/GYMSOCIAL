@@ -1,9 +1,10 @@
-import exerciseCatalog from '@/constants/exercise-catalog.json';
+import type { PlannedWorkout } from '@/utils/fitness-progress';
+import { getExerciseMediaByName } from '../exercise-catalog-lookup';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { supabase } from '@/services/client';
-import { repeatedSets, useWorkoutSave } from '@/hooks/use-workout-save';
+import { useAuth } from '@/services/auth-context';
+import { durationOnlyTypes, repeatedSets, useWorkoutSave } from '@/hooks/use-workout-save';
 import { ExerciseMedia } from '@/components/ExerciseMedia';
 import React, { useState } from 'react';
 import {
@@ -21,38 +22,10 @@ import {
     View,
 } from 'react-native';
 
-function getExerciseGifByName(name: string): string | undefined {
-    if (!name) return undefined;
-    const clean = name.replace(/\s*\(\d+x[^)]+\)/gi, '').trim().toLowerCase();
-    let match = (exerciseCatalog as any[]).find((e) => {
-        const catalogName = (e.name || '').toLowerCase();
-        return catalogName === clean || clean.includes(catalogName) || catalogName.includes(clean);
-    });
-
-    if (!match) {
-        const tokens = clean.split(/\s+/).filter((t) => t.length > 2);
-        let bestScore = 0;
-        let bestMatch: any = null;
-        for (const e of (exerciseCatalog as any[])) {
-            const catalogName = (e.name || '').toLowerCase();
-            let score = 0;
-            for (const token of tokens) {
-                if (catalogName.includes(token)) score++;
-            }
-            if (score > bestScore) {
-                bestScore = score;
-                bestMatch = e;
-            }
-        }
-        if (bestScore >= Math.min(2, tokens.length)) {
-            match = bestMatch;
-        }
-    }
-
-    return match?.gifUrl || match?.mediaUrl || match?.gif_url || match?.media_url;
-}
-
 interface ExerciseItem {
+    extra?: { reps: string; weight: string }[];
+    target?: string;
+    exerciseId?: string;
     id: string;
     name: string;
     sets: string;
@@ -60,10 +33,7 @@ interface ExerciseItem {
     weight: string;
 }
 
-export interface InitialWorkoutData {
-    title?: string;
-    exercises?: string[];
-}
+export type InitialWorkoutData = PlannedWorkout;
 
 interface LogWorkoutModalProps {
     visible: boolean;
@@ -75,12 +45,13 @@ interface LogWorkoutModalProps {
 const INITIAL_EXERCISE: ExerciseItem = {
     id: '1',
     name: '',
-    sets: '3',
-    reps: '10',
+    sets: '',
+    reps: '',
     weight: '',
 };
 
 export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: LogWorkoutModalProps) {
+    const { user } = useAuth();
     const saveWorkout = useWorkoutSave();
     const cardColor = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
@@ -91,51 +62,34 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
     const colorScheme = useColorScheme();
     const isDark = colorScheme === 'dark';
 
-    const [title, setTitle] = useState('');
-    const [duration, setDuration] = useState('45');
-    const [calories, setCalories] = useState('300');
+    const [title, setTitle] = useState(initialWorkout?.title ?? '');
+    const [duration, setDuration] = useState('');
+    const [calories, setCalories] = useState('');
     const [notes, setNotes] = useState('');
     const [workoutType, setWorkoutType] = useState('Strength');
+    const timed = durationOnlyTypes.includes(workoutType);
+    const bodyweight = workoutType === 'Bodyweight';
     const [unit, setUnit] = useState<'kg' | 'lbs'>('kg');
-    const [exercises, setExercises] = useState<ExerciseItem[]>([INITIAL_EXERCISE]);
+    const [exercises, setExercises] = useState<ExerciseItem[]>(() =>
+        initialWorkout?.exercises.length ? initialWorkout.exercises.map((move, idx) => ({
+            id: 'planned-' + idx, name: move.name, exerciseId: move.exerciseId,
+            sets: String(move.sets), reps: /^\d+$/.test(move.reps) ? move.reps : '',
+            target: move.reps, weight: '',
+        })) : [INITIAL_EXERCISE]);
     const [saving, setSaving] = useState(false);
 
-    const [previousWorkout, setPreviousWorkout] = useState({ visible: false, initialWorkout });
-    if (previousWorkout.visible !== visible || previousWorkout.initialWorkout !== initialWorkout) {
-        setPreviousWorkout({ visible, initialWorkout });
-        if (visible && initialWorkout) {
-            if (initialWorkout.title) {
-                setTitle(initialWorkout.title);
-            }
-            if (initialWorkout.exercises && initialWorkout.exercises.length > 0) {
-                setExercises(
-                    initialWorkout.exercises.map((exName, idx) => {
-                        const match = exName.match(/^(.*?)(?:\s*\((\d+)x(\d+)\))?$/);
-                        const cleanName = match ? match[1].trim() : exName;
-                        const setsVal = match && match[2] ? match[2] : '3';
-                        const repsVal = match && match[3] ? match[3] : '10';
-                        return {
-                            id: `planned-${idx}`,
-                            name: cleanName,
-                            sets: setsVal,
-                            reps: repsVal,
-                            weight: '50',
-                        };
-                    })
-                );
-            }
-        }
-    }
+    const changeExtra = (id: string, extra: ExerciseItem['extra']) =>
+        setExercises(rows => rows.map(row => row.id === id ? { ...row, extra } : row));
 
     const handleAddExercise = () => {
         setExercises(prev => [
             ...prev,
-            { id: Date.now().toString(), name: '', sets: '3', reps: '10', weight: '' }
+            { id: Date.now().toString(), name: '', sets: '', reps: '', weight: '' }
         ]);
     };
 
     const updateExercise = (id: string, field: keyof ExerciseItem, val: string) => {
-        setExercises(prev => prev.map(ex => ex.id === id ? { ...ex, [field]: val } : ex));
+        setExercises(prev => prev.map(ex => ex.id === id ? { ...ex, exerciseId: field === 'name' ? undefined : ex.exerciseId, [field]: val } : ex));
     };
 
     const removeExercise = (id: string) => {
@@ -144,46 +98,59 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
         }
     };
 
-    const resetForm = () => {
-        setTitle('');
-        setDuration('45');
-        setCalories('300');
-        setNotes('');
-        setWorkoutType('Strength');
-        setUnit('kg');
-        setExercises([INITIAL_EXERCISE]);
+    const requestClose = () => {
+        const edited = title !== (initialWorkout?.title ?? '') || duration || calories || notes ||
+            workoutType !== 'Strength' || exercises.length !== (initialWorkout?.exercises.length || 1) ||
+            exercises.some((row, i) => {
+                const original = initialWorkout?.exercises[i];
+                return row.weight || row.extra?.length || row.name !== (original?.name ?? '') ||
+                    row.sets !== (original ? String(original.sets) : '') ||
+                    row.reps !== (original && /^\d+$/.test(original.reps) ? original.reps : '');
+            });
+        if (!edited) return onClose();
+        Alert.alert('Discard workout?', 'Your unsaved entries will be lost.', [
+            { text: 'Keep editing', style: 'cancel' },
+            { text: 'Discard', style: 'destructive', onPress: onClose },
+        ]);
     };
 
     const handleSave = async () => {
         if (saving) return;
         setSaving(true);
         try {
-            const { data: { user } } = await supabase.auth.getUser();
             if (!user) {
                 Alert.alert("Authentication Required", "Please log in to save your workout.");
                 return;
             }
 
             const validExercises = exercises.filter(e => e.name.trim().length > 0);
-            if (validExercises.length === 0) {
+            if (!timed && validExercises.length === 0) {
                 Alert.alert("No Exercises", "Please enter at least one exercise name.");
                 return;
             }
 
-            const workoutTitle = title.trim() || 'Workout Session';
-            const durationMins = parseInt(duration) || 45;
+            if (!timed && validExercises.length !== exercises.length) throw new Error('Name or remove each unused exercise.');
+            if (!timed && !bodyweight && validExercises.some(ex => !ex.weight.trim())) throw new Error('Enter a weight for each exercise. Use 0 for bodyweight.');
+            const workoutTitle = title.trim() || (timed ? workoutType : 'Workout Session');
+            const durationMins = Number(duration);
+            if (!Number.isInteger(durationMins) || durationMins < 1 || durationMins > 1440) {
+                throw new Error('Enter the workout duration in minutes (1 to 1440).');
+            }
+            if (!Number.isFinite(Number(calories)) || Number(calories) < 0) throw new Error('Check estimated calories.');
+            if (!timed && validExercises.some(ex => !ex.sets.trim() || !ex.reps.trim())) throw new Error('Enter completed sets and reps for each exercise.');
             const caloriesBurned = parseFloat(calories) || 0;
 
             const saved = await saveWorkout(user.id, {
                 title: workoutTitle, minutes: durationMins, calories: caloriesBurned,
-                notes, type: workoutType,
-                exercises: validExercises.map(ex => ({
-                    name: ex.name.trim(), sets: repeatedSets(ex, unit),
+                notes, type: workoutType, durationMode: 'manual',
+                exercises: timed ? [] : validExercises.map(ex => ({
+                    name: ex.name.trim(), exerciseId: ex.exerciseId, sets: repeatedSets(bodyweight ? {
+                        ...ex, weight: '0', extra: ex.extra?.map(set => ({ ...set, weight: '0' })),
+                    } : ex, unit),
                 })),
             });
             if (!saved) return;
 
-            resetForm();
             onClose();
             if (onSaved) onSaved();
         } catch (err: any) {
@@ -200,13 +167,13 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
             visible={visible}
             transparent
             animationType="slide"
-            onRequestClose={saving ? undefined : onClose}
+            onRequestClose={saving ? undefined : requestClose}
         >
             <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
                 style={styles.sheetOverlay}
             >
-                <Pressable style={styles.backdrop} onPress={saving ? undefined : onClose} />
+                <Pressable style={styles.backdrop} onPress={saving ? undefined : requestClose} />
                 <View style={[styles.sheetContent, { backgroundColor: cardColor, borderColor }]}>
                     {/* Drag Handle Indicator */}
                     <View style={styles.handleBar} />
@@ -221,7 +188,7 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
                         </View>
                         <TouchableOpacity
                             style={styles.closeBtn}
-                            onPress={saving ? undefined : onClose}
+                            onPress={saving ? undefined : requestClose}
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         >
                             <IconSymbol name="xmark" size={20} color={secondaryText} />
@@ -273,7 +240,7 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
                                     <IconSymbol name="flame.fill" size={15} color="#F04438" />
                                     <TextInput
                                         style={[styles.textInput, { color: textColor }]}
-                                        placeholder="300"
+                                        placeholder="Optional"
                                         placeholderTextColor={secondaryText}
                                         keyboardType="numeric"
                                         value={calories}
@@ -286,10 +253,10 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
 
                         {/* Workout Type & Unit Row */}
                         <View style={styles.inputGroup}>
-                            <ThemedText style={styles.inputLabel}>WORKOUT TYPE & UNIT</ThemedText>
+                            <ThemedText style={styles.inputLabel}>WORKOUT TYPE</ThemedText>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }}>
-                                    {['Strength', 'Hypertrophy', 'Cardio', 'HIIT', 'Mobility'].map((type) => (
+                                    {['Strength', 'Hypertrophy', 'Bodyweight', ...durationOnlyTypes].map((type) => (
                                         <TouchableOpacity
                                             key={type}
                                             style={{
@@ -299,15 +266,23 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
                                                 backgroundColor: workoutType === type ? primaryColor : (isDark ? '#1C1C1E' : '#F2F4F7'),
                                                 marginRight: 6
                                             }}
-                                            onPress={() => setWorkoutType(type)}
+                                            onPress={() => {
+                                                if (durationOnlyTypes.includes(type) &&
+                                                    !timed && exercises.some(row => row.name.trim() || row.weight || row.reps || row.extra?.length)) {
+                                                    Alert.alert('Save duration only?', 'Your exercises will stay in this draft but will be excluded when you save.', [
+                                                        { text: 'Cancel', style: 'cancel' },
+                                                        { text: 'Continue', onPress: () => setWorkoutType(type) },
+                                                    ]);
+                                                } else setWorkoutType(type);
+                                            }}
                                         >
-                                            <ThemedText style={{ fontSize: 12, fontWeight: '600', color: workoutType === type ? '#FFF' : textColor }}>
+                                            <ThemedText style={{ fontSize: 12, fontWeight: '600', color: workoutType === type ? activeBtnTextColor : textColor }}>
                                                 {type}
                                             </ThemedText>
                                         </TouchableOpacity>
                                     ))}
                                 </ScrollView>
-                                <TouchableOpacity
+                                {!timed && !bodyweight && <TouchableOpacity
                                     style={{
                                         paddingHorizontal: 12,
                                         paddingVertical: 8,
@@ -316,15 +291,27 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
                                         borderColor: primaryColor,
                                         borderWidth: 1
                                     }}
-                                    onPress={() => setUnit(prev => prev === 'kg' ? 'lbs' : 'kg')}
+                                    onPress={() => {
+                                        const factor = unit === 'kg' ? 2.20462262 : 1 / 2.20462262;
+                                        const convert = (value: string) => value.trim() && Number.isFinite(Number(value))
+                                            ? String(Math.round(Number(value) * factor * 100) / 100) : value;
+                                        setExercises(rows => rows.map(row => ({
+                                            ...row, weight: convert(row.weight),
+                                            extra: row.extra?.map(set => ({ ...set, weight: convert(set.weight) })),
+                                        })));
+                                        setUnit(unit === 'kg' ? 'lbs' : 'kg');
+                                    }}
                                 >
                                     <ThemedText style={{ fontSize: 12, fontWeight: '700', color: primaryColor }}>
                                         {unit.toUpperCase()}
                                     </ThemedText>
-                                </TouchableOpacity>
+                                </TouchableOpacity>}
                             </View>
                         </View>
 
+                        {timed ? <ThemedText style={{ color: secondaryText, marginVertical: 12 }}>
+                            Only duration and session details will be saved. Switch back to Strength to include exercises.
+                        </ThemedText> : <>
                         {/* Exercises List Header */}
                         <View style={styles.exerciseSectionHeader}>
                             <ThemedText style={styles.exerciseSectionTitle}>EXERCISES ({unit})</ThemedText>
@@ -360,13 +347,15 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
                                 </View>
 
                                 {(() => {
-                                    const gifUrl = getExerciseGifByName(ex.name);
+                                    const { gifUrl, posterUrl } = getExerciseMediaByName(ex.name);
+                                    const thumbUri = gifUrl || posterUrl;
                                     return (
                                         <View style={styles.nameWithGifRow}>
-                                            {gifUrl ? (
+                                            {thumbUri ? (
                                                 <View style={styles.gifThumbWrapper}>
                                                     <ExerciseMedia
-                                                        uri={gifUrl}
+                                                        uri={thumbUri}
+                                                        posterUri={posterUrl}
                                                         style={styles.gifThumb}
                                                         contentFit="cover"
                                                     />
@@ -407,7 +396,7 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
                                         <ThemedText style={styles.miniStatLabel}>REPS</ThemedText>
                                         <TextInput
                                             style={[styles.miniStatInput, { backgroundColor: isDark ? '#262626' : '#FFFFFF', borderColor, color: textColor }]}
-                                            placeholder="10"
+                                            placeholder={ex.target || "Reps"}
                                             placeholderTextColor={secondaryText}
                                             keyboardType="numeric"
                                             value={ex.reps}
@@ -415,21 +404,52 @@ export function LogWorkoutModal({ visible, onClose, onSaved, initialWorkout }: L
                                         />
                                     </View>
 
-                                    <View style={[styles.miniStatBox, { flex: 1.2 }]}>
-                                        <ThemedText style={styles.miniStatLabel}>KG / LBS</ThemedText>
+                                    {!bodyweight && <View style={[styles.miniStatBox, { flex: 1.2 }]}>
+                                        <ThemedText style={styles.miniStatLabel}>{unit.toUpperCase()}</ThemedText>
                                         <TextInput
                                             style={[styles.miniStatInput, { backgroundColor: isDark ? '#262626' : '#FFFFFF', borderColor, color: textColor }]}
-                                            placeholder="60"
+                                            placeholder="0"
                                             placeholderTextColor={secondaryText}
                                             keyboardType="numeric"
                                             value={ex.weight}
                                             onChangeText={(v) => updateExercise(ex.id, 'weight', v)}
                                         />
-                                    </View>
+                                    </View>}
                                 </View>
+                                {ex.extra?.map((set, i) => (
+                                    <View key={i} style={[styles.exerciseStatsRow, { alignItems: 'center' }]}>
+                                        <ThemedText>Set {Number(ex.sets || 0) + i + 1}</ThemedText>
+                                        {(['reps', 'weight'] as const).filter(field => !bodyweight || field !== 'weight').map(field => (
+                                            <TextInput key={field} keyboardType="numeric" value={set[field]}
+                                                accessibilityLabel={field === 'reps' ? 'Reps' : 'Weight in ' + unit}
+                                                placeholder={field === 'reps' ? 'Reps' : unit}
+                                                placeholderTextColor={secondaryText}
+                                                style={[styles.miniStatInput, { flex: 1, borderColor, color: textColor }]}
+                                                onChangeText={v => changeExtra(ex.id, ex.extra?.map((item, j) =>
+                                                    i === j ? { ...item, [field]: v } : item))} />
+                                        ))}
+                                        <Pressable accessibilityLabel="Remove set" hitSlop={10}
+                                            onPress={() => changeExtra(ex.id, ex.extra?.filter((_, j) => i !== j))}>
+                                            <IconSymbol name="xmark" size={16} color="#F04438" />
+                                        </Pressable>
+                                    </View>
+                                ))}
+                                <Pressable accessibilityRole="button" style={{ paddingVertical: 10 }} onPress={() => {
+                                    const count = Number(ex.sets || 1);
+                                    if (!Number.isInteger(count) || count < 1 || count + (ex.extra?.length ?? 0) >= 1000) {
+                                        Alert.alert('Check the number of sets.');
+                                        return;
+                                    }
+                                    if (!ex.sets) updateExercise(ex.id, 'sets', '1');
+                                    const last = ex.extra?.[ex.extra.length - 1] ?? ex;
+                                    changeExtra(ex.id, [...(ex.extra ?? []), { reps: last.reps, weight: last.weight }]);
+                                }}>
+                                    <ThemedText type="link">+ Add individual set</ThemedText>
+                                </Pressable>
                             </View>
                         ))}
 
+                        </>}
                         {/* Session Notes */}
                         <View style={[styles.inputGroup, { marginTop: 12 }]}>
                             <ThemedText style={styles.inputLabel}>SESSION NOTES</ThemedText>
