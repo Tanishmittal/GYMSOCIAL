@@ -366,7 +366,7 @@ export function ChatListPage() {
                             <View style={styles.stateWrapper}>
                                 <EmptyState
                                     title="Sign in to view messages"
-                                    description="Connect with workout buddies, trainers, and friends once you're signed in."
+                                    description="Connect with workout buddies and friends once you're signed in."
                                 />
                             </View>
                         ) : error ? (
@@ -393,7 +393,7 @@ export function ChatListPage() {
                                             ? `We couldn't find any chats matching "${search}"`
                                             : filter === 'unread'
                                             ? 'You are all caught up on your conversations!'
-                                            : 'Find gym buddies, coaches, and trainers to start planning workouts together.'
+                                            : 'Find gym buddies to start planning workouts together.'
                                     }
                                     actionLabel={
                                         search.trim()

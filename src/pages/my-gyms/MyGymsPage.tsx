@@ -21,30 +21,41 @@ export function MyGymsPage() {
     const primaryColor = useThemeColor({}, 'primary');
     const secondaryText = useThemeColor({}, 'secondary');
 
+    const [loadFailed, setLoadFailed] = useState(false);
+    const request = useRef(0);
     const loadGyms = useCallback(async (showSpinner = true) => {
         if (showSpinner) setLoading(true);
-        const { data } = await GymService.getMyGyms();
-        setGyms(data || []);
+        const current = ++request.current;
+        try {
+            const { data, error } = await GymService.getMyGyms();
+            if (request.current !== current) return;
+            if (error) throw error;
+            setGyms(data || []);
 
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-            setUserId(user.id);
-            const savedDrafts = await GymDraftService.getAllDrafts(user.id);
-            const meaningfulDrafts = savedDrafts.filter(d =>
-                Boolean(
-                    d.data.name?.trim() ||
-                    d.data.location?.trim() ||
-                    d.data.headerUrl ||
-                    d.data.logoUrl ||
-                    d.data.gallery?.length ||
-                    d.data.pricing?.length ||
-                    d.data.trainers?.length ||
-                    d.data.faqs?.length
-                )
-            );
-            setDrafts(meaningfulDrafts);
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+                setUserId(user.id);
+                const savedDrafts = await GymDraftService.getAllDrafts(user.id);
+                const meaningfulDrafts = savedDrafts.filter(d =>
+                    Boolean(
+                        d.data.name?.trim() ||
+                        d.data.location?.trim() ||
+                        d.data.headerUrl ||
+                        d.data.logoUrl ||
+                        d.data.gallery?.length ||
+                        d.data.pricing?.length ||
+                        d.data.trainers?.length ||
+                        d.data.faqs?.length
+                    )
+                );
+                if (request.current === current) setDrafts(meaningfulDrafts);
+            }
+            if (request.current === current) setLoadFailed(false);
+        } catch {
+            if (request.current === current) setLoadFailed(true);
+        } finally {
+            if (request.current === current) setLoading(false);
         }
-        setLoading(false);
     }, []);
 
     // Refresh whenever the screen gains focus so newly created/edited gyms and drafts show up
@@ -221,7 +232,12 @@ export function MyGymsPage() {
         <ThemedView style={styles.container}>
             <ScreenHeader title="My Gyms" leftAction="back" />
 
-            {!hasGyms && !hasDrafts ? (
+            {loadFailed && (
+                <TouchableOpacity accessibilityRole="button" onPress={() => loadGyms()} style={{ padding: 16 }}>
+                    <ThemedText style={{ color: primaryColor }}>Could not refresh your gyms. Tap to retry.</ThemedText>
+                </TouchableOpacity>
+            )}
+            {!hasGyms && !hasDrafts && loadFailed ? null : !hasGyms && !hasDrafts ? (
                 <View style={[styles.emptyState, styles.centered]}>
                     <IconSymbol name="building.2" size={60} color={secondaryText} />
                     <ThemedText style={[styles.emptyTitle, { marginTop: 16 }]}>No Gyms Yet</ThemedText>

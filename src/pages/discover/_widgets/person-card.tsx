@@ -54,18 +54,13 @@ export function PersonCard({ person, fullWidth, isFollowing = false, onToggleFol
 
     const subtitleContent = (
         <View style={fullWidth ? styles.rowSubtitle : styles.cardSubtitle}>
-            {person.isTrainer && person.specialty ? (
-                <ThemedText numberOfLines={1} style={[styles.specialtyText, { color: secondaryColor }]}>
-                    {person.specialty}
-                </ThemedText>
-            ) : null}
             {person.followersCount !== undefined && person.followersCount > 0 ? (
                 <ThemedText numberOfLines={1} style={[styles.followerText, { color: secondaryColor }]}>
                     {person.followersCount} {person.followersCount === 1 ? 'follower' : 'followers'}
                 </ThemedText>
             ) : (
                 <ThemedText numberOfLines={1} style={[styles.followerText, { color: secondaryColor }]}>
-                    {person.isTrainer ? 'Coach' : 'Athlete'}
+                    Athlete
                 </ThemedText>
             )}
         </View>

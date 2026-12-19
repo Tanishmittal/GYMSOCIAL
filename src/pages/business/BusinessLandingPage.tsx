@@ -118,7 +118,7 @@ export function BusinessLandingPage() {
                             </View>
                             <View style={styles.featureTextGroup}>
                                 <ThemedText style={[styles.featureTitle, { color: textColor }]}>
-                                    Certified Trainers Roster
+                                    Gym staff roster
                                 </ThemedText>
                                 <ThemedText style={[styles.featureDesc, { color: secondaryText }]}>
                                     Connect in-house certified coaches to your gym profile for member personal training discovery.

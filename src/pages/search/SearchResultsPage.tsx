@@ -2,7 +2,6 @@ import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { GymCard } from '@/pages/discover/_widgets/gym-card';
-import { TrainerCard } from '@/pages/discover/_widgets/trainer-card';
 import { UserFollowCard } from '@/pages/discover/_widgets/user-follow-card';
 import { WorkoutCard } from '@/pages/discover/_widgets/workout-card';
 import { FitnessService } from '@/services/fitness.service';
@@ -13,12 +12,11 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 
-type FilterTab = 'All' | 'Gyms' | 'Trainers' | 'People' | 'Workouts';
-const TABS: FilterTab[] = ['All', 'Gyms', 'Trainers', 'People', 'Workouts'];
+type FilterTab = 'All' | 'Gyms' | 'People' | 'Workouts';
+const TABS: FilterTab[] = ['All', 'Gyms', 'People', 'Workouts'];
 
 interface SearchResults {
     gyms: any[];
-    trainers: any[];
     people: any[];
     workouts: any[];
 }
@@ -30,7 +28,6 @@ export function SearchResultsPage() {
     const [loading, setLoading] = useState(true);
     const [results, setResults] = useState<SearchResults>({
         gyms: [],
-        trainers: [],
         people: [],
         workouts: [],
     });
@@ -41,55 +38,67 @@ export function SearchResultsPage() {
     const borderColor = useThemeColor({}, 'border');
     const primaryColor = useThemeColor({}, 'primary');
 
+    const [failed, setFailed] = useState<string[]>([]);
+    const [attempt, retry] = React.useReducer((n: number) => n + 1, 0);
     useEffect(() => {
+        let active = true;
         const fetchResults = async () => {
             if (!q || !q.trim()) {
+                setFailed([]);
+                setResults({ gyms: [], people: [], workouts: [] });
                 setLoading(false);
                 return;
             }
             setLoading(true);
+            setFailed([]);
 
             try {
                 const normalizedQ = q.trim().toLowerCase();
-                const [gymsRes, trainersRes, peopleRes, workoutsRes] = await Promise.all([
+                const responses = await Promise.allSettled([
                     GymService.searchGyms(q.trim()),
-                    ProfileService.getFeaturedTrainers(undefined, 20),
                     ProfileService.searchUsers(q.trim()),
                     FitnessService.getPopularWorkouts(20),
                 ]);
+                if (!active) return;
+                const errors: string[] = [];
+                const [gyms, people, workouts] = responses.map((result, i) => {
+                    if (result.status === 'rejected' || result.value.error) {
+                        errors.push(TABS[i + 1]);
+                        return [];
+                    }
+                    return result.value.data || [];
+                });
+                setFailed(errors);
 
-                const filteredTrainers = (trainersRes.data || []).filter((t: any) =>
-                    t.name?.toLowerCase().includes(normalizedQ) ||
-                    t.specialty?.toLowerCase().includes(normalizedQ) ||
-                    t.bio?.toLowerCase().includes(normalizedQ)
-                );
-
-                const filteredWorkouts = (workoutsRes.data || []).filter((w: any) =>
+                const filteredWorkouts = workouts.filter((w: any) =>
                     w.title?.toLowerCase().includes(normalizedQ) ||
                     w.description?.toLowerCase().includes(normalizedQ) ||
                     w.category?.toLowerCase().includes(normalizedQ)
                 );
 
                 setResults({
-                    gyms: gymsRes.data || [],
-                    trainers: filteredTrainers,
-                    people: peopleRes.data || [],
+                    gyms,
+                    people,
                     workouts: filteredWorkouts,
                 });
-            } catch (err) {
-                console.error('Search failed:', err);
+            } catch {
+                if (active) {
+                    setFailed(TABS.slice(1));
+                    setResults({ gyms: [], people: [], workouts: [] });
+                }
             } finally {
-                setLoading(false);
+                if (active) setLoading(false);
             }
         };
 
         fetchResults();
-    }, [q]);
+        return () => { active = false; };
+    }, [q, attempt]);
+    const errors = failed.filter(name => activeTab === 'All' || name === activeTab);
 
     const hasResults =
-        (activeTab === 'All' && (results.gyms.length > 0 || results.trainers.length > 0 || results.people.length > 0 || results.workouts.length > 0)) ||
+        (activeTab === 'All' && (results.gyms.length > 0 || results.people.length > 0 || results.workouts.length > 0)) ||
         (activeTab === 'Gyms' && results.gyms.length > 0) ||
-        (activeTab === 'Trainers' && results.trainers.length > 0) ||
         (activeTab === 'People' && results.people.length > 0) ||
         (activeTab === 'Workouts' && results.workouts.length > 0);
 
@@ -123,11 +132,16 @@ export function SearchResultsPage() {
                 </ScrollView>
             </View>
 
+            {!loading && errors.length > 0 && (
+                <TouchableOpacity accessibilityRole="button" style={{ padding: 16 }} onPress={retry}>
+                    <ThemedText style={{ color: primaryColor }}>Could not load {errors.join(', ')}. Tap to retry.</ThemedText>
+                </TouchableOpacity>
+            )}
             {loading ? (
                 <View style={styles.loading}>
                     <ActivityIndicator size="large" color={primaryColor} />
                 </View>
-            ) : !hasResults ? (
+            ) : !hasResults && errors.length ? null : !hasResults ? (
                 <View style={styles.emptyState}>
                     <ThemedText style={styles.emptyTitle}>No Results Found</ThemedText>
                     <ThemedText style={[styles.emptyText, { color: secondaryColor }]}>
@@ -148,17 +162,6 @@ export function SearchResultsPage() {
                         </View>
                     )}
 
-                    {/* Trainers Section */}
-                    {(activeTab === 'All' || activeTab === 'Trainers') && results.trainers.length > 0 && (
-                        <View style={styles.section}>
-                            <ThemedText style={styles.sectionTitle}>Trainers ({results.trainers.length})</ThemedText>
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                                {results.trainers.map((trainer: any) => (
-                                    <TrainerCard key={trainer.id} trainer={trainer} />
-                                ))}
-                            </ScrollView>
-                        </View>
-                    )}
 
                     {/* People Section */}
                     {(activeTab === 'All' || activeTab === 'People') && results.people.length > 0 && (
@@ -172,7 +175,6 @@ export function SearchResultsPage() {
                                             id: user.id,
                                             name: user.full_name || user.username || 'User',
                                             avatar: user.avatar_url || '',
-                                            isTrainer: user.is_trainer ?? false,
                                             mutualCount: 0
                                         }}
                                     />

@@ -1,3 +1,4 @@
+import { useConversation } from '@/hooks/use-conversation';
 import { ImageViewerModal } from '@/components/ImageViewerModal';
 import { Avatar } from '@/elements/avatar';
 import { IconSymbol } from '@/elements/icon-symbol';
@@ -5,7 +6,7 @@ import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useAuth } from '@/services/auth-context';
-import { ChatMessage, ConversationSummary, MessageService, parseMessageMedia } from '@/services/message.service';
+import { ConversationSummary, MessageService, parseMessageMedia } from '@/services/message.service';
 import { useChatComposer } from '@/hooks/use-chat-composer';
 import { useNavigation } from '@/ui-state/navigation-context';
 import { formatMessageDateDivider, formatMessageTime } from '@/utils/date';
@@ -54,12 +55,15 @@ export function FloatingChat() {
     const { user } = useAuth();
     const { isChatOpen, setChatOpen, activeConvoId, setActiveConvoId } = useNavigation();
     const [conversations, setConversations] = useState<ConversationSummary[]>([]);
-    const [messages, setMessages] = useState<ChatMessage[]>([]);
-    const [loadingMsgs, setLoadingMsgs] = useState(Boolean(user?.id && activeConvoId));
+    const { messages, loading: loadingMsgs, history, append } = useConversation(user?.id, isChatOpen && width >= 768 ? activeConvoId : null);
     const { message: messageText, setMessage: setMessageText, selectedImage, setSelectedImage, isUploading, handleSend } =
-        useChatComposer(user?.id, activeConvoId, loadingMsgs, msg => setMessages(prev => [...prev, msg]));
+        useChatComposer(user?.id, activeConvoId, loadingMsgs, append);
     const [loadingConvos, setLoadingConvos] = useState(false);
     const [viewerImage, setViewerImage] = useState<string | null>(null);
+    const lastScrolledId = useRef<string | undefined>(undefined);
+    useEffect(() => {
+        lastScrolledId.current = undefined;
+    }, [user?.id, activeConvoId]);
     const scrollViewRef = useRef<any>(null);
 
     // Theme colors
@@ -86,39 +90,8 @@ export function FloatingChat() {
     const [previousConversation, setPreviousConversation] = useState({ activeConvoId, userId: user?.id });
     if (previousConversation.activeConvoId !== activeConvoId || previousConversation.userId !== user?.id) {
         setPreviousConversation({ activeConvoId, userId: user?.id });
-        setMessages([]);
         setViewerImage(null);
-        setLoadingMsgs(Boolean(user?.id && activeConvoId));
     }
-
-    // Fetch Active Conversation Messages & Subscribe
-    useEffect(() => {
-        if (!user?.id || !activeConvoId) return;
-        let active = true;
-
-        const loadMsgs = async () => {
-            setLoadingMsgs(true);
-            const { data } = await MessageService.getMessages(user.id, activeConvoId);
-            if (active) {
-                setMessages(data || []);
-                setLoadingMsgs(false);
-            }
-        };
-        const pendingLoad = setTimeout(() => { void loadMsgs(); }, 0);
-
-        // Realtime subscription
-        const unsubscribe = MessageService.subscribeToMessages(user.id, (newMsg) => {
-            if (newMsg.sender_id === activeConvoId || newMsg.receiver_id === activeConvoId) {
-                setMessages((prev) => [...prev, newMsg]);
-            }
-        });
-
-        return () => {
-            active = false;
-            clearTimeout(pendingLoad);
-            unsubscribe();
-        };
-    }, [user?.id, activeConvoId]);
 
     if (!isLargeScreen) return null;
 
@@ -339,8 +312,20 @@ export function FloatingChat() {
                                     ref={scrollViewRef}
                                     style={styles.chatScroll}
                                     contentContainerStyle={styles.chatContent}
-                                    onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
+                                    maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
+                                    onContentSizeChange={() => {
+                                        const last = messages[messages.length - 1]?.id;
+                                        if (last && last !== lastScrolledId.current) {
+                                            lastScrolledId.current = last;
+                                            scrollViewRef.current?.scrollToEnd({ animated: false });
+                                        }
+                                    }}
                                 >
+                                    {history.label ? (
+                                        <TouchableOpacity accessibilityRole="button" disabled={history.busy} onPress={history.loadPage} style={{ padding: 16 }}>
+                                            <ThemedText>{history.busy ? 'Loading...' : history.label}</ThemedText>
+                                        </TouchableOpacity>
+                                    ) : null}
                                     {messages.map((msg, index) => {
                                         const isMine = msg.sender_id === user?.id;
                                         const prevMsg = index > 0 ? messages[index - 1] : null;

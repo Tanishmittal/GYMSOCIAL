@@ -31,10 +31,9 @@ export const LABELS = {
         EDIT_PROFILE: 'Edit Profile',
     },
     DISCOVER: {
-        SEARCH_PLACEHOLDER: 'Search gyms, trainers, or workouts...',
+        SEARCH_PLACEHOLDER: 'Search gyms, people, or workouts...',
         TOP_RATED_GYMS: 'Top-Rated Gyms',
         NEARBY_GYMS: 'Gyms Near You',
-        FEATURED_TRAINERS: 'Featured Trainers',
         PEOPLE_TO_FOLLOW: 'People to Follow',
         POPULAR_WORKOUTS: 'Popular Workouts',
         TRENDING_POSTS: 'Trending Posts',

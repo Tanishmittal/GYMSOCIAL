@@ -200,12 +200,16 @@ export function useCreateGymPage() {
         }
     };
 
+    const publishing = useRef(false);
     const handleSubmit = async () => {
+        if (publishing.current) return;
         if (!validateStep('info')) {
             setCurrentStepIndex(0);
             return;
         }
 
+        publishing.current = true;
+        const uploaded = new Map<string, string>();
         try {
             setIsLoading(true);
             const { GymService } = await import('@/services/gym.service');
@@ -215,16 +219,19 @@ export function useCreateGymPage() {
                 if (!uri) return '';
                 if (uri.startsWith('http://') || uri.startsWith('https://')) return uri;
 
+                const cached = uploaded.get(uri);
+                if (cached) return cached;
                 const { data, error } = await StorageService.uploadImage('gyms', type, uri);
-                if (error) throw new Error(`Failed to upload ${type}: ${error.message}`);
-                return data || '';
+                if (error || !data) throw new Error(`Failed to upload ${type}: ${error?.message || 'Missing URL'}`);
+                uploaded.set(uri, data);
+                return data;
             };
 
-            const [logoUrl, headerUrl, gallery] = await Promise.all([
-                uploadIfLocal(formData.logoUrl, 'logos'),
-                uploadIfLocal(formData.headerUrl, 'covers'),
-                Promise.all((formData.gallery || []).map(uri => uploadIfLocal(uri, 'gallery'))),
-            ]);
+            // Finish each upload before advancing so partial success can be saved to the draft.
+            const logoUrl = await uploadIfLocal(formData.logoUrl, 'logos');
+            const headerUrl = await uploadIfLocal(formData.headerUrl, 'covers');
+            const gallery: string[] = [];
+            for (const uri of formData.gallery || []) gallery.push(await uploadIfLocal(uri, 'gallery'));
 
             const finalData = {
                 ...formData,
@@ -253,6 +260,14 @@ export function useCreateGymPage() {
                 ]);
             }
         } catch (err: any) {
+            publishing.current = false;
+            if (uploaded.size) {
+                const reuse = (uri: string) => uploaded.get(uri) ?? uri;
+                setFormData(prev => ({
+                    ...prev, logoUrl: reuse(prev.logoUrl), headerUrl: reuse(prev.headerUrl),
+                    gallery: prev.gallery.map(reuse),
+                }));
+            }
             console.error('Error publishing gym:', err);
             Alert.alert('Error', err.message || 'Failed to save gym profile');
         } finally {

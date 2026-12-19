@@ -62,7 +62,6 @@ export function UserIdentity({
     const router = useRouter();
     const { user: authUser } = useAuth();
     const secondaryColor = useThemeColor({}, 'secondary');
-    const primaryColor = useThemeColor({}, 'primary');
     const cardBg = useThemeColor({}, 'card');
     const defaultBorderColor = useThemeColor({}, 'border');
 
@@ -86,8 +85,6 @@ export function UserIdentity({
 
         if (user.isGym) {
             router.push({ pathname: '/gym/[id]', params: { id: user.id } });
-        } else if (user.isTrainer) {
-            router.push({ pathname: '/trainer/[id]' as any, params: { id: user.id } });
         } else {
             router.push({ pathname: '/user/[id]', params: { id: user.id } });
         }
@@ -124,13 +121,6 @@ export function UserIdentity({
                 {displayName}
             </ThemedText>
 
-            {user.isTrainer && (
-                <View style={[styles.trainerTag, { backgroundColor: primaryColor + '18' }]}>
-                    <ThemedText style={[styles.trainerTagText, { color: primaryColor }]}>
-                        TRAINER
-                    </ThemedText>
-                </View>
-            )}
         </View>
     );
 
@@ -199,12 +189,10 @@ UserIdentity.Avatar = Avatar;
 UserIdentity.Name = function UserIdentityName({
     name,
     isVerified,
-    isTrainer,
     style,
 }: {
     name: string;
     isVerified?: boolean;
-    isTrainer?: boolean;
     style?: StyleProp<TextStyle>;
 }) {
     const primaryColor = useThemeColor({}, 'primary');
@@ -215,13 +203,6 @@ UserIdentity.Name = function UserIdentityName({
             </ThemedText>
             {isVerified && (
                 <IconSymbol name="checkmark.seal.fill" size={14} color={primaryColor} />
-            )}
-            {isTrainer && (
-                <View style={[styles.trainerTag, { backgroundColor: primaryColor + '18' }]}>
-                    <ThemedText style={[styles.trainerTagText, { color: primaryColor }]}>
-                        TRAINER
-                    </ThemedText>
-                </View>
             )}
         </View>
     );
@@ -256,16 +237,6 @@ const styles = StyleSheet.create({
     subtitle: {
         fontSize: 12,
         marginTop: 2,
-    },
-    trainerTag: {
-        paddingHorizontal: 6,
-        paddingVertical: 1.5,
-        borderRadius: 6,
-    },
-    trainerTagText: {
-        fontSize: 9,
-        fontWeight: '700',
-        letterSpacing: 0.5,
     },
     rightActionContainer: {
         marginLeft: 12,

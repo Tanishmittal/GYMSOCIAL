@@ -160,27 +160,25 @@ export const MessageService = {
         }
     },
 
-    async getMessages(userId: string, partnerId: string) {
+    async getMessages(userId: string, partnerId: string, before?: ChatMessage) {
         try {
-            const { data, error } = await supabase
-                .from('messages')
-                .select('*')
-                .or(`and(sender_id.eq.${userId},receiver_id.eq.${partnerId}),and(sender_id.eq.${partnerId},receiver_id.eq.${userId})`)
-                .order('created_at', { ascending: true });
-
-            if (error) return { data: [], error };
-
-            // Mark unread messages as read
-            await supabase
-                .from('messages')
-                .update({ is_read: true })
-                .eq('sender_id', partnerId)
-                .eq('receiver_id', userId)
-                .eq('is_read', false);
-
-            return { data: await resolveMedia(data || []), error: null };
-        } catch (err: any) {
-            return { data: [], error: err };
+            const pageSize = 40;
+            let query = supabase.from('messages').select('*')
+                .or(`and(sender_id.eq.${userId},receiver_id.eq.${partnerId}),and(sender_id.eq.${partnerId},receiver_id.eq.${userId})`);
+            if (before) {
+                query = query.or(`created_at.lt.${before.created_at},and(created_at.eq.${before.created_at},id.lt.${before.id})`);
+            }
+            const { data, error } = await query.order('created_at', { ascending: false })
+                .order('id', { ascending: false }).limit(pageSize + 1);
+            if (error) throw error;
+            const rows = data ?? [];
+            return {
+                data: await resolveMedia(rows.slice(0, pageSize).reverse()),
+                hasMore: rows.length > pageSize,
+                error: null,
+            };
+        } catch (error) {
+            return { data: [], hasMore: false, error };
         }
     },
 
@@ -278,11 +276,14 @@ export const MessageService = {
         }
     },
 
-    async markConversationAsRead(userId: string, partnerId: string) {
+    async acknowledgeMessages(userId: string, partnerId: string, messages: ChatMessage[]) {
+        const ids = messages.filter(m => !m.is_read && m.sender_id === partnerId && m.receiver_id === userId).map(m => m.id);
+        if (!ids.length) return { error: null };
         try {
             const { error } = await supabase
                 .from('messages')
                 .update({ is_read: true })
+                .in('id', ids)
                 .eq('sender_id', partnerId)
                 .eq('receiver_id', userId)
                 .eq('is_read', false);

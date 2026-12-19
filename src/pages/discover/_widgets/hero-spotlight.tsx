@@ -30,7 +30,7 @@ export function HeroSpotlight({
         if (onPress) {
             onPress();
         } else if (challengeId) {
-            router.push({ pathname: '/arena/[id]' as any, params: { id: challengeId } });
+            router.push({ pathname: '/challenge/[id]', params: { id: challengeId } });
         } else {
             router.push('/arena');
         }
@@ -40,6 +40,8 @@ export function HeroSpotlight({
         <TouchableOpacity
             style={styles.container}
             activeOpacity={0.9}
+            accessibilityRole="button"
+            accessibilityLabel={`View challenge: ${title}`}
             onPress={handlePress}
         >
             <LinearGradient

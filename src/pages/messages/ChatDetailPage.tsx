@@ -10,7 +10,7 @@ import { ActionItem, PostActionMenu } from '@/widgets/feed/post-action-menu';
 import { useUserSafety } from '@/widgets/shared/user-safety';
 import * as Haptics from 'expo-haptics';
 import { Redirect } from 'expo-router';
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
     ActivityIndicator,
     Image,
@@ -73,11 +73,15 @@ export function ChatDetailPage() {
         viewerImage,
         setViewerImage,
         handleBack,
-        loading,
+        loading, failed, history,
     } = useChatDetailPage();
     const safety = useUserSafety(userId, partnerId, recipient.name);
 
     const insets = useSafeAreaInsets();
+    const lastScrolledId = useRef<string | undefined>(undefined);
+    useEffect(() => {
+        lastScrolledId.current = undefined;
+    }, [userId, partnerId]);
     const scrollViewRef = useRef<any>(null);
 
     const primaryColor = useThemeColor({}, 'primary');
@@ -191,8 +195,20 @@ export function ChatDetailPage() {
                     ]}
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
-                    onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
+                    maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
+                    onContentSizeChange={() => {
+                        const last = messages[messages.length - 1]?.id;
+                        if (last && last !== lastScrolledId.current) {
+                            lastScrolledId.current = last;
+                            scrollViewRef.current?.scrollToEnd({ animated: false });
+                        }
+                    }}
                 >
+                    {history.label ? (
+                        <TouchableOpacity accessibilityRole="button" disabled={history.busy} onPress={history.loadPage} style={{ padding: 16 }}>
+                            <ThemedText>{history.busy ? 'Loading...' : history.label}</ThemedText>
+                        </TouchableOpacity>
+                    ) : null}
                     {loading ? (
                         <View style={styles.chatLoadingContainer}>
                             <ActivityIndicator size="small" color={accentColor} />
@@ -200,7 +216,7 @@ export function ChatDetailPage() {
                                 Loading messages...
                             </ThemedText>
                         </View>
-                    ) : messages.length === 0 ? (
+                    ) : failed && !messages.length ? null : messages.length === 0 ? (
                         <View style={styles.emptyChatPrompt}>
                             <View
                                 style={[

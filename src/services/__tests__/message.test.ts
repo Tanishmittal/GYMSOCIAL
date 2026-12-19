@@ -49,3 +49,33 @@ test('inbox reads every page of conversation summaries', async () => {
     expect(result.data).toHaveLength(201);
     expect(result.data[200]).toMatchObject({ id: '200', unreadCount: 2 });
 });
+
+test('loads newest first with a stable cursor, displays oldest first and does not acknowledge the lookahead', async () => {
+    const rows = Array.from({ length: 41 }, (_, i) => ({
+        id: String(100 - i), sender_id: 'them', receiver_id: 'me', content: 'hi',
+        created_at: '2026-01-01T00:00:00Z', is_read: false,
+    }));
+    const query = {
+        select: jest.fn().mockReturnThis(), or: jest.fn().mockReturnThis(),
+        order: jest.fn().mockReturnThis(), limit: jest.fn().mockResolvedValue({ data: rows }),
+        update: jest.fn().mockReturnThis(), in: jest.fn().mockReturnThis(), eq: jest.fn().mockReturnThis(),
+    };
+    from.mockReturnValue(query as any);
+    const page = await MessageService.getMessages('me', 'them');
+    expect(query.order.mock.calls).toEqual([['created_at', { ascending: false }], ['id', { ascending: false }]]);
+    expect(query.limit).toHaveBeenCalledWith(41);
+    expect(page.hasMore).toBe(true);
+    expect(page.data.map(m => m.id)).toEqual(rows.slice(0, 40).reverse().map(m => m.id));
+    expect(query.update).not.toHaveBeenCalled();
+    await MessageService.acknowledgeMessages('me', 'them', [...page.data, { ...rows[0], sender_id: 'me', id: 'mine' }]);
+    expect(query.in).toHaveBeenCalledWith('id', page.data.map(m => m.id));
+    await MessageService.getMessages('me', 'them', page.data[0]);
+    expect(query.or).toHaveBeenCalledWith('created_at.lt.2026-01-01T00:00:00Z,and(created_at.eq.2026-01-01T00:00:00Z,id.lt.61)');
+});
+
+test('failed chat fetch preserves the error and does not send a read receipt', async () => {
+    const error = new Error('offline');
+    from.mockImplementation(() => { throw error; });
+    expect(await MessageService.getMessages('me', 'them')).toMatchObject({ data: [], error });
+    expect(from).toHaveBeenCalledTimes(1);
+});

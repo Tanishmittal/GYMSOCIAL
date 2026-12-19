@@ -1,4 +1,3 @@
-import { AuthButton } from '@/elements/auth-button';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { OTPInput } from '@/elements/otp-input';
 import { ThemedText } from '@/elements/themed-text';
@@ -78,13 +77,6 @@ export function VerifyOtpPage() {
                             </ThemedText>
                         </TouchableOpacity>
                     </View>
-
-                    <AuthButton
-                        title="Verify & Continue"
-                        onPress={() => { }} // Auto-submits via OTPInput
-                        loading={loading}
-                        style={styles.submitButton}
-                    />
                 </ScrollView>
             </KeyboardAvoidingView>
         </ThemedView>
@@ -139,7 +131,4 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: 'bold',
     },
-    submitButton: {
-        display: 'none', // OTP input auto-submits, but button exists for layout/accessibility
-    }
 });

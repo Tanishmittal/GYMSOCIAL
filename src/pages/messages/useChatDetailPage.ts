@@ -1,5 +1,5 @@
 import { useAuth } from '@/services/auth-context';
-import { ChatMessage, MessageService } from '@/services/message.service';
+import { useConversation } from '@/hooks/use-conversation';
 import { ProfileService } from '@/services/profile.service';
 import { useChatComposer } from '@/hooks/use-chat-composer';
 import * as ImagePicker from 'expo-image-picker';
@@ -14,10 +14,9 @@ export function useChatDetailPage() {
     const partnerId = (Array.isArray(routeId) ? routeId[0] : routeId)?.trim() || '';
     const { user } = useAuth();
 
-    const [messages, setMessages] = useState<ChatMessage[]>([]);
-    const [loading, setLoading] = useState(Boolean(partnerId));
+    const { messages, loading, failed, history, append } = useConversation(user?.id, partnerId);
     const { message, setMessage, selectedImage, setSelectedImage, isUploading, handleSend, sendQuickReaction } =
-        useChatComposer(user?.id, partnerId, loading, msg => setMessages(prev => [...prev, msg]));
+        useChatComposer(user?.id, partnerId, loading, append);
     const [recipient, setRecipient] = useState({
         id: partnerId,
         name: 'User',
@@ -28,11 +27,9 @@ export function useChatDetailPage() {
     const [previous, setPrevious] = useState({ partnerId, userId: user?.id });
     if (previous.partnerId !== partnerId || previous.userId !== user?.id) {
         setPrevious({ partnerId, userId: user?.id });
-        setMessages([]);
         setRecipient({ id: partnerId, name: 'User', avatar: '' });
         setViewerImage(null);
         setAttachMenuOpen(false);
-        setLoading(Boolean(partnerId));
     }
 
     // Fetch recipient profile & messages
@@ -53,35 +50,10 @@ export function useChatDetailPage() {
                 });
             }
 
-            // Fetch messages if user is logged in
-            if (user?.id) {
-                const msgsRes = await MessageService.getMessages(user.id, partnerId);
-                if (!active) return;
-                setMessages(msgsRes.data || []);
-            }
-
         };
-
         void loadChatData().catch(() => {
-            if (active) Alert.alert('Could not load conversation', 'Please try again.');
-        }).finally(() => {
-            if (active) setLoading(false);
+            if (active) Alert.alert('Could not load profile', 'Please try again.');
         });
-
-        if (user?.id) {
-            const unsubscribe = MessageService.subscribeToMessages(user.id, (newMsg) => {
-                if (active && (newMsg.sender_id === partnerId || newMsg.receiver_id === partnerId)) {
-                    setMessages((prev) => [...prev, newMsg]);
-                    if (newMsg.sender_id === partnerId) {
-                        MessageService.markConversationAsRead(user.id, partnerId);
-                    }
-                }
-            });
-            return () => {
-                active = false;
-                unsubscribe();
-            };
-        }
         return () => { active = false; };
     }, [partnerId, user?.id]);
 
@@ -151,7 +123,7 @@ export function useChatDetailPage() {
                 router.push(`/user/${partnerId}`);
             }
         },
-        loading,
+        loading, failed, history,
         userId: user?.id,
         viewerImage,
         setViewerImage,

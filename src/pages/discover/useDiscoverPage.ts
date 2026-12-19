@@ -3,7 +3,7 @@ import { FitnessService } from '@/services/fitness.service';
 import { GymService } from '@/services/gym.service';
 import { ProfileService } from '@/services/profile.service';
 import { SocialService } from '@/services/social.service';
-import { FollowableUser, Gym, Post, Profile, Trainer, Workout } from '@/types';
+import { FollowableUser, Gym, Post, Profile, Workout } from '@/types';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -25,7 +25,6 @@ export function useDiscoverPage() {
     const [activeFilter, setActiveFilter] = useState<DiscoverFilter>(() => filter === 'People' ? 'People' : 'All');
 
     const [gyms, setGyms] = useState<Gym[]>([]);
-    const [trainers, setTrainers] = useState<Trainer[]>([]);
     const [suggestedUsers, setSuggestedUsers] = useState<FollowableUser[]>([]);
     const [workouts, setWorkouts] = useState<Workout[]>([]);
     const [trendingPosts, setTrendingPosts] = useState<Post[]>([]);
@@ -53,9 +52,8 @@ export function useDiscoverPage() {
         }
 
         try {
-            const [gymsRes, trainersRes, usersRes, workoutsRes, postsRes, challengesRes, followingRes] = await Promise.all([
+            const [gymsRes, usersRes, workoutsRes, postsRes, challengesRes, followingRes] = await Promise.all([
                 GymService.getNearbyGyms(8),
-                ProfileService.getFeaturedTrainers(userId, 8),
                 ProfileService.getSuggestedUsers(userId, 10),
                 FitnessService.getPopularWorkouts(8),
                 SocialService.getFeed(24),
@@ -74,14 +72,6 @@ export function useDiscoverPage() {
                     tags: g.tags || []
                 }));
                 setGyms(formattedGyms);
-            }
-
-            if (trainersRes.data) {
-                setTrainers(trainersRes.data.map(t => ({
-                    ...t,
-                    rating: (t as any).rating,
-                    followersCount: t.followersCount ?? 0
-                })));
             }
 
             if (usersRes.data) {
@@ -200,7 +190,7 @@ export function useDiscoverPage() {
                         name: p.full_name || p.username || 'User',
                         avatar: p.avatar_url || '',
                         username: p.username,
-                        isTrainer: p.is_trainer ?? false,
+                        isTrainer: false,
                         mutualCount: 0
                     }))
                 });
@@ -218,12 +208,6 @@ export function useDiscoverPage() {
     }, [attempt, hasSearchQuery, searchQuery, userId]);
 
     const suggestedPeople: Profile[] = [
-        ...trainers.map(t => ({
-            ...t,
-            isTrainer: true,
-            isGymOwner: false,
-            role: 'trainer' as const
-        })),
         ...suggestedUsers.map(u => ({
             ...u,
             isTrainer: false,
@@ -236,7 +220,6 @@ export function useDiscoverPage() {
         activeFilter,
         setActiveFilter,
         gyms,
-        trainers,
         suggestedUsers,
         suggestedPeople,
         workouts,

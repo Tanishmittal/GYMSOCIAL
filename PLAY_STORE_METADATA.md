@@ -38,7 +38,6 @@ Whether you're hitting personal records, discovering new workout routines, or co
 
 💬 REAL-TIME MESSAGING & SOCIAL HUBS
 • Chat with workout partners, share tips, and plan gym sessions in real-time.
-• Creator Hub: Follow top trainers, fitness creators, and certified coaches.
 
 📊 PROGRESS ANALYTICS & GOAL SETTING
 • Set daily goals for calories, workouts, hydration, and active minutes.

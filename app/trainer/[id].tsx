@@ -1,2 +1,6 @@
-import { TrainerProfilePage } from '@/pages/trainer';
-export default TrainerProfilePage;
+import { Redirect, useLocalSearchParams } from 'expo-router';
+
+export default function Page() {
+    const { id } = useLocalSearchParams<{ id: string }>();
+    return <Redirect href={{ pathname: '/user/[id]', params: { id } }} />;
+}

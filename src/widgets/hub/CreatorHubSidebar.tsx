@@ -295,16 +295,6 @@ export function CreatorHubSidebar() {
                     )}
                 </Animated.View>
 
-                <View style={styles.section}>
-                    <ThemedText style={[styles.sectionHeading, { color: secondaryText }]}>
-                        COACHING & CERTIFICATION
-                    </ThemedText>
-                    <View style={[styles.card, { backgroundColor: cardColor, borderColor }]}>
-                        <ThemedText style={[styles.cardTitle, { color: textColor }]}>Trainer Verification</ThemedText>
-                        <ThemedText style={[styles.cardDesc, { color: secondaryText }]}>Coming soon</ThemedText>
-                    </View>
-                </View>
-
                 {/* Footer Watermark */}
                 <View style={styles.footer}>
                     <ThemedText style={[styles.footerText, { color: secondaryText }]}>
