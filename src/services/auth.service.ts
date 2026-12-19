@@ -1,5 +1,5 @@
-import { openAuthSessionAsync } from 'expo-web-browser';
 import type { Session } from '@supabase/supabase-js';
+import { openAuthSessionAsync } from 'expo-web-browser';
 import { supabase } from './client';
 
 let recoveryUserId: string | undefined;
@@ -112,6 +112,52 @@ export const AuthService = {
             .maybeSingle();
         if (error) throw error;
         return !!(data?.username && data?.full_name);
+    },
+
+    async getAccountStatus(userId: string): Promise<{
+        isComplete: boolean;
+        deletedAt: string | null;
+        scheduledDeletionAt: string | null;
+    }> {
+        const { data, error } = await supabase
+            .from('profiles')
+            .select('username, full_name, deleted_at, scheduled_deletion_at')
+            .eq('id', userId)
+            .maybeSingle();
+        if (error) throw error;
+        return {
+            isComplete: !!(data?.username && data?.full_name),
+            deletedAt: data?.deleted_at ?? null,
+            scheduledDeletionAt: data?.scheduled_deletion_at ?? null,
+        };
+    },
+
+    async requestAccountDeletion(): Promise<{
+        deletedAt: string | null;
+        scheduledDeletionAt: string | null;
+        error: unknown | null;
+    }> {
+        try {
+            const { data, error } = await supabase.rpc('request_account_deletion');
+            if (error) return { deletedAt: null, scheduledDeletionAt: null, error };
+            const payload = data as { deleted_at?: string; scheduled_deletion_at?: string } | null;
+            return {
+                deletedAt: payload?.deleted_at ?? null,
+                scheduledDeletionAt: payload?.scheduled_deletion_at ?? null,
+                error: null,
+            };
+        } catch (error) {
+            return { deletedAt: null, scheduledDeletionAt: null, error };
+        }
+    },
+
+    async reactivateAccount(): Promise<{ error: unknown | null }> {
+        try {
+            const { error } = await supabase.rpc('reactivate_account');
+            return { error: error ?? null };
+        } catch (error) {
+            return { error };
+        }
     },
 
     async checkUsernameAvailable(username: string): Promise<boolean> {

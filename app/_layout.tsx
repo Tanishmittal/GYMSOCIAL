@@ -2,7 +2,7 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   interpolate,
@@ -10,7 +10,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GlobalErrorBoundaryComponent } from '@/components/ErrorBoundary';
 import { UpdateBanner } from '@/components/UpdateBanner';
@@ -33,6 +33,175 @@ function AuthenticatedChat() {
   return <FloatingChat />;
 }
 
+function formatDeletionDate(iso: string | null) {
+  if (!iso) return '30 days from deactivation';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '30 days from deactivation';
+  return date.toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+}
+
+function PendingDeletionScreen({
+  scheduledDeletionAt,
+  onReactivated,
+}: {
+  scheduledDeletionAt: string | null;
+  onReactivated: () => void;
+}) {
+  const { signOut } = useAuth();
+  const insets = useSafeAreaInsets();
+  const backgroundColor = useThemeColor({}, 'background');
+  const cardColor = useThemeColor({}, 'card');
+  const borderColor = useThemeColor({}, 'border');
+  const secondaryText = useThemeColor({}, 'secondary');
+  const [reactivating, setReactivating] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const [renderedAt] = useState(() => Date.now());
+
+  const isExpired = scheduledDeletionAt
+    ? new Date(scheduledDeletionAt).getTime() <= renderedAt
+    : false;
+
+  const handleReactivate = async () => {
+    setReactivating(true);
+    setErrorMsg('');
+    try {
+      const { error } = await AuthService.reactivateAccount();
+      if (error) {
+        setErrorMsg(
+          error instanceof Error
+            ? error.message
+            : 'Could not reactivate your account. Please try again.'
+        );
+        return;
+      }
+      onReactivated();
+    } catch {
+      setErrorMsg('Could not reactivate your account. Please try again.');
+    } finally {
+      setReactivating(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      const { error } = await signOut();
+      if (error) throw error;
+    } catch {
+      Alert.alert('Could not log out', 'Check your connection and try again.');
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
+  return (
+    <View
+      style={{
+        flex: 1,
+        backgroundColor,
+        paddingTop: insets.top + 24,
+        paddingBottom: insets.bottom + 24,
+        paddingHorizontal: 24,
+        justifyContent: 'center',
+      }}
+    >
+      <View
+        style={{
+          backgroundColor: cardColor,
+          borderColor,
+          borderWidth: 1,
+          borderRadius: 20,
+          padding: 24,
+          gap: 16,
+        }}
+      >
+        <ThemedText type="title" style={{ fontSize: 22, fontWeight: '800', textAlign: 'center' }}>
+          {isExpired ? 'Account Scheduled for Removal' : 'Account Deactivated'}
+        </ThemedText>
+        <ThemedText style={{ color: secondaryText, textAlign: 'center', lineHeight: 22 }}>
+          {isExpired
+            ? 'Your 1-month reactivation window has ended. This account is pending permanent removal.'
+            : `Your account is scheduled for permanent deletion on ${formatDeletionDate(scheduledDeletionAt)}. Your profile and posts are hidden until then.`}
+        </ThemedText>
+
+        {!isExpired ? (
+          <ThemedText style={{ color: secondaryText, textAlign: 'center', fontSize: 13 }}>
+            Want to keep using GymSocial? Reactivate now to restore full access.
+          </ThemedText>
+        ) : null}
+
+        {errorMsg ? (
+          <ThemedText style={{ color: '#F04438', textAlign: 'center', fontSize: 13 }}>
+            {errorMsg}
+          </ThemedText>
+        ) : null}
+
+        {!isExpired ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            disabled={reactivating || signingOut}
+            onPress={() => { void handleReactivate(); }}
+            style={{
+              minHeight: 48,
+              borderRadius: 12,
+              backgroundColor: '#111111',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginTop: 4,
+              opacity: reactivating ? 0.7 : 1,
+            }}
+          >
+            {reactivating ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <ThemedText style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 16 }}>
+                Reactivate Account
+              </ThemedText>
+            )}
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={() => { void Linking.openURL('mailto:support@gymsocial.in?subject=Account%20Reactivation'); }}
+            style={{
+              minHeight: 48,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor,
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginTop: 4,
+            }}
+          >
+            <ThemedText style={{ fontWeight: '700', fontSize: 15 }}>Contact Support</ThemedText>
+          </TouchableOpacity>
+        )}
+
+        <TouchableOpacity
+          accessibilityRole="button"
+          disabled={reactivating || signingOut}
+          onPress={() => { void handleSignOut(); }}
+          style={{
+            minHeight: 44,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <ThemedText style={{ color: '#F04438', fontWeight: '700', fontSize: 15 }}>
+            {signingOut ? 'Logging out…' : 'Log Out'}
+          </ThemedText>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const segments = useSegments();
@@ -42,29 +211,44 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     user: NonNullable<typeof user>;
     attempt: number;
     complete: boolean | null;
+    deletedAt: string | null;
+    scheduledDeletionAt: string | null;
   }>();
   const current = profile && profile.user === user && profile.attempt === attempt ? profile : undefined;
   const isProfileComplete = current?.complete;
+  const isDeleted = Boolean(current?.deletedAt);
   const isProfileChecking = !!user && !current;
   const profileFailed = isProfileComplete === null;
 
   useEffect(() => {
     if (loading || !user) return;
     let cancelled = false;
-    void AuthService.isProfileComplete(user.id).then(complete => {
-      if (!cancelled) setProfile({ user, attempt, complete });
+    void AuthService.getAccountStatus(user.id).then(status => {
+      if (!cancelled) {
+        setProfile({
+          user,
+          attempt,
+          complete: status.isComplete,
+          deletedAt: status.deletedAt,
+          scheduledDeletionAt: status.scheduledDeletionAt,
+        });
+      }
     }).catch(() => {
       if (cancelled) return;
       // Keep the current screen during a failed background session refresh.
       setProfile(previous => ({
-        user, attempt, complete: previous?.user.id === user.id && previous.complete ? true : null,
+        user,
+        attempt,
+        complete: previous?.user.id === user.id && previous.complete ? true : null,
+        deletedAt: previous?.user.id === user.id ? previous.deletedAt : null,
+        scheduledDeletionAt: previous?.user.id === user.id ? previous.scheduledDeletionAt : null,
       }));
     });
     return () => { cancelled = true; };
   }, [user, loading, attempt]);
 
   useEffect(() => {
-    if (loading || isProfileChecking || profileFailed) return;
+    if (loading || isProfileChecking || profileFailed || isDeleted) return;
 
     const inAuthGroup = segments[0] === '(auth)';
     const isPublicRoute =
@@ -85,7 +269,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     } else if (user && (segments as any).length === 0) {
       router.replace('/(tabs)');
     }
-  }, [user, loading, segments, isProfileComplete, isProfileChecking, profileFailed, router]);
+  }, [user, loading, segments, isProfileComplete, isProfileChecking, profileFailed, isDeleted, router]);
 
   if (profileFailed && segments[0] !== 'auth') {
     return (
@@ -103,6 +287,15 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
         <ActivityIndicator size="large" color="#2E90FA" />
       </View>
+    );
+  }
+
+  if (user && isDeleted && segments[0] !== 'auth') {
+    return (
+      <PendingDeletionScreen
+        scheduledDeletionAt={current?.scheduledDeletionAt ?? null}
+        onReactivated={() => setAttempt(value => value + 1)}
+      />
     );
   }
 

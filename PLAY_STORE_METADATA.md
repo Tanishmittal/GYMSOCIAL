@@ -60,6 +60,7 @@ Download GymSocial today and take your fitness journey to the next level!
 - **Package Name / Application ID**: `com.gymsocial.app`
 - **Website URL**: `https://gymsocial.in`
 - **Privacy Policy URL**: `https://gymsocial.in/privacy-policy.html`
+- **Account Deletion URL**: `https://gymsocial.in/delete-account`
 - **Support Email**: `support@gymsocial.in`
 - **Tags**: Fitness, Social Networking, Health, Workout Planner
 - **Target Age Group**: 18 and over (or 13+)
@@ -85,7 +86,7 @@ Copy these answers into the **Data Safety** section:
 ### Data Collection & Sharing Overview:
 - **Does your app collect or share any of the required user data types?**: **Yes**
 - **Is all of the user data collected by your app encrypted in transit?**: **Yes** (Supabase HTTPS / TLS 1.3 encryption)
-- **Do you provide a way for users to request that their data be deleted?**: **Yes** (Account deletion option in settings / support email)
+- **Do you provide a way for users to request that their data be deleted?**: **Yes** (In-app **Settings → Delete Account** and public web page at `https://gymsocial.in/delete-account`; soft deletion with immediate hiding and a 1-month reactivation window before permanent removal)
 
 ### Specific Data Types Collected:
 1. **Personal Info**:
@@ -109,5 +110,5 @@ Welcome to GymSocial 1.0.0!
 • Interactive social feed to share fitness achievements
 • Real-time chat with gym partners and community members
 • Progress dashboard and hydration tracker
-• Performance optimizations and smooth dark-mode UI
+• Performance optimizations and smooth light-mode UI
 ```
