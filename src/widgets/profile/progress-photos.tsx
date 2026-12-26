@@ -1,3 +1,4 @@
+import { MediaImage } from '@/elements/media-image';
 import { ImageViewerModal } from '@/components/ImageViewerModal';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
@@ -241,7 +242,7 @@ export function ProgressPhotos({ userId, isOwner = true, onAddPress }: ProgressP
                                 activeOpacity={0.88}
                                 onPress={() => setViewerIndex(index)}
                             >
-                                <Image source={{ uri: item.image }} style={styles.photo} resizeMode="cover" />
+                                <MediaImage source={{ uri: item.image }} style={styles.photo} resizeMode="cover" />
 
                                 {item.date ? (
                                     <View style={styles.dateBadge}>

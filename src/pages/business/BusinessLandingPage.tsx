@@ -75,10 +75,10 @@ export function BusinessLandingPage() {
                             <ThemedText style={[styles.badgeText, { color: primaryColor }]}>GYMSOCIAL BUSINESS</ThemedText>
                         </View>
                         <ThemedText style={[styles.heroTitle, { color: textColor }]}>
-                            Grow Your Facility.
+                            List your gym
                         </ThemedText>
                         <ThemedText style={[styles.heroSubtitle, { color: secondaryText }]}>
-                            List your gym, sell digital passes, and connect with thousands of local fitness athletes on GymSocial.
+                            Help people discover your gym and compare plans.
                         </ThemedText>
                     </View>
 
@@ -90,10 +90,10 @@ export function BusinessLandingPage() {
                             </View>
                             <View style={styles.featureTextGroup}>
                                 <ThemedText style={[styles.featureTitle, { color: textColor }]}>
-                                    Verified Facility Page
+                                    Gym profile
                                 </ThemedText>
                                 <ThemedText style={[styles.featureDesc, { color: secondaryText }]}>
-                                    Showcase photos, equipment catalog, operating hours, and amenities on the GymSocial discovery map.
+                                    Share your address, opening hours, photos and amenities.
                                 </ThemedText>
                             </View>
                         </View>
@@ -104,10 +104,10 @@ export function BusinessLandingPage() {
                             </View>
                             <View style={styles.featureTextGroup}>
                                 <ThemedText style={[styles.featureTitle, { color: textColor }]}>
-                                    Digital Passes & QR Check-Ins
+                                    Plans and enquiries
                                 </ThemedText>
                                 <ThemedText style={[styles.featureDesc, { color: secondaryText }]}>
-                                    Sell guest passes and monthly subscriptions with instant sub-second QR code verification.
+                                    List prices and benefits for day passes and monthly plans. Answer enquiries in chat.
                                 </ThemedText>
                             </View>
                         </View>
@@ -121,7 +121,7 @@ export function BusinessLandingPage() {
                                     Gym staff roster
                                 </ThemedText>
                                 <ThemedText style={[styles.featureDesc, { color: secondaryText }]}>
-                                    Connect in-house certified coaches to your gym profile for member personal training discovery.
+                                    List your staff and their roles, and link their GymSocial profiles.
                                 </ThemedText>
                             </View>
                         </View>
@@ -129,29 +129,11 @@ export function BusinessLandingPage() {
 
                     {/* Partner Program Card */}
                     <View style={[styles.partnerCard, { backgroundColor: cardColor, borderColor }]}>
-                        <ThemedText style={[styles.partnerOverline, { color: secondaryText }]}>PARTNER PROGRAM</ThemedText>
-                        <ThemedText style={[styles.partnerTitle, { color: textColor }]}>Start for Free</ThemedText>
+                        <ThemedText style={[styles.partnerOverline, { color: secondaryText }]}>GETTING STARTED</ThemedText>
+                        <ThemedText style={[styles.partnerTitle, { color: textColor }]}>Create your listing</ThemedText>
                         <ThemedText style={[styles.partnerDesc, { color: secondaryText }]}>
-                            Join hundreds of partner gyms using GymSocial to modernize their facility and reach local fitness athletes.
+                            Start with your gym name and address. Add photos, plans and staff now or come back to your draft later.
                         </ThemedText>
-
-                        {/* Stats Metrics Row */}
-                        <View style={[styles.statsRow, { backgroundColor: badgeBg }]}>
-                            <View style={styles.statItem}>
-                                <ThemedText style={[styles.statValue, { color: textColor }]}>$0</ThemedText>
-                                <ThemedText style={[styles.statLabel, { color: secondaryText }]}>Listing Fee</ThemedText>
-                            </View>
-                            <View style={[styles.statDivider, { backgroundColor: borderColor }]} />
-                            <View style={styles.statItem}>
-                                <ThemedText style={[styles.statValue, { color: textColor }]}>3 Min</ThemedText>
-                                <ThemedText style={[styles.statLabel, { color: secondaryText }]}>Setup Time</ThemedText>
-                            </View>
-                            <View style={[styles.statDivider, { backgroundColor: borderColor }]} />
-                            <View style={styles.statItem}>
-                                <ThemedText style={[styles.statValue, { color: textColor }]}>500+</ThemedText>
-                                <ThemedText style={[styles.statLabel, { color: secondaryText }]}>Gyms</ThemedText>
-                            </View>
-                        </View>
 
                         {/* Primary Button */}
                         <TouchableOpacity
@@ -160,7 +142,7 @@ export function BusinessLandingPage() {
                             activeOpacity={0.85}
                         >
                             <ThemedText style={[styles.primaryButtonText, { color: backgroundColor }]}>
-                                List Your Gym Facility
+                                Register your gym
                             </ThemedText>
                             <IconSymbol name="arrow.right" size={16} color={backgroundColor} />
                         </TouchableOpacity>
@@ -272,31 +254,6 @@ const styles = StyleSheet.create({
     partnerDesc: {
         fontSize: 13.5,
         lineHeight: 20,
-    },
-    statsRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-around',
-        paddingVertical: 12,
-        borderRadius: 12,
-        marginVertical: 4,
-    },
-    statItem: {
-        alignItems: 'center',
-        flex: 1,
-    },
-    statValue: {
-        fontSize: 16,
-        fontWeight: '900',
-    },
-    statLabel: {
-        fontSize: 11,
-        fontWeight: '600',
-        marginTop: 2,
-    },
-    statDivider: {
-        width: 1,
-        height: 20,
     },
     primaryButton: {
         flexDirection: 'row',

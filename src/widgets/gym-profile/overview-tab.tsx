@@ -4,7 +4,7 @@ import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { GymService } from '@/services/gym.service';
-import { getPlanFeatures } from '@/widgets/gym-profile/plans-tab';
+import { getPlanFeatures } from '@/domains/gym/plan-features';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import React, { useState } from 'react';
@@ -154,7 +154,7 @@ export function OverviewTab({
                         <View style={styles.titleWithIcon}>
                             <IconSymbol name="creditcard.fill" size={16} color={primaryColor} />
                             <ThemedText style={styles.cardTitle}>
-                                Subscription Plans ({plans.length})
+                                Plans & Passes ({plans.length})
                             </ThemedText>
                         </View>
                         <TouchableOpacity
@@ -171,7 +171,8 @@ export function OverviewTab({
                     {plans.length <= 3 ? (
                         <View style={styles.plansRow}>
                             {plans.map((p: any, idx: number) => {
-                                const planTitle = p.title || p.name || 'Subscription';
+                                const firstPerk = getPlanFeatures(p)[0];
+                                const planTitle = p.title || p.name || 'Gym pass';
                                 const rawPriceStr = String(p.price || '0');
                                 const currency = p.currency || (rawPriceStr.match(/^[^\d\s]+/)?.[0]) || '$';
                                 const numericPrice = rawPriceStr.replace(/^[^\d.]+/, '');
@@ -217,9 +218,11 @@ export function OverviewTab({
                                             )}
                                         </View>
 
-                                        <ThemedText style={[styles.planCardPerk, { color: secondaryText }]} numberOfLines={1}>
-                                            {getPlanFeatures(p)[0]}
-                                        </ThemedText>
+                                        {firstPerk && (
+                                            <ThemedText style={[styles.planCardPerk, { color: secondaryText }]} numberOfLines={1}>
+                                                {firstPerk}
+                                            </ThemedText>
+                                        )}
                                     </TouchableOpacity>
                                 );
                             })}
@@ -231,7 +234,8 @@ export function OverviewTab({
                             contentContainerStyle={styles.plansScroll}
                         >
                             {plans.map((p: any, idx: number) => {
-                                const planTitle = p.title || p.name || 'Subscription';
+                                const firstPerk = getPlanFeatures(p)[0];
+                                const planTitle = p.title || p.name || 'Gym pass';
                                 const rawPriceStr = String(p.price || '0');
                                 const currency = p.currency || (rawPriceStr.match(/^[^\d\s]+/)?.[0]) || '$';
                                 const numericPrice = rawPriceStr.replace(/^[^\d.]+/, '');
@@ -277,9 +281,11 @@ export function OverviewTab({
                                             )}
                                         </View>
 
-                                        <ThemedText style={[styles.planCardPerk, { color: secondaryText }]} numberOfLines={1}>
-                                            {getPlanFeatures(p)[0]}
-                                        </ThemedText>
+                                        {firstPerk && (
+                                            <ThemedText style={[styles.planCardPerk, { color: secondaryText }]} numberOfLines={1}>
+                                                {firstPerk}
+                                            </ThemedText>
+                                        )}
                                     </TouchableOpacity>
                                 );
                             })}

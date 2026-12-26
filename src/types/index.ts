@@ -110,6 +110,7 @@ export interface Post {
 }
 
 export interface GymProfile extends Gym {
+    ownerId?: string | null;
     owner?: { id: string; name: string; avatar?: string };
     headerUrl?: string; // Mapped from image_url
     followers: string;
@@ -150,7 +151,7 @@ export interface GymFormData {
     gallery: string[];
     amenities: string[];
     equipment: string[];
-    pricing: { name: string; price: string; period: string }[];
+    pricing: { name: string; price: string; period: string; currency?: string; features?: string[] }[];
     classes: string[];
     trainers: string[];
     events: { title: string; date: string }[];

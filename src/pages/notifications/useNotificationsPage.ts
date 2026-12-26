@@ -1,6 +1,7 @@
 import { useAuth } from '@/services/auth-context';
 import { AppNotification, NotificationsService } from '@/services/notifications.service';
-import { useCallback, useEffect, useState } from 'react';
+import { withTimeout } from '@/utils/with-timeout';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export function useNotificationsPage() {
     const { user, loading: authLoading } = useAuth();
@@ -8,7 +9,9 @@ export function useNotificationsPage() {
     const [error, setError] = useState<string | null>(null);
     const [items, setItems] = useState<AppNotification[]>([]);
 
+    const request = useRef(0);
     const loadNotifications = useCallback(async () => {
+        const id = ++request.current;
         if (!user) {
             setLoading(false);
             setItems([]);
@@ -17,16 +20,15 @@ export function useNotificationsPage() {
 
         setLoading(true);
         setError(null);
-        const res = await NotificationsService.listForCurrentUser(50);
-
-        if (res.error) {
-            // @ts-ignore
-            setError(res.error.message || 'Failed to load notifications');
-            setItems([]);
-        } else {
-            setItems(res.data ?? []);
+        try {
+            const res = await withTimeout(NotificationsService.listForCurrentUser(50));
+            if (res.error) throw res.error;
+            if (id === request.current) setItems(res.data ?? []);
+        } catch {
+            if (id === request.current) setError('Could not load notifications. Check your connection and retry.');
+        } finally {
+            if (id === request.current) setLoading(false);
         }
-        setLoading(false);
     }, [user]);
 
     useEffect(() => {

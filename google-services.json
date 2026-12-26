@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1037210491806",
+    "project_id": "gymsocial-dde27",
+    "storage_bucket": "gymsocial-dde27.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1037210491806:android:fc7b4a982571ec5622548f",
+        "android_client_info": {
+          "package_name": "com.gymsocial.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBpfh2DyGGONiICigNppOGQ1n8GEIjL0mc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -16,7 +16,8 @@ export function useChatDetailPage() {
 
     const { messages, loading, failed, history, append } = useConversation(user?.id, partnerId);
     const { message, setMessage, selectedImage, setSelectedImage, isUploading, handleSend, sendQuickReaction } =
-        useChatComposer(user?.id, partnerId, loading, append);
+        useChatComposer(user?.id, partnerId, loading, append,
+            typeof params.enquiry === 'string' ? params.enquiry.slice(0, 500) : '');
     const [recipient, setRecipient] = useState({
         id: partnerId,
         name: 'User',

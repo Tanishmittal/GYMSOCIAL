@@ -1,3 +1,4 @@
+import { GYM_SUBSCRIPTIONS_ENABLED } from '@/domains/gym/subscriptions';
 import { formatTimeAgo } from '@/utils/date';
 import { supabase } from './client';
 
@@ -14,6 +15,11 @@ export type AppNotification = {
   postImage?: string;
 };
 
+// Apply before pagination and counting. Preserve ordinary notifications with no subtype.
+const visibleTypes = GYM_SUBSCRIPTIONS_ENABLED
+  ? 'type.neq.message'
+  : 'data->>type.is.null,data->>type.not.in.(gym_join_request,gym_join_approved,gym_join_declined,gym_membership_removed)';
+
 export const NotificationsService = {
   async listForCurrentUser(limit = 50) {
     const { data: auth } = await supabase.auth.getUser();
@@ -25,6 +31,7 @@ export const NotificationsService = {
       .select('id, type, message, is_read, created_at, data')
       .eq('user_id', userId)
       .neq('type', 'message')
+      .or(visibleTypes)
       .order('created_at', { ascending: false })
       .limit(limit);
 
@@ -91,6 +98,7 @@ export const NotificationsService = {
       .select('*', { count: 'exact', head: true })
       .eq('user_id', userId)
       .neq('type', 'message')
+      .or(visibleTypes)
       .eq('is_read', false);
 
     if (error) return { count: 0, error };
@@ -114,6 +122,8 @@ export const NotificationsService = {
       .from('notifications')
       .update({ is_read: true })
       .eq('user_id', userId)
+      .neq('type', 'message')
+      .or(visibleTypes)
       .eq('is_read', false);
 
     return { error };

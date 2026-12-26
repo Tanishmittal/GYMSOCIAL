@@ -212,6 +212,7 @@ export function useOnboardingPage() {
         setLoading(true);
 
         try {
+            await AuthService.acceptRules(user.id);
             let avatarUrl: string | undefined = undefined;
 
             if (avatar) {
@@ -239,7 +240,7 @@ export function useOnboardingPage() {
                     full_name: displayName.trim(),
                     username: username.trim().toLowerCase(),
                     avatar_url: avatarUrl,
-                    age: calculatedAge ?? undefined,
+                    age: calculatedAge,
                     dob: isoDob,
                 }
             );

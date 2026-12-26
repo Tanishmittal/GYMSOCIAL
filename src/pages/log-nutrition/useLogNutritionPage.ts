@@ -38,7 +38,7 @@ export function useLogNutritionPage() {
             setLoading(true);
             const [logsRes, profileRes] = await Promise.all([
                 NutritionService.getDailyLogs(user.id, day),
-                ProfileService.getProfile(user.id)
+                ProfileService.getMyFitnessProfile(user.id)
             ]);
 
             if (!active) return;

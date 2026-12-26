@@ -14,7 +14,7 @@ jest.mock('@/services/fitness.service', () => ({ FitnessService: {
     getUserGoals: jest.fn(), getActivityHeatmap: jest.fn(),
 } }));
 jest.mock('@/services/nutrition.service', () => ({ NutritionService: { getDailyStats: jest.fn() } }));
-jest.mock('@/services/profile.service', () => ({ ProfileService: { getProfile: jest.fn() } }));
+jest.mock('@/services/profile.service', () => ({ ProfileService: { getMyFitnessProfile: jest.fn() } }));
 
 let result;
 let root;
@@ -26,7 +26,7 @@ function Probe() {
 
 beforeEach(async () => {
     jest.clearAllMocks();
-    ProfileService.getProfile.mockResolvedValue({ data: { id: 'user' } });
+    ProfileService.getMyFitnessProfile.mockResolvedValue({ data: { id: 'user' } });
     FitnessService.getActivityHeatmap.mockResolvedValue({ data: [] });
     FitnessService.getUserGoals.mockResolvedValue({ data: [{ id: 'goal' }] });
     NutritionService.getDailyStats.mockResolvedValue({ data: { calories: 650 } });
@@ -48,13 +48,13 @@ test('failed sections recover independently without repeating profile or activit
     await act(async () => result.refreshGoals());
     expect(result.goalsError).toBe(false);
     expect(result.goals).toEqual([{ id: 'goal' }]);
-    expect(ProfileService.getProfile).toHaveBeenCalledTimes(1);
+    expect(ProfileService.getMyFitnessProfile).toHaveBeenCalledTimes(1);
     expect(result.revision).toBe(1);
 });
 
 test('late dashboard responses cannot replace newer data', async () => {
     let finish;
-    ProfileService.getProfile.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    ProfileService.getMyFitnessProfile.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
     let pending;
     await act(async () => { pending = result.loadDashboardData(); });
     await act(async () => result.loadDashboardData());

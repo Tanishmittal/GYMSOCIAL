@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 
 export function useChatComposer(sender: string | undefined, partner: string | null | undefined, loading: boolean,
-    append: (message: ChatMessage) => void) {
-    const [message, setMessage] = useState('');
+    append: (message: ChatMessage) => void, initialDraft = '') {
+    const [message, setMessage] = useState(initialDraft);
     const [selectedImage, setSelectedImage] = useState<string | null>(null);
     const [isUploading, setIsUploading] = useState(false);
     const pending = useRef(false);
@@ -12,7 +12,7 @@ export function useChatComposer(sender: string | undefined, partner: string | nu
     const [previous, setPrevious] = useState(conversation);
     if (previous !== conversation) {
         setPrevious(conversation);
-        setMessage('');
+        setMessage(initialDraft);
         setSelectedImage(null);
         setIsUploading(false);
     }
@@ -37,8 +37,13 @@ export function useChatComposer(sender: string | undefined, partner: string | nu
                 setMessage('');
                 setSelectedImage(null);
             }
-        } catch {
-            if (id === request.current) Alert.alert('Send not confirmed', 'Check your connection and try again.');
+        } catch (error) {
+            if (id !== request.current) return;
+            if (error && typeof error === 'object' && 'code' in error && error.code === '42501') {
+                Alert.alert('Message not sent', 'Messaging is unavailable for this conversation.');
+            } else {
+                Alert.alert('Send not confirmed', 'Check your connection and try again.');
+            }
         } finally {
             if (id === request.current) {
                 pending.current = false;

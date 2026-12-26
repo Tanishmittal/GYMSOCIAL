@@ -7,13 +7,13 @@ import { Alert } from 'react-native';
 
 export function useAddStoryPage() {
     const router = useRouter();
-    const [photo, setPhoto] = useState<{ uri: string; base64?: string | null } | null>(null);
+    const [photo, setPhoto] = useState<{ uri: string } | null>(null);
     const imageUri = photo?.uri ?? null;
     const [isLoading, setIsLoading] = useState(false);
     const [storyError, setStoryError] = useState('');
 
-    const selectPhoto = (uri: string | null, base64?: string | null) => {
-        setPhoto(uri ? { uri, base64 } : null);
+    const selectPhoto = (uri: string | null) => {
+        setPhoto(uri ? { uri } : null);
         setStoryError('');
     };
 
@@ -29,13 +29,12 @@ export function useAddStoryPage() {
         const result = await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ['images'],
             allowsEditing: false,
-            base64: true,
             quality: 0.8,
         });
 
         if (!result.canceled) {
-            const { uri, base64 } = result.assets[0];
-            selectPhoto(uri, base64);
+            const { uri } = result.assets[0];
+            selectPhoto(uri);
         }
     };
 
@@ -48,13 +47,12 @@ export function useAddStoryPage() {
 
         const result = await ImagePicker.launchCameraAsync({
             allowsEditing: false,
-            base64: true,
             quality: 0.8,
         });
 
         if (!result.canceled) {
-            const { uri, base64 } = result.assets[0];
-            selectPhoto(uri, base64);
+            const { uri } = result.assets[0];
+            selectPhoto(uri);
         }
     };
 
@@ -71,7 +69,7 @@ export function useAddStoryPage() {
             const { data: publicUrl, error: uploadError } = await StorageService.uploadImage(
                 'stories',
                 'uploads',
-                photo?.base64 ? `data:image/jpeg;base64,${photo.base64}` : imageUri
+                imageUri
             );
 
             if (uploadError) throw uploadError;

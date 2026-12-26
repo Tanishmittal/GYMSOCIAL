@@ -12,8 +12,8 @@ import { FollowedGymItem, RelationTab, useUserRelationsPage } from './useUserRel
 
 const RELATION_TABS: { key: RelationTab; label: string }[] = [
     { key: 'followers', label: 'Followers' },
-    { key: 'following', label: 'Following (People)' },
-    { key: 'following-gyms', label: 'Following (Gyms)' },
+    { key: 'following', label: 'Following' },
+    { key: 'following-gyms', label: 'Gyms' },
 ];
 
 const EMPTY_MESSAGES: Record<RelationTab, string> = {
@@ -80,7 +80,7 @@ export function UserRelationsPage() {
                             onPress={() => router.push({ pathname: '/gym/[id]', params: { id: gym.id } })}
                             style={({ pressed }) => [
                                 styles.gymRow,
-                                { backgroundColor: cardBg, borderColor, opacity: pressed ? 0.75 : 1 },
+                                { backgroundColor: cardBg, opacity: pressed ? 0.75 : 1 },
                             ]}
                         >
                             <Avatar uri={gym.image_url || undefined} name={gym.name} size={42} />
@@ -173,7 +173,6 @@ const styles = StyleSheet.create({
         gap: 12,
         padding: 12,
         borderRadius: 14,
-        borderWidth: 1,
         minHeight: 64,
         marginBottom: 10,
     },

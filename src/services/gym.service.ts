@@ -1,3 +1,4 @@
+import { validatePlan } from '@/domains/gym/plan-validation';
 import {
     GymFormData,
     GymMembership,
@@ -65,6 +66,13 @@ function flattenMembership(row: any): GymMembership {
 }
 
 export const GymService = {
+    async getOwnerProfile(ownerId: string) {
+        const { data, error } = await supabase.from('profiles')
+            .select('full_name, username, avatar_url').eq('id', ownerId).maybeSingle();
+        if (error) throw error;
+        return data;
+    },
+
     async getGym(gymId: string) {
         const { data, error } = await supabase
             .from('gyms')
@@ -204,15 +212,18 @@ export const GymService = {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return { error: new Error('User not authenticated') };
 
-        // 1. Insert into gyms core table
-        const { data: gym, error: gymError } = await supabase
-            .from('gyms')
-            .insert({
+        for (const plan of formData.pricing ?? []) {
+            const { error } = validatePlan(plan.name, String(plan.price));
+            if (error) return { error: new Error(error) };
+        }
+
+        // One transaction. Never publish a partial gym or discard its draft on failure.
+        const { data, error } = await supabase.rpc('publish_gym', {
+            p_gym: {
                 name: formData.name,
                 description: formData.about,
                 address: formData.location,
                 image_url: formData.headerUrl,
-                owner_id: user.id,
                 membership_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata',
                 config: {
                     logoUrl: formData.logoUrl,
@@ -232,35 +243,16 @@ export const GymService = {
                         facebook: formData.facebook
                     }
                 }
-            })
-            .select()
-            .single();
-
-        if (gymError) return { error: gymError };
-
-        // 2. Insert amenities
-        if (formData.amenities?.length > 0) {
-            await supabase.from('gym_amenities').insert(
-                formData.amenities.map((a: string) => ({
-                    gym_id: gym.id,
-                    name: a
-                }))
-            );
-        }
-
-        // 3. Add plans
-        if (formData.pricing?.length > 0) {
-            const plans = formData.pricing.map(p => ({
-                gym_id: gym.id,
-                name: p.name,
-                price: parseFloat(String(p.price).replace('$', '')) || 0,
-                features: p.period || 'month'
-            }));
-            const { error: plansError } = await supabase.from('gym_plans').insert(plans);
-            if (plansError) console.error('Error saving plans:', plansError);
-        }
-
-        return { data: gym, error: null };
+            },
+            p_amenities: formData.amenities ?? [],
+            p_plans: (formData.pricing ?? []).map(p => ({
+                name: p.name.trim(),
+                price: Number(p.price),
+                features: { currency: p.currency || '$', period: p.period || 'month', features: p.features || [] },
+            })),
+        });
+        if (error || !data) return { error: error ?? new Error('Gym publication was not confirmed.') };
+        return { data, error: null };
     },
 
     async updateGym(gymId: string, formData: Omit<GymFormData, 'pricing'>) {
@@ -421,7 +413,7 @@ export const GymService = {
     },
 
     async deleteGymPlan(planId: string) {
-        const { error } = await supabase.from('gym_plans').delete().eq('id', planId);
+        const { error } = await supabase.from('gym_plans').delete().eq('id', planId).select('id').single();
         return { error };
     },
 
@@ -469,7 +461,7 @@ export const GymService = {
 
         const { error } = await supabase
             .from('gym_followers')
-            .upsert({ gym_id: gymId, user_id: user.id });
+            .upsert({ gym_id: gymId, user_id: user.id }, { onConflict: 'gym_id,user_id', ignoreDuplicates: true });
 
         return { error };
     },
@@ -489,16 +481,16 @@ export const GymService = {
 
     async isFollowingGym(gymId: string) {
         const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return { isFollowing: false };
+        if (!user) return { isFollowing: false, error: null };
 
-        const { data } = await supabase
+        const { data, error } = await supabase
             .from('gym_followers')
             .select('gym_id')
             .eq('gym_id', gymId)
             .eq('user_id', user.id)
             .maybeSingle();
 
-        return { isFollowing: !!data };
+        return { isFollowing: !!data, error };
     },
 
     async getFollowerCount(gymId: string, signal?: AbortSignal) {
@@ -531,21 +523,23 @@ export const GymService = {
 
         const { data, error } = await supabase
             .from('gym_followers')
-            .select('gym_id, created_at, gym:gyms(id, name, location, image_url, is_verified)')
+            .select('gym_id, created_at, gym:gyms(id, name, address, image_url, config)')
             .eq('user_id', targetUserId)
             .order('created_at', { ascending: false });
 
         const gyms = (data || [])
             .map((row: any) => row.gym)
-            .filter((g: any) => !!g?.id);
+            .filter((g: any) => !!g?.id)
+            .map((g: any) => ({ id: g.id, name: g.name, location: g.address, image_url: g.config?.logoUrl || g.image_url }));
 
         return { data: gyms, error };
     },
 
-    // ========== MEMBERSHIP METHODS ==========
+    // Subscription methods are intentionally retained for a future release. See docs/gym-subscriptions.md.
     async getActiveMemberCount(gymId: string, signal?: AbortSignal) {
-        const query = supabase.rpc('get_gym_active_roster', { p_gym_id: gymId }, { count: 'exact', head: true });
-        return signal ? query.abortSignal(signal) : query;
+        const query = supabase.rpc('get_gym_active_member_count', { p_gym_id: gymId });
+        const { data, error } = await (signal ? query.abortSignal(signal) : query);
+        return { count: typeof data === 'number' ? data : 0, error };
     },
 
     async requestToJoin(gymId: string, plan?: GymPlanSummary) {
@@ -562,6 +556,10 @@ export const GymService = {
                 user_id: user.id,
                 status: 'pending',
                 plan_id: plan?.id ?? null,
+                // The trigger checks what the member saw, then stores the catalog values.
+                plan_price: plan?.price ?? null,
+                plan_currency: plan?.currency ?? '$',
+                plan_period: plan?.period ?? 'month',
             };
 
             const { data, error } = await supabase
@@ -577,16 +575,19 @@ export const GymService = {
     },
 
     async getMembershipStatus(gymId: string) {
-        const { data: { user } } = await supabase.auth.getUser();
+        const { data: { session }, error: authError } = await supabase.auth.getSession();
+        if (authError) throw authError;
+        const user = session?.user;
         if (!user) return { status: null, membership: null };
 
-        const { data } = await supabase
+        const { data, error } = await supabase
             .from('gym_members')
             .select(`*, ${MEMBERSHIP_TERMS_SELECT}, ${MEMBERSHIP_DETAILS_SELECT}`)
             .eq('gym_id', gymId)
             .eq('user_id', user.id)
             .maybeSingle();
 
+        if (error) throw error;
         const member = data ? flattenMembership(data) : null;
         return {
             status: member ? getEffectiveMembershipStatus(member) : null,
@@ -615,7 +616,9 @@ export const GymService = {
 
     async getMyMemberships(gymId?: string): Promise<{ data: GymMembership[]; error: unknown }> {
         try {
-            const { data: { user } } = await supabase.auth.getUser();
+            const { data: { session }, error: authError } = await supabase.auth.getSession();
+            if (authError) throw authError;
+            const user = session?.user;
             if (!user) return { data: [], error: new Error('User not authenticated') };
 
             const query = supabase
@@ -750,17 +753,21 @@ export const GymService = {
 
     async recordPayment(
         membershipId: string,
-        payment: { amount: number; paymentMethod: PaymentMethod; notes?: string; requestKey: string; termId?: string | null }
+        payment: {
+            amount: number; paymentMethod: PaymentMethod; notes?: string; requestKey: string;
+            termId: string | null; expectedBalance: number; currency: string;
+        }
     ) {
-        const payload = {
+        const { error } = await supabase.rpc('record_gym_payment', {
+            p_membership_id: membershipId,
+            p_term_id: payment.termId,
+            p_expected_balance: payment.expectedBalance,
+            p_currency: payment.currency,
             p_amount: payment.amount,
             p_payment_method: payment.paymentMethod,
             p_notes: payment.notes?.trim() || null,
             p_request_key: payment.requestKey,
-        };
-        const { error } = payment.termId
-            ? await supabase.rpc('record_gym_term_payment', { ...payload, p_term_id: payment.termId })
-            : await supabase.rpc('record_gym_membership_payment', { ...payload, p_membership_id: membershipId });
+        });
         return { error };
     },
 
@@ -812,12 +819,10 @@ export const GymService = {
     },
 
     async rejectMember(membershipId: string) {
-        const { error } = await supabase
-            .from('gym_members')
+        const { data, error } = await supabase.from('gym_members')
             .update({ status: 'rejected' })
-            .eq('id', membershipId);
-
-        return { error };
+            .eq('id', membershipId).eq('status', 'pending').select('id').maybeSingle();
+        return { error: error ?? (data ? null : new Error('This request is no longer pending.')) };
     },
 
     async removeMember(membershipId: string) {
@@ -829,21 +834,6 @@ export const GymService = {
             .maybeSingle();
 
         return { error: error ?? (data ? null : new Error('Membership could not be removed.')) };
-    },
-
-    subscribeToGymMembers(gymId: string, onChange: () => void) {
-        const channel = supabase
-            .channel(`gym-members-realtime-${gymId}`)
-            .on(
-                'postgres_changes',
-                { event: '*', schema: 'public', table: 'gym_members', filter: `gym_id=eq.${gymId}` },
-                () => onChange()
-            )
-            .subscribe();
-
-        return () => {
-            supabase.removeChannel(channel);
-        };
     },
 
     // ========== OWNERSHIP CHECK ==========

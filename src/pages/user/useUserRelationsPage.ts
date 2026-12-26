@@ -1,7 +1,7 @@
 import { supabase } from '@/services/client';
 import { GymService } from '@/services/gym.service';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 
 export interface FollowedGymItem {
     id: string;
@@ -20,7 +20,7 @@ function normalizeRelationTab(type?: string): RelationTab {
 }
 
 export function useUserRelationsPage() {
-    const { type = 'followers', username = 'User', userId } = useLocalSearchParams<{ type: string; username: string; userId?: string }>();
+    const { type = 'followers', username, userId } = useLocalSearchParams<{ type: string; username: string; userId?: string }>();
     const router = useRouter();
     const [activeTab, setActiveTab] = useState<RelationTab>(() => normalizeRelationTab(type));
     const [followers, setFollowers] = useState<any[]>([]);
@@ -28,7 +28,8 @@ export function useUserRelationsPage() {
     const [followedGyms, setFollowedGyms] = useState<FollowedGymItem[]>([]);
     const [loading, setLoading] = useState(true);
 
-    useEffect(() => {
+    useFocusEffect(useCallback(() => {
+        let active = true;
         const fetchRelations = async () => {
             setLoading(true);
             try {
@@ -68,6 +69,7 @@ export function useUserRelationsPage() {
                     GymService.getFollowedGyms(targetId),
                 ]);
 
+                if (!active) return;
                 setFollowers(
                     (followersRes.data || []).map((item: any) => ({
                         id: item.follower?.id,
@@ -88,12 +90,13 @@ export function useUserRelationsPage() {
             } catch (err) {
                 console.error('Error fetching relations:', err);
             } finally {
-                setLoading(false);
+                if (active) setLoading(false);
             }
         };
 
-        fetchRelations();
-    }, [username, userId]);
+        void fetchRelations();
+        return () => { active = false; };
+    }, [username, userId]));
 
     const relations = activeTab === 'followers' ? followers : activeTab === 'following' ? followingPeople : [];
     const counts: Record<RelationTab, number> = {
@@ -104,7 +107,7 @@ export function useUserRelationsPage() {
 
     return {
         type,
-        username,
+        username: username || 'My profile',
         activeTab,
         setActiveTab,
         relations,

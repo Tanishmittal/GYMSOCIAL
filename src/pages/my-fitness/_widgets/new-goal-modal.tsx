@@ -94,7 +94,7 @@ export function NewGoalModal({ visible, userId, onClose, onCreated }: NewGoalMod
         const goalData = {
             title: title.trim(),
             goal_type: type,
-            exercise_id: type === 'strength' && linked && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(linked.id) ? linked.id : null,
+            exercise_id: type === 'strength' ? linked?.id ?? null : null,
             exercise_name: type === 'strength' ? (exercise.trim() || null) : null,
             start_value: parsedStart,
             target_value: parsedTarget,

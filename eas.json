@@ -6,11 +6,17 @@
   "build": {
     "development": {
       "developmentClient": true,
+      "android": {
+        "gradleCommand": ":app:assembleDebug",
+        "withoutCredentials": true
+      },
       "distribution": "internal",
       "env": {
+        "APP_VARIANT": "development",
         "NPM_CONFIG_LEGACY_PEER_DEPS": "true",
         "EXPO_PUBLIC_SUPABASE_URL": "https://bvpzhfjzvdsqseuoaqlp.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_F1Ls4f_NyL1JAGMGO33eAw_odir4_XM"
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_F1Ls4f_NyL1JAGMGO33eAw_odir4_XM",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "842252124648-bdlsjk3kp24flt3fddrl15cvtdvrh13v.apps.googleusercontent.com"
       },
       "channel": "development"
     },
@@ -22,7 +28,8 @@
       "env": {
         "NPM_CONFIG_LEGACY_PEER_DEPS": "true",
         "EXPO_PUBLIC_SUPABASE_URL": "https://bvpzhfjzvdsqseuoaqlp.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_F1Ls4f_NyL1JAGMGO33eAw_odir4_XM"
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_F1Ls4f_NyL1JAGMGO33eAw_odir4_XM",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "842252124648-bdlsjk3kp24flt3fddrl15cvtdvrh13v.apps.googleusercontent.com"
       },
       "channel": "preview"
     },
@@ -31,7 +38,8 @@
       "env": {
         "NPM_CONFIG_LEGACY_PEER_DEPS": "true",
         "EXPO_PUBLIC_SUPABASE_URL": "https://bvpzhfjzvdsqseuoaqlp.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_F1Ls4f_NyL1JAGMGO33eAw_odir4_XM"
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_F1Ls4f_NyL1JAGMGO33eAw_odir4_XM",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "842252124648-bdlsjk3kp24flt3fddrl15cvtdvrh13v.apps.googleusercontent.com"
       },
       "channel": "production"
     }

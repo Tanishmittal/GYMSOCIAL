@@ -10,7 +10,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function PostDetailScreen() {
-    const { id } = useLocalSearchParams<{ id: string }>();
+    const { id, commentId } = useLocalSearchParams<{ id: string; commentId?: string }>();
     const backgroundColor = useThemeColor({}, 'background');
     const { bottom } = useSafeAreaInsets();
     const primary = useThemeColor({}, 'primary');
@@ -46,6 +46,7 @@ export default function PostDetailScreen() {
                         key={current.post.id}
                         post={current.post}
                         variant="detail"
+                        initialCommentId={commentId}
                         onCommentPosted={reload}
                         onPostDeleted={() => setResult({ id, post: null, failed: false })}
                     />

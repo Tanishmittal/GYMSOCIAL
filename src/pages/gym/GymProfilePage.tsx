@@ -1,3 +1,4 @@
+import { GYM_SUBSCRIPTIONS_ENABLED } from '@/domains/gym/subscriptions';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { AppShell } from '@/layouts/AppShell';
@@ -59,7 +60,7 @@ export function GymProfilePage() {
 
     return (
         <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true} background={backgroundLayer}>
-            <GymProfileContent key={gymData.id} data={gymData} openMemberships={section === 'memberships'} />
+            <GymProfileContent key={gymData.id} data={gymData} openMemberships={GYM_SUBSCRIPTIONS_ENABLED && section === 'memberships'} />
         </AppShell>
     );
 }

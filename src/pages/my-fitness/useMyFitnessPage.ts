@@ -105,7 +105,7 @@ export function useMyFitnessPage() {
 
         try {
             const [profileRes] = await Promise.all([
-                ProfileService.getProfile(user.id),
+                ProfileService.getMyFitnessProfile(user.id),
                 refreshActivity(false),
                 refreshNutrition(),
                 refreshGoals(),

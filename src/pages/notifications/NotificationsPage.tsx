@@ -1,5 +1,8 @@
+import { GYM_SUBSCRIPTIONS_ENABLED } from '@/domains/gym/subscriptions';
+import { Avatar } from '@/elements/avatar';
 import { EmptyState } from '@/elements/empty-state';
 import { IconSymbol } from '@/elements/icon-symbol';
+import { MediaImage } from '@/elements/media-image';
 import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
@@ -11,7 +14,6 @@ import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
     ActivityIndicator,
-    Image,
     Platform,
     Pressable,
     RefreshControl,
@@ -45,9 +47,6 @@ export function NotificationsPage() {
     const borderColor = useThemeColor({}, 'border');
     const secondaryText = useThemeColor({}, 'secondary');
     const textColor = useThemeColor({}, 'text');
-    const cardBg = useThemeColor({}, 'card');
-    const badgeBg = useThemeColor({}, 'badgeBg');
-    const badgeText = useThemeColor({}, 'badgeText');
 
     const backgroundLayer = (
         <View
@@ -82,12 +81,23 @@ export function NotificationsPage() {
 
     const handleNotificationPress = async (item: any) => {
         if (item.isUnread) {
-            await NotificationsService.markAsRead(item.id);
-            retryLoad();
+            void NotificationsService.markAsRead(item.id).then(() => retryLoad()).catch(() => undefined);
+        }
+
+        if (item.data?.type === 'gym_post' && item.data.postId) {
+            router.push({ pathname: '/post/[id]', params: { id: item.data.postId } });
+            return;
+        }
+        if (item.data?.type === 'gym_event' && item.data.eventId) {
+            router.push({ pathname: '/event/[id]', params: { id: item.data.eventId } });
+            return;
         }
 
         if (item.data?.gymId) {
-            router.push({ pathname: '/gym/[id]' as any, params: { id: item.data.gymId } });
+            const params = GYM_SUBSCRIPTIONS_ENABLED && item.data.type === 'gym_join_request'
+                ? { id: item.data.gymId, section: 'memberships' }
+                : { id: item.data.gymId };
+            router.push({ pathname: '/gym/[id]' as any, params });
             return;
         }
 
@@ -95,7 +105,7 @@ export function NotificationsPage() {
             case 'like':
             case 'comment':
                 if (item.data?.postId) {
-                    router.push({ pathname: '/post/[id]', params: { id: item.data.postId } });
+                    router.push({ pathname: '/post/[id]', params: { id: item.data.postId, ...(item.data.type === 'comment_reply' && item.data.commentId ? { commentId: item.data.commentId } : {}) } });
                 } else {
                     router.push('/(tabs)');
                 }
@@ -197,7 +207,7 @@ export function NotificationsPage() {
                 },
                 system: {
                     title: 'No system updates',
-                    description: 'Gym bookings, challenge milestones, and system messages will appear here.',
+                    description: 'Gym announcements, events, challenge milestones, and system messages will appear here.',
                 },
             };
 
@@ -228,103 +238,89 @@ export function NotificationsPage() {
             >
                 <View style={styles.listContainer}>
                     {filteredItems.map((item) => {
-                        const icon = getIcon(item.type as NotificationType);
+                        const icon = item.data?.type === 'gym_event' ? { name: 'calendar.fill', color: primaryColor }
+                            : item.data?.type === 'gym_post' ? { name: 'building.2.fill', color: primaryColor }
+                            : getIcon(item.type as NotificationType);
                         const isItemUnread = item.isUnread;
+                        const hasActor = Boolean(item.actor?.name || item.actor?.avatar);
+                        const rowBg = isItemUnread
+                            ? (isDark ? '#18181B' : '#F5F5F7')
+                            : (isDark ? '#000000' : '#FFFFFF');
 
                         return (
                             <TouchableOpacity
                                 key={item.id}
-                                activeOpacity={0.85}
+                                activeOpacity={0.7}
                                 style={[
-                                    styles.notificationCard,
-                                    {
-                                        backgroundColor: isItemUnread
-                                            ? (isDark ? '#1A1A1E' : '#F5F8FF')
-                                            : cardBg,
-                                        borderColor: isItemUnread
-                                            ? (isDark ? 'rgba(255, 94, 58, 0.35)' : 'rgba(255, 94, 58, 0.25)')
-                                            : borderColor,
-                                    },
+                                    styles.notificationRow,
+                                    { backgroundColor: rowBg },
                                 ]}
                                 onPress={() => handleNotificationPress(item)}
                             >
-                                <View style={styles.cardInner}>
-                                    {/* Avatar & Floating Type Badge */}
-                                    <View style={styles.avatarWrapper}>
-                                        {item.actor?.avatar ? (
-                                            <Image
-                                                source={{ uri: item.actor.avatar }}
-                                                style={styles.avatarImage}
+                                {/* Avatar (with initials fallback) or standalone icon for system items */}
+                                <View style={styles.avatarWrapper}>
+                                    {hasActor ? (
+                                        <>
+                                            <Avatar
+                                                uri={item.actor?.avatar}
+                                                name={item.actor?.name}
+                                                size={44}
+                                                showBorder
+                                                borderColor={isDark ? '#262626' : '#EFEFEF'}
                                             />
-                                        ) : (
                                             <View
                                                 style={[
-                                                    styles.fallbackAvatar,
-                                                    { backgroundColor: icon.color + '18' },
+                                                    styles.floatingTypeBadge,
+                                                    {
+                                                        backgroundColor: icon.color,
+                                                        borderColor: rowBg,
+                                                    },
                                                 ]}
                                             >
-                                                <IconSymbol
-                                                    name={icon.name as any}
-                                                    size={22}
-                                                    color={icon.color}
-                                                />
+                                                <IconSymbol name={icon.name as any} size={9} color="#FFFFFF" />
                                             </View>
-                                        )}
-
+                                        </>
+                                    ) : (
                                         <View
                                             style={[
-                                                styles.floatingTypeBadge,
-                                                {
-                                                    backgroundColor: icon.color,
-                                                    borderColor: isItemUnread
-                                                        ? (isDark ? '#1A1A1E' : '#F5F8FF')
-                                                        : cardBg,
-                                                },
+                                                styles.fallbackAvatar,
+                                                { backgroundColor: icon.color + '1A' },
                                             ]}
                                         >
-                                            <IconSymbol name={icon.name as any} size={10} color="#FFFFFF" />
-                                        </View>
-                                    </View>
-
-                                    {/* Text Info */}
-                                    <View style={styles.infoWrapper}>
-                                        <ThemedText style={styles.contentText} numberOfLines={3}>
-                                            {item.actor?.name && (
-                                                <ThemedText style={[styles.actorName, { color: textColor }]}>
-                                                    {item.actor.name}{' '}
-                                                </ThemedText>
-                                            )}
-                                            <ThemedText style={{ color: textColor }}>
-                                                {item.content}
-                                            </ThemedText>
-                                        </ThemedText>
-
-                                        <View style={styles.metaRow}>
-                                            <ThemedText style={[styles.timeText, { color: secondaryText }]}>
-                                                {item.time}
-                                            </ThemedText>
-                                        </View>
-                                    </View>
-
-                                    {/* Right Media Preview or Status */}
-                                    <View style={styles.rightActionWrapper}>
-                                        {item.postImage && (
-                                            <Image
-                                                source={{ uri: item.postImage }}
-                                                style={[styles.postThumbnail, { borderColor }]}
+                                            <IconSymbol
+                                                name={icon.name as any}
+                                                size={20}
+                                                color={icon.color}
                                             />
-                                        )}
-
-                                        {isItemUnread && (
-                                            <View
-                                                style={[
-                                                    styles.unreadDot,
-                                                    { backgroundColor: accentColor },
-                                                ]}
-                                            />
-                                        )}
-                                    </View>
+                                        </View>
+                                    )}
                                 </View>
+
+                                {/* Text Info + Inline Timestamp */}
+                                <View style={styles.infoWrapper}>
+                                    <ThemedText style={styles.contentText} numberOfLines={3}>
+                                        {item.actor?.name && (
+                                            <ThemedText style={[styles.actorName, { color: textColor }]}>
+                                                {item.actor.name}{' '}
+                                            </ThemedText>
+                                        )}
+                                        <ThemedText style={[styles.messageText, { color: textColor }]}>
+                                            {item.content}
+                                        </ThemedText>
+                                    </ThemedText>
+                                    {!!item.time && <ThemedText style={[styles.timeText, { color: secondaryText }]}>{item.time}</ThemedText>}
+                                </View>
+
+                                {/* Right Media Preview */}
+                                {item.postImage ? (
+                                    <MediaImage
+                                        thumbnail
+                                        source={{ uri: item.postImage }}
+                                        style={[styles.postThumbnail, { borderColor: isDark ? '#262626' : '#ECECEC' }]}
+                                    />
+                                ) : null}
+                                {isItemUnread && <View style={[styles.unreadDot, { backgroundColor: primaryColor }]} />}
+
                             </TouchableOpacity>
                         );
                     })}
@@ -345,78 +341,70 @@ export function NotificationsPage() {
                                   {
                                       label: 'Mark read',
                                       onPress: handleMarkAllRead,
-                                      kind: 'primary',
+                                      kind: 'secondary',
+                                      accessibilityLabel: 'Mark all notifications as read',
                                   },
                               ]
                             : []
                     }
                 />
 
-                {/* Filter Capsule Tabs */}
+                {/* Clean Underline Filter Tabs */}
                 {user && (
-                    <View style={styles.filterSection}>
-                        <ScrollView
-                            horizontal
-                            showsHorizontalScrollIndicator={false}
-                            contentContainerStyle={styles.filterScroll}
-                        >
+                    <View style={[styles.filterSection, { borderBottomColor: borderColor }]}>
+                        <View style={styles.filterRow}>
                             {tabs.map((tab) => {
                                 const isActive = activeTab === tab.id;
                                 return (
                                     <Pressable
                                         key={tab.id}
                                         onPress={() => handleTabSelect(tab.id)}
-                                        hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                                        style={[
-                                            styles.tabPill,
-                                            {
-                                                backgroundColor: isActive ? primaryColor : badgeBg,
-                                                borderColor: isActive ? primaryColor : borderColor,
-                                            },
-                                        ]}
+                                        accessibilityRole="tab"
+                                        accessibilityState={{ selected: isActive }}
+                                        style={[styles.tabItem, { backgroundColor: isActive ? (isDark ? '#29292D' : '#EAEAEF') : 'transparent' }]}
                                     >
-                                        <ThemedText
-                                            style={[
-                                                styles.tabText,
-                                                {
-                                                    color: isActive
-                                                        ? (isDark ? '#000000' : '#FFFFFF')
-                                                        : badgeText,
-                                                    fontWeight: isActive ? '800' : '600',
-                                                },
-                                            ]}
-                                        >
-                                            {tab.label}
-                                        </ThemedText>
-                                        {tab.badge !== undefined && tab.badge > 0 && (
-                                            <View
+                                        <View style={styles.tabLabelRow}>
+                                            <ThemedText
                                                 style={[
-                                                    styles.tabCountBadge,
+                                                    styles.tabText,
                                                     {
-                                                        backgroundColor: isActive
-                                                            ? (isDark ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.3)')
-                                                            : (isDark ? '#2C2C2E' : '#E5E5EA'),
+                                                        color: isActive ? textColor : secondaryText,
+                                                        fontWeight: isActive ? '700' : '500',
                                                     },
                                                 ]}
                                             >
-                                                <ThemedText
+                                                {tab.label}
+                                            </ThemedText>
+                                            {tab.id === 'unread' && tab.badge !== undefined && tab.badge > 0 && (
+                                                <View
                                                     style={[
-                                                        styles.tabCountText,
+                                                        styles.tabCountBadge,
                                                         {
-                                                            color: isActive
-                                                                ? (isDark ? '#000000' : '#FFFFFF')
-                                                                : secondaryText,
+                                                            backgroundColor: isActive
+                                                                ? (isDark ? '#FFFFFF' : '#000000')
+                                                                : (isDark ? '#2C2C2E' : '#E5E5EA'),
                                                         },
                                                     ]}
                                                 >
-                                                    {tab.badge}
-                                                </ThemedText>
-                                            </View>
-                                        )}
+                                                    <ThemedText
+                                                        style={[
+                                                            styles.tabCountText,
+                                                            {
+                                                                color: isActive
+                                                                    ? (isDark ? '#000000' : '#FFFFFF')
+                                                                    : secondaryText,
+                                                            },
+                                                        ]}
+                                                    >
+                                                        {tab.badge}
+                                                    </ThemedText>
+                                                </View>
+                                            )}
+                                        </View>
                                     </Pressable>
                                 );
                             })}
-                        </ScrollView>
+                        </View>
                     </View>
                 )}
 
@@ -431,41 +419,53 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     filterSection: {
-        maxWidth: 520,
+        maxWidth: 600,
         width: '100%',
         alignSelf: 'center',
-        paddingVertical: 6,
-    },
-    filterScroll: {
         paddingHorizontal: 16,
-        gap: 8,
-        alignItems: 'center',
+        paddingVertical: 10,
     },
-    tabPill: {
+    filterRow: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
-        paddingHorizontal: 14,
-        paddingVertical: 7,
-        borderRadius: 18,
-        borderWidth: 1,
+    },
+    tabItem: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
         minHeight: 36,
+        borderRadius: 18,
+        position: 'relative',
+    },
+    tabLabelRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
     },
     tabText: {
-        fontSize: 12.5,
-        letterSpacing: 0.2,
+        fontSize: 13.5,
+        letterSpacing: -0.1,
+    },
+    tabIndicator: {
+        position: 'absolute',
+        bottom: 0,
+        left: 14,
+        right: 14,
+        height: 2,
+        borderRadius: 1,
     },
     tabCountBadge: {
-        paddingHorizontal: 6,
-        paddingVertical: 1.5,
-        borderRadius: 10,
+        paddingHorizontal: 5.5,
         minWidth: 18,
+        height: 18,
+        borderRadius: 9,
         alignItems: 'center',
         justifyContent: 'center',
     },
     tabCountText: {
         fontSize: 10.5,
-        fontWeight: '800',
+        fontWeight: '700',
     },
     loadingContainer: {
         flex: 1,
@@ -480,37 +480,37 @@ const styles = StyleSheet.create({
     },
     scrollContent: {
         paddingBottom: 40,
-        paddingTop: 6,
     },
     listContainer: {
-        maxWidth: 520,
+        maxWidth: 600,
         width: '100%',
         alignSelf: 'center',
     },
-    notificationCard: {
-        marginHorizontal: 16,
-        marginBottom: 10,
-        borderRadius: 20,
-        borderWidth: 1,
-        padding: 14,
-    },
-    cardInner: {
+    notificationRow: {
         flexDirection: 'row',
         alignItems: 'center',
+        paddingVertical: 12,
+        paddingHorizontal: 14,
+        marginHorizontal: 16,
+        marginVertical: 2,
+        borderRadius: 16,
+        minHeight: 64,
+        position: 'relative',
+    },
+    unreadDot: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
+        marginLeft: 8,
     },
     avatarWrapper: {
         position: 'relative',
-        marginRight: 14,
-    },
-    avatarImage: {
-        width: 46,
-        height: 46,
-        borderRadius: 23,
+        marginRight: 12,
     },
     fallbackAvatar: {
-        width: 46,
-        height: 46,
-        borderRadius: 23,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -518,50 +518,45 @@ const styles = StyleSheet.create({
         position: 'absolute',
         bottom: -2,
         right: -2,
-        width: 19,
-        height: 19,
-        borderRadius: 9.5,
+        width: 18,
+        height: 18,
+        borderRadius: 9,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 2,
     },
     infoWrapper: {
         flex: 1,
-        marginRight: 10,
+        marginRight: 12,
     },
     contentText: {
-        fontSize: 13.5,
-        lineHeight: 19,
+        fontSize: 15,
+        lineHeight: 21,
     },
     actorName: {
-        fontWeight: '800',
+        fontWeight: '700',
         letterSpacing: -0.1,
     },
-    metaRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginTop: 4,
-        gap: 6,
+    messageText: {
+        fontWeight: '400',
     },
     timeText: {
-        fontSize: 11.5,
+        fontSize: 12,
         fontWeight: '500',
-    },
-    rightActionWrapper: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
+        marginTop: 3,
     },
     postThumbnail: {
         width: 44,
         height: 44,
-        borderRadius: 12,
-        borderWidth: 1,
+        borderRadius: 8,
+        borderWidth: StyleSheet.hairlineWidth,
     },
-    unreadDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
+    rowDivider: {
+        position: 'absolute',
+        bottom: 0,
+        left: 74,
+        right: 16,
+        height: StyleSheet.hairlineWidth,
     },
 });
 

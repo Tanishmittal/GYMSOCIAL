@@ -1,5 +1,11 @@
 # GymSocial V1 mobile launch audit
 
+## Gym subscriptions are intentionally paused
+
+V1 uses Follow, informational gym plans and enquiries. Preserve subscription code, migrations, tests and data. Do not remove them as dead code or re-enable them as unfinished work. See [the product decision](docs/gym-subscriptions.md).
+
+> Historical snapshot. See the [live QA tracker](MOBILE_QA_TRACKER.md) for newer device results, fixes and open work. Immediate account deletion supersedes the scheduled expiry scenario below.
+
 19 December 2026 · Regular users and gym owners
 
 ## Remediation update

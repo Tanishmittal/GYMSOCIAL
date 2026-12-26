@@ -219,11 +219,11 @@ export function useCreateGymPage() {
                 if (!uri) return '';
                 if (uri.startsWith('http://') || uri.startsWith('https://')) return uri;
 
-                const cached = uploaded.get(uri);
+                const cached = uploaded.get(type + "/" + uri);
                 if (cached) return cached;
                 const { data, error } = await StorageService.uploadImage('gyms', type, uri);
                 if (error || !data) throw new Error(`Failed to upload ${type}: ${error?.message || 'Missing URL'}`);
-                uploaded.set(uri, data);
+                uploaded.set(type + "/" + uri, data);
                 return data;
             };
 
@@ -262,10 +262,10 @@ export function useCreateGymPage() {
         } catch (err: any) {
             publishing.current = false;
             if (uploaded.size) {
-                const reuse = (uri: string) => uploaded.get(uri) ?? uri;
+                const reuse = (type: string, uri: string) => uploaded.get(type + "/" + uri) ?? uri;
                 setFormData(prev => ({
-                    ...prev, logoUrl: reuse(prev.logoUrl), headerUrl: reuse(prev.headerUrl),
-                    gallery: prev.gallery.map(reuse),
+                    ...prev, logoUrl: reuse('logos', prev.logoUrl), headerUrl: reuse('covers', prev.headerUrl),
+                    gallery: prev.gallery.map(uri => reuse('gallery', uri)),
                 }));
             }
             console.error('Error publishing gym:', err);

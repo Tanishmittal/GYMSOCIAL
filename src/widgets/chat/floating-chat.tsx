@@ -1,3 +1,4 @@
+import { MediaImage } from '@/elements/media-image';
 import { useConversation } from '@/hooks/use-conversation';
 import { ImageViewerModal } from '@/components/ImageViewerModal';
 import { Avatar } from '@/elements/avatar';
@@ -404,7 +405,7 @@ export function FloatingChat() {
                                                                     onPress={() => setViewerImage(imageUrl)}
                                                                     style={styles.storyCardContainer}
                                                                 >
-                                                                    <Image
+                                                                    <MediaImage
                                                                         source={{ uri: imageUrl }}
                                                                         style={styles.storyCardImage}
                                                                         resizeMode="cover"
@@ -465,7 +466,7 @@ export function FloatingChat() {
                                                                     onPress={() => setViewerImage(imageUrl)}
                                                                     style={styles.imageWrapper}
                                                                 >
-                                                                    <Image
+                                                                    <MediaImage
                                                                         source={{ uri: imageUrl }}
                                                                         style={styles.messageImage}
                                                                         resizeMode="cover"

@@ -1,3 +1,5 @@
+import { PolicyModal } from '../auth/CommunityRules';
+import { PushSettings } from '@/components/PushNotifications';
 import { PRIVACY_POLICY_URL } from '@/constants/config';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
@@ -8,7 +10,7 @@ import { AuthService } from '@/services/auth.service';
 import { supabase } from '@/services/client';
 import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
-import { useIsFocused, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import React from 'react';
 import {
     ActivityIndicator,
@@ -19,26 +21,27 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
-import { useSettingsPage } from './useSettingsPage';
+import { ScreenHeader } from '@/widgets/headers';
+import { settingsRowStyles } from '@/components/settings-row-styles';
 
-const SettingRow = ({ icon, label, onPress }: { icon: React.ComponentProps<typeof IconSymbol>['name']; label: string; onPress: () => void }) => {
-    const primaryColor = useThemeColor({}, 'primary');
+const SettingRow = ({ icon, label, onPress, destructive = false }: { icon: React.ComponentProps<typeof IconSymbol>['name']; label: string; onPress: () => void; destructive?: boolean }) => {
+    const primaryColor = useThemeColor({}, 'secondary');
     const cardColor = useThemeColor({}, 'card');
     const borderColor = useThemeColor({}, 'border');
     const secondaryText = useThemeColor({}, 'secondary');
     return (
         <TouchableOpacity
-            style={[styles.row, { borderBottomColor: borderColor }]}
+            style={[settingsRowStyles.row, { borderBottomColor: borderColor }]}
             onPress={onPress}
             accessibilityRole="button"
         >
-            <View style={styles.rowLeft}>
-                <View style={[styles.iconContainer, { backgroundColor: cardColor }]}>
-                    <IconSymbol name={icon} size={22} color={primaryColor} />
+            <View style={settingsRowStyles.rowLeft}>
+                <View style={[settingsRowStyles.iconContainer, { backgroundColor: cardColor }]}>
+                    <IconSymbol name={icon} size={18} color={destructive ? '#D92D20' : primaryColor} />
                 </View>
-                <ThemedText style={styles.label}>{label}</ThemedText>
+                <ThemedText style={[settingsRowStyles.label, destructive && { color: '#D92D20' }]}>{label}</ThemedText>
             </View>
-            <IconSymbol name="chevron.right" size={20} color={secondaryText} />
+            <IconSymbol name="chevron.right" size={15} color={secondaryText} />
         </TouchableOpacity>
     );
 };
@@ -50,66 +53,10 @@ const SectionHeader = ({ title }: { title: string }) => {
     );
 };
 
-function BlockedUsers({ viewer }: { viewer: string }) {
-    const [rows, setRows] = React.useState<{ id: string; name: string }[]>();
-    const [failed, setFailed] = React.useState(false);
-    const [attempt, setAttempt] = React.useState(0);
-    const [busy, setBusy] = React.useState(false);
-    const borderBottomColor = useThemeColor({}, 'border');
-    const focused = useIsFocused();
-    React.useEffect(() => {
-        if (!focused) return;
-        let active = true;
-        async function load() {
-            setFailed(false);
-            try {
-                const { data, error } = await supabase.from('user_blocks')
-                    .select('blocked_id, profile:profiles!user_blocks_blocked_id_fkey(full_name, username)')
-                    .eq('blocker_id', viewer).order('created_at', { ascending: false })
-                    .overrideTypes<{ blocked_id: string; profile: { full_name: string | null; username: string | null } | null }[], { merge: false }>();
-                if (error) throw error;
-                if (active) setRows(data.map(({ blocked_id, profile }) => ({
-                    id: blocked_id, name: profile?.username ? '@' + profile.username : profile?.full_name || 'GymSocial user',
-                })));
-            } catch {
-                if (active) setFailed(true);
-            }
-        }
-        void load();
-        return () => { active = false; };
-    }, [viewer, attempt, focused]);
-    const unblock = async (id: string) => {
-        setBusy(true);
-        try {
-            const { error } = await supabase.from('user_blocks').delete().eq('blocker_id', viewer).eq('blocked_id', id);
-            if (error) throw error;
-            setRows(previous => previous?.filter(row => row.id !== id));
-        } catch {
-            Alert.alert('Could not unblock user', 'Please try again.');
-        } finally {
-            setBusy(false);
-        }
-    };
-    if (failed) return <ThemedText type="link" style={styles.settingsMessage} accessibilityRole="button"
-        onPress={() => setAttempt(n => n + 1)}>Could not load blocked users. Retry</ThemedText>;
-    if (!rows?.length) return <ThemedText style={styles.settingsMessage}>
-        {rows ? 'You haven’t blocked anyone.' : 'Loading blocked users…'}
-    </ThemedText>;
-    return rows.map(({ id, name }) => (
-        <TouchableOpacity key={id} style={[styles.row, { borderBottomColor }]} disabled={busy}
-            accessibilityLabel={'Unblock ' + name} accessibilityRole="button"
-            onPress={() => Alert.alert('Unblock ' + name + '?', 'Previous follows will stay removed.', [
-                { text: 'Cancel', style: 'cancel' }, { text: 'Unblock', onPress: () => void unblock(id) },
-            ])}>
-            <ThemedText numberOfLines={1} style={{ flex: 1 }}>{name}</ThemedText>
-            <ThemedText type="link">Unblock</ThemedText>
-        </TouchableOpacity>
-    ));
-}
-
 export function SettingsPage() {
+    const [guidelines, showGuidelines] = React.useState(false);
     const router = useRouter();
-    const { signOut, user } = useAuth();
+    const { signOut } = useAuth();
     const [signingOut, setSigningOut] = React.useState(false);
     const [deleteModalVisible, setDeleteModalVisible] = React.useState(false);
     const [deletingAccount, setDeletingAccount] = React.useState(false);
@@ -132,66 +79,35 @@ export function SettingsPage() {
         setDeletingAccount(true);
         setDeleteError('');
         try {
-            const { scheduledDeletionAt, error } = await AuthService.requestAccountDeletion();
-            if (error) {
-                setDeleteError(
-                    error instanceof Error
-                        ? error.message
-                        : 'Could not schedule account deletion. Please try again.'
-                );
-                return;
-            }
+            await AuthService.deleteMyAccount();
             setDeleteModalVisible(false);
-            const formattedDate = scheduledDeletionAt
-                ? new Date(scheduledDeletionAt).toLocaleDateString(undefined, {
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric',
-                })
-                : '1 month from today';
-            Alert.alert(
-                'Account Deactivated',
-                `Your profile and posts are now hidden. You can log back in anytime before ${formattedDate} to reactivate your account.`
-            );
-            await signOut();
+            const signedOut = await supabase.auth.signOut({ scope: 'local' }).catch(() => ({ error: true }));
+            Alert.alert('Account deleted', signedOut.error
+                ? 'Your account was deleted. Please log out to clear this session.'
+                : 'Your account has been permanently deleted.');
         } catch {
-            setDeleteError('Could not schedule account deletion. Please try again.');
+            setDeleteError('Could not confirm deletion. Check your connection and try again.');
         } finally {
             setDeletingAccount(false);
         }
     };
-    const { mutedUsers, muteError, mutedUsersLoading, unmuting, loadMutedUsers, unmute } = useSettingsPage();
 
-    const primaryColor = useThemeColor({}, 'primary');
     const cardColor = useThemeColor({}, 'card');
+    const backgroundColor = useThemeColor({ light: '#FFFFFF' }, 'background');
     const borderColor = useThemeColor({}, 'border');
     const secondaryText = useThemeColor({}, 'secondary');
 
     return (
         <AppShell hideHeaderOnMobile={true} ignoreSafeArea={true}>
-            <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-                {/* Manual Header */}
-                <View style={styles.header}>
-                    <TouchableOpacity
-                        style={[styles.headerIcon, { borderColor }]}
-                        onPress={() => router.back()}
-                    >
-                        <IconSymbol name="chevron.left" size={24} color={primaryColor} />
-                    </TouchableOpacity>
-                    <ThemedText type="title" style={styles.headerTitle}>Settings</ThemedText>
-                    <View style={{ width: 40 }} />
-                </View>
+            <ScrollView style={{ flex: 1, backgroundColor }} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+                <ScreenHeader title="Settings" leftAction="back" />
 
                 <SectionHeader title="ACCOUNT" />
+                <PushSettings />
                 <SettingRow
                     icon="person.fill"
                     label="Personal Information"
                     onPress={() => router.push('/edit-profile')}
-                />
-                <SettingRow
-                    icon="creditcard.fill"
-                    label="My Gym Memberships"
-                    onPress={() => router.push('/my-memberships' as any)}
                 />
                 <SettingRow
                     icon="shield.fill"
@@ -199,27 +115,13 @@ export function SettingsPage() {
                     onPress={() => { void Linking.openURL(PRIVACY_POLICY_URL); }}
                 />
 
-                <SectionHeader title="BLOCKED USERS" />
-                {user && <BlockedUsers key={user.id} viewer={user.id} />}
-                <SectionHeader title="MUTED USERS" />
-                {mutedUsersLoading ? <ThemedText style={styles.settingsMessage}>Loading muted users…</ThemedText> : null}
-                {muteError ? (
-                    <ThemedText type="link" accessibilityRole="button" style={styles.settingsMessage} onPress={loadMutedUsers}>{muteError} Try again.</ThemedText>
-                ) : null}
-                {!mutedUsersLoading && !muteError && mutedUsers.length === 0 ? (
-                    <ThemedText style={styles.settingsMessage}>You haven’t muted anyone.</ThemedText>
-                ) : null}
-                {mutedUsers.map(({ muted_user_id, muted_profile }) => {
-                    const name = muted_profile?.full_name || muted_profile?.username || 'GymSocial user';
-                    return (
-                        <TouchableOpacity key={muted_user_id} style={[styles.row, { borderBottomColor: borderColor }]}
-                            accessibilityRole="button" accessibilityLabel={`Unmute ${name}`}
-                            disabled={unmuting !== null} onPress={() => { void unmute(muted_user_id); }}>
-                            <ThemedText>{name}</ThemedText>
-                            <ThemedText type="link">{unmuting === muted_user_id ? 'Unmuting…' : 'Unmute'}</ThemedText>
-                        </TouchableOpacity>
-                    );
-                })}
+                <SettingRow icon="shield.fill" label="Community Guidelines" onPress={() => showGuidelines(true)} />
+                {guidelines && <PolicyModal close={() => showGuidelines(false)} />}
+                <SettingRow
+                    icon="person.fill"
+                    label="Blocked & muted users"
+                    onPress={() => router.push('/privacy-controls')}
+                />
 
                 <SectionHeader title="SUPPORT" />
                 <SettingRow
@@ -230,6 +132,7 @@ export function SettingsPage() {
                 <SettingRow
                     icon="trash.fill"
                     label="Delete Account"
+                    destructive
                     onPress={() => {
                         setDeleteError('');
                         setDeleteModalVisible(true);
@@ -257,10 +160,10 @@ export function SettingsPage() {
                     <View style={[styles.modalCard, { backgroundColor: cardColor, borderColor }]}>
                         <ThemedText type="title" style={styles.modalTitle}>Delete Account?</ThemedText>
                         <ThemedText style={[styles.modalBody, { color: secondaryText }]}>
-                            Your profile, posts, stories, and comments will be hidden right away and permanently deleted after 1 month.
+                            Your account, messages, posts and fitness history will be permanently deleted now. You cannot undo this.
                         </ThemedText>
                         <ThemedText style={[styles.modalBody, { color: secondaryText }]}>
-                            Changed your mind? Log back in anytime within 1 month to reactivate your account.
+                            Any gyms you own will also be deleted, including all associated records. Uploaded files are removed separately.
                         </ThemedText>
 
                         {deleteError ? (
@@ -276,7 +179,7 @@ export function SettingsPage() {
                             {deletingAccount ? (
                                 <ActivityIndicator color="#FFFFFF" />
                             ) : (
-                                <ThemedText style={styles.modalDeleteText}>Delete Account</ThemedText>
+                                <ThemedText style={styles.modalDeleteText}>Permanently Delete Account</ThemedText>
                             )}
                         </TouchableOpacity>
 
@@ -320,43 +223,16 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     scrollContent: {
+        width: '100%',
         paddingBottom: 40,
     },
     sectionHeader: {
         fontSize: 12,
-        fontWeight: '700',
+        fontWeight: '600',
         paddingHorizontal: 20,
-        marginTop: 12,
+        marginTop: 24,
         marginBottom: 8,
-        letterSpacing: 0.5,
-    },
-    settingsMessage: {
-        marginHorizontal: 20,
-        marginVertical: 8,
-    },
-    row: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingVertical: 12,
-        paddingHorizontal: 20,
-        borderBottomWidth: 1,
-    },
-    rowLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-    },
-    iconContainer: {
-        width: 36,
-        height: 36,
-        borderRadius: 10,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    label: {
-        fontSize: 16,
-        fontWeight: '500',
+        letterSpacing: 0.8,
     },
     logoutButton: {
         marginTop: 40,

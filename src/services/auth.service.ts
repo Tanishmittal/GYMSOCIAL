@@ -1,8 +1,14 @@
 import type { Session } from '@supabase/supabase-js';
 import { openAuthSessionAsync } from 'expo-web-browser';
+import { Platform } from 'react-native';
 import { supabase } from './client';
 
+const loadGoogleSignIn = () =>
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('@react-native-google-signin/google-signin') as typeof import('@react-native-google-signin/google-signin');
+
 let recoveryUserId: string | undefined;
+let googleSignInConfigured = false;
 
 supabase.auth.onAuthStateChange((event, session) => {
     if (event === 'PASSWORD_RECOVERY') recoveryUserId = session?.user.id;
@@ -45,6 +51,14 @@ export const AuthService = {
 
     async signOut() {
         const { error } = await supabase.auth.signOut();
+        if (googleSignInConfigured) {
+            try {
+                const { GoogleSignin } = loadGoogleSignIn();
+                await GoogleSignin.signOut();
+            } catch {
+                // Ignore native Google sign-out errors after clearing the Supabase session.
+            }
+        }
         return { error };
     },
 
@@ -85,6 +99,40 @@ export const AuthService = {
     },
 
     async signInWithProvider(provider: 'google' | 'apple') {
+        const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+        if (provider === 'google' && Platform.OS === 'android' && webClientId) {
+            const {
+                GoogleSignin,
+                isCancelledResponse,
+                isErrorWithCode,
+                isSuccessResponse,
+                statusCodes,
+            } = loadGoogleSignIn();
+            if (!googleSignInConfigured) {
+                GoogleSignin.configure({ webClientId });
+                googleSignInConfigured = true;
+            }
+            try {
+                await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+                const response = await GoogleSignin.signIn();
+                if (isCancelledResponse(response)) return;
+                if (!isSuccessResponse(response) || !response.data.idToken) {
+                    throw new Error('Google sign-in did not return an ID token. Please try again.');
+                }
+                const { error } = await supabase.auth.signInWithIdToken({
+                    provider: 'google',
+                    token: response.data.idToken,
+                });
+                if (error) throw error;
+                return;
+            } catch (error) {
+                if (isErrorWithCode(error) && error.code === statusCodes.SIGN_IN_CANCELLED) {
+                    return;
+                }
+                throw error;
+            }
+        }
+
         const redirectTo = 'gymsocial://auth/callback';
         const { data, error } = await supabase.auth.signInWithOAuth({
             provider, options: { redirectTo, skipBrowserRedirect: true },
@@ -114,50 +162,46 @@ export const AuthService = {
         return !!(data?.username && data?.full_name);
     },
 
-    async getAccountStatus(userId: string): Promise<{
-        isComplete: boolean;
-        deletedAt: string | null;
-        scheduledDeletionAt: string | null;
-    }> {
+    async getAccountStatus(userId: string) {
         const { data, error } = await supabase
             .from('profiles')
-            .select('username, full_name, deleted_at, scheduled_deletion_at')
+            .select('username, full_name')
             .eq('id', userId)
             .maybeSingle();
         if (error) throw error;
-        return {
-            isComplete: !!(data?.username && data?.full_name),
-            deletedAt: data?.deleted_at ?? null,
-            scheduledDeletionAt: data?.scheduled_deletion_at ?? null,
-        };
+        if (!data) {
+            const { data: identity, error: authError } = await supabase.auth.getUser();
+            if (authError) {
+                if (authError.code === 'user_not_found' || authError.code === 'session_not_found') {
+                    const { data: current } = await supabase.auth.getSession();
+                    if (current.session?.user.id === userId) {
+                        const result = await supabase.auth.signOut({ scope: 'local' });
+                        if (result.error) throw result.error;
+                    }
+                }
+                throw authError;
+            }
+            if (identity.user?.id !== userId) throw new Error('Session changed');
+        }
+        return { isComplete: !!(data?.username && data?.full_name) };
     },
 
-    async requestAccountDeletion(): Promise<{
-        deletedAt: string | null;
-        scheduledDeletionAt: string | null;
-        error: unknown | null;
-    }> {
-        try {
-            const { data, error } = await supabase.rpc('request_account_deletion');
-            if (error) return { deletedAt: null, scheduledDeletionAt: null, error };
-            const payload = data as { deleted_at?: string; scheduled_deletion_at?: string } | null;
-            return {
-                deletedAt: payload?.deleted_at ?? null,
-                scheduledDeletionAt: payload?.scheduled_deletion_at ?? null,
-                error: null,
-            };
-        } catch (error) {
-            return { deletedAt: null, scheduledDeletionAt: null, error };
-        }
+    async hasAcceptedRules(userId: string) {
+        const { data, error } = await supabase.from('community_acceptances')
+            .select('version').eq('user_id', userId).eq('version', 1).maybeSingle();
+        if (error) throw error;
+        return data?.version === 1;
     },
 
-    async reactivateAccount(): Promise<{ error: unknown | null }> {
-        try {
-            const { error } = await supabase.rpc('reactivate_account');
-            return { error: error ?? null };
-        } catch (error) {
-            return { error };
-        }
+    async acceptRules(userId: string) {
+        const { error } = await supabase.from('community_acceptances')
+            .upsert({ user_id: userId, version: 1 }, { onConflict: 'user_id,version', ignoreDuplicates: true });
+        if (error) throw error;
+    },
+
+    async deleteMyAccount() {
+        const { data, error } = await supabase.rpc('delete_my_account_now');
+        if (error || data !== true) throw error ?? new Error('Deletion was not confirmed');
     },
 
     async checkUsernameAvailable(username: string): Promise<boolean> {
@@ -175,29 +219,13 @@ export const AuthService = {
             full_name: string;
             username: string;
             avatar_url?: string;
-            bio?: string;
-            title?: string;
-            is_trainer?: boolean;
-            age?: number;
-            dob?: string;
+            age: number;
+            dob: string;
         }
     ) {
-        const profileData: Record<string, any> = {
-            id: userId,
-            full_name: profile.full_name,
-            username: profile.username,
-        };
-
-        if (profile.avatar_url !== undefined) profileData.avatar_url = profile.avatar_url;
-        if (profile.bio !== undefined) profileData.bio = profile.bio;
-        if (profile.title !== undefined) profileData.title = profile.title;
-        if (profile.is_trainer !== undefined) profileData.is_trainer = profile.is_trainer;
-        if (typeof profile.age === 'number') profileData.age = profile.age;
-        if (profile.dob) profileData.dob = profile.dob;
-
-        const { error: profileError } = await supabase
-            .from('profiles')
-            .upsert(profileData);
+        const { error: profileError } = await supabase.rpc('finish_profile', {
+            p_profile: { ...profile, id: userId },
+        });
 
         if (profileError) return { error: profileError };
 

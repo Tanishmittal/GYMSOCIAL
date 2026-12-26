@@ -1,3 +1,4 @@
+import { PolicyLinks } from './CommunityRules';
 import { LABELS } from '@/constants/labels';
 import { GymSocialLogo } from '@/elements';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -187,18 +188,7 @@ export function LoginPage({ onClose, initialMode }: { onClose?: () => void; init
                     >
                         {/* Hero Brand Header */}
                         <Animated.View entering={FadeInDown.duration(400)} style={styles.heroSection}>
-                            {/* Emblem Squircle Badge */}
-                            <View
-                                style={[
-                                    styles.logoBadge,
-                                    {
-                                        backgroundColor: isDark ? '#18181B' : '#FFFFFF',
-                                        borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)',
-                                    },
-                                ]}
-                            >
-                                <GymSocialLogo variant="icon" size={64} />
-                            </View>
+                            <GymSocialLogo size={82} style={styles.logo} />
 
                             {/* Main Title & Subtitle */}
                             <Text style={[styles.title, { color: textColor }]}>
@@ -505,7 +495,7 @@ export function LoginPage({ onClose, initialMode }: { onClose?: () => void; init
                             )}
                         </Animated.View>
 
-                        {/* Footer Security / Terms */}
+                        {isSignUp && <PolicyLinks signup />}
                         <Animated.View entering={FadeIn.delay(320).duration(400)} style={styles.footerSection}>
                             <View style={styles.securityRow}>
                                 <Ionicons
@@ -574,19 +564,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         marginBottom: 26,
     },
-    logoBadge: {
-        width: 82,
-        height: 82,
-        borderRadius: 24,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1.5,
+    logo: {
         marginBottom: 16,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.1,
-        shadowRadius: 16,
-        elevation: 4,
     },
     clubTag: {
         flexDirection: 'row',

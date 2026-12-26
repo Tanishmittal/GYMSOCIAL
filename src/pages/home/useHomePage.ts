@@ -40,7 +40,7 @@ export function useHomePage() {
             setError(null);
 
             const [feedRes, storiesRes] = await Promise.all([
-                SocialService.getFeed(PAGE_SIZE, 0),
+                SocialService.getFeed(PAGE_SIZE, 0, 'home'),
                 SocialService.getStories()
             ]);
 
@@ -76,7 +76,7 @@ export function useHomePage() {
         setLoadingMore(true);
         setLoadMoreError(false);
         try {
-            const response = await SocialService.getFeed(PAGE_SIZE, nextPage.current);
+            const response = await SocialService.getFeed(PAGE_SIZE, nextPage.current, 'home');
             if (id !== requestId.current) return;
             if (response.error) throw response.error;
             nextPage.current += 1;

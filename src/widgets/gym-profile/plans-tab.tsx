@@ -1,3 +1,7 @@
+import { GYM_SUBSCRIPTIONS_ENABLED } from '@/domains/gym/subscriptions';
+import { PLAN_CURRENCIES, DEFAULT_PLAN_CURRENCY } from '@/domains/gym/plan-currency';
+import { getPlanFeatures, parsePlanPerks } from '@/domains/gym/plan-features';
+import { validatePlan } from '@/domains/gym/plan-validation';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
@@ -15,88 +19,41 @@ import {
     View,
 } from 'react-native';
 
-import type { GymPlanSummary } from '@/types';
+import type { GymPlanSummary, GymProfile } from '@/types';
 
 interface PlansTabProps {
     gymId: string;
     isOwner: boolean;
-    initialPlans: any[];
+    plans: GymProfile['pricing'];
+    setPlans: React.Dispatch<React.SetStateAction<GymProfile['pricing']>>;
     membershipStatus?: string | null;
     activePlanName?: string | null;
+    onEnquire?: (title: string) => void;
     onSelectPlan?: (plan: GymPlanSummary) => void;
 }
 
-export function getPlanFeatures(p: any): string[] {
-    if (Array.isArray(p.features) && p.features.length > 0) {
-        return p.features;
-    }
-    if (typeof p.features === 'string' && p.features.trim()) {
-        try {
-            const parsed = JSON.parse(p.features);
-            if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-            if (typeof parsed === 'object' && parsed !== null && Array.isArray(parsed.features) && parsed.features.length > 0) {
-                return parsed.features;
-            }
-        } catch {
-            if (p.features.includes('\n') || p.features.includes(',')) {
-                const list = p.features.split(/[\n,]+/).map((s: string) => s.trim()).filter(Boolean);
-                if (list.length > 0) return list;
-            }
-        }
-    }
-
-    const titleLower = (p.title || p.name || '').toLowerCase();
-    const periodLower = (p.period || '').toLowerCase();
-
-    if (titleLower.includes('day') || periodLower.includes('day') || titleLower.includes('pass')) {
-        return [
-            'Full facility & equipment access',
-            'Single-day locker & shower access',
-            'Cardio and strength zone access',
-        ];
-    }
-    if (titleLower.includes('class') || periodLower.includes('session')) {
-        return [
-            'Admission to scheduled group class',
-            'Certified coach instruction',
-            'All training equipment provided',
-        ];
-    }
-    return [
-        'Full facility & equipment access',
-        'Locker room & shower amenities',
-        'Community events & workout tracking',
-    ];
-}
-
-const CURRENCIES = ['$', '₹', '€', '£', 'A$', 'C$'] as const;
 
 export function PlansTab({
     gymId,
     isOwner,
-    initialPlans,
+    plans,
+    setPlans,
     membershipStatus,
     activePlanName,
+    onEnquire,
     onSelectPlan,
 }: PlansTabProps) {
-    const [plans, setPlans] = useState<any[]>(initialPlans || []);
     const [showPlanForm, setShowPlanForm] = useState(false);
     const [isSavingPlan, setIsSavingPlan] = useState(false);
+    const [planError, setPlanError] = useState('');
     const [planForm, setPlanForm] = useState({
         id: null as string | null,
         name: '',
         price: '',
-        currency: '$',
+        currency: DEFAULT_PLAN_CURRENCY,
         period: 'month',
         featuresText: '',
     });
-
-    // Stay in sync when the parent refreshes gym data (e.g. after editing)
-    const [previousPlans, setPreviousPlans] = useState(initialPlans);
-    if (previousPlans !== initialPlans) {
-        setPreviousPlans(initialPlans);
-        setPlans(initialPlans || []);
-    }
 
     const primaryColor = useThemeColor({}, 'primary');
     const backgroundColor = useThemeColor({}, 'background');
@@ -114,21 +71,17 @@ export function PlansTab({
 
     const savePlan = async () => {
         if (isSavingPlan) return;
-        if (!planForm.name.trim() || !planForm.price.trim()) return;
+        const validation = validatePlan(planForm.name, planForm.price);
+        if (validation.error !== undefined) {
+            setPlanError(validation.error);
+            return;
+        }
+        setPlanError('');
         triggerHaptic(Haptics.ImpactFeedbackStyle.Medium);
         setIsSavingPlan(true);
         try {
-            const cleanNum = planForm.price.replace(/^[^\d.]+/, '');
-            const price = parseFloat(cleanNum) || 0;
-            const parsedPerks = planForm.featuresText
-                .split(/\r?\n/)
-                .map(s => s.trim())
-                .filter(Boolean);
-
-            const perksList = parsedPerks.length > 0
-                ? parsedPerks
-                : getPlanFeatures({ name: planForm.name, period: planForm.period });
-
+            const price = validation.price;
+            const perksList = parsePlanPerks(planForm.featuresText);
             const featuresPayload = JSON.stringify({
                 currency: planForm.currency,
                 period: planForm.period,
@@ -152,8 +105,8 @@ export function PlansTab({
                         p.id === planForm.id
                             ? {
                                 ...p,
-                                title: planForm.name,
-                                name: planForm.name,
+                                title: planForm.name.trim(),
+                                name: planForm.name.trim(),
                                 price: formattedPrice,
                                 currency: planForm.currency,
                                 period: planForm.period,
@@ -177,6 +130,7 @@ export function PlansTab({
                         ...prev,
                         {
                             id: created.id,
+                            isPopular: false,
                             title: created.name,
                             name: created.name,
                             price: formattedPrice,
@@ -188,7 +142,7 @@ export function PlansTab({
                 }
             }
             setShowPlanForm(false);
-            setPlanForm({ id: null, name: '', price: '', currency: '$', period: 'month', featuresText: '' });
+            setPlanForm({ id: null, name: '', price: '', currency: DEFAULT_PLAN_CURRENCY, period: 'month', featuresText: '' });
         } finally {
             setIsSavingPlan(false);
         }
@@ -206,11 +160,11 @@ export function PlansTab({
         };
 
         if (Platform.OS === 'web') {
-            if (window.confirm('Delete this subscription plan? This cannot be undone.')) {
+            if (window.confirm('Delete this plan? This cannot be undone.')) {
                 performDelete();
             }
         } else {
-            Alert.alert('Delete Plan', 'Delete this subscription plan? This cannot be undone.', [
+            Alert.alert('Delete Plan', 'Delete this plan? This cannot be undone.', [
                 { text: 'Cancel', style: 'cancel' },
                 { text: 'Delete', style: 'destructive', onPress: performDelete },
             ]);
@@ -221,13 +175,14 @@ export function PlansTab({
         <View style={styles.container}>
             <View style={styles.headerRow}>
                 <View>
-                    <ThemedText style={styles.headingTitle}>Subscriptions & Passes</ThemedText>
+                    <ThemedText style={styles.headingTitle}>Plans & Passes</ThemedText>
 
                 </View>
                 {isOwner && (
                     <TouchableOpacity
                         onPress={() => {
-                            setPlanForm({ id: null, name: '', price: '', currency: '$', period: 'month', featuresText: '' });
+                            setPlanForm({ id: null, name: '', price: '', currency: DEFAULT_PLAN_CURRENCY, period: 'month', featuresText: '' });
+                            setPlanError('');
                             setShowPlanForm(true);
                         }}
                         style={[styles.addPlanButton, { backgroundColor: primaryColor }]}
@@ -241,7 +196,8 @@ export function PlansTab({
             {plans.length > 0 ? (
                 <View style={styles.planGrid}>
                     {plans.map((p: any, index: number) => {
-                        const title = p.title || p.name || 'Subscription Pass';
+                        const title = p.title || p.name || 'Gym Pass';
+                        const perks = getPlanFeatures(p);
                         const rawPriceStr = String(p.price || '0');
                         const currency = p.currency || (rawPriceStr.match(/^[^\d\s]+/)?.[0]) || '$';
                         const numericPrice = rawPriceStr.replace(/^[^\d.]+/, '');
@@ -278,8 +234,8 @@ export function PlansTab({
                                     {isOwner && (
                                         <View style={styles.planActions}>
                                             <TouchableOpacity
+                                                accessibilityLabel={`Edit ${title}`}
                                                 onPress={() => {
-                                                    const perks = getPlanFeatures(p);
                                                     setPlanForm({
                                                         id: p.id,
                                                         name: title,
@@ -288,6 +244,7 @@ export function PlansTab({
                                                         period: period,
                                                         featuresText: perks.join('\n'),
                                                     });
+                                                    setPlanError('');
                                                     setShowPlanForm(true);
                                                 }}
                                                 style={[styles.planActionButton, { borderColor: border }]}
@@ -295,6 +252,7 @@ export function PlansTab({
                                                 <IconSymbol name="pencil" size={13} color={primaryColor} />
                                             </TouchableOpacity>
                                             <TouchableOpacity
+                                                accessibilityLabel={`Delete ${title}`}
                                                 onPress={() => confirmDeletePlan(p.id)}
                                                 style={[styles.planActionButton, { borderColor: border }]}
                                             >
@@ -304,20 +262,31 @@ export function PlansTab({
                                     )}
                                 </View>
 
-                                <View style={[styles.divider, { backgroundColor: border }]} />
+                                {perks.length > 0 && (
+                                    <>
+                                        <View style={[styles.divider, { backgroundColor: border }]} />
 
-                                <View style={styles.featureList}>
-                                    {getPlanFeatures(p).map((feat, fIdx) => (
-                                        <View key={fIdx} style={styles.featureItem}>
-                                            <IconSymbol name="checkmark.circle.fill" size={14} color={primaryColor} />
-                                            <ThemedText style={[styles.featureText, { color: secondaryText }]}>
-                                                {feat}
-                                            </ThemedText>
+                                        <View style={styles.featureList}>
+                                            {perks.map((feat, fIdx) => (
+                                                <View key={fIdx} style={styles.featureItem}>
+                                                    <IconSymbol name="checkmark.circle.fill" size={14} color={primaryColor} />
+                                                    <ThemedText style={[styles.featureText, { color: secondaryText }]}>
+                                                        {feat}
+                                                    </ThemedText>
+                                                </View>
+                                            ))}
                                         </View>
-                                    ))}
-                                </View>
+                                    </>
+                                )}
 
-                                {!isOwner && onSelectPlan && (
+                                {!isOwner && !GYM_SUBSCRIPTIONS_ENABLED && onEnquire && (
+                                    <Pressable accessibilityRole="button" accessibilityLabel={`Enquire about ${title}`}
+                                        onPress={() => onEnquire(title)}
+                                        style={[styles.selectPlanBtn, { backgroundColor: primaryColor }]}>
+                                        <ThemedText style={[styles.selectPlanBtnText, { color: backgroundColor }]}>Enquire</ThemedText>
+                                    </Pressable>
+                                )}
+                                {GYM_SUBSCRIPTIONS_ENABLED && !isOwner && onSelectPlan && (
                                     <Pressable
                                         accessibilityRole="button"
                                         disabled={membershipStatus === 'pending' || hasMembership}
@@ -368,7 +337,7 @@ export function PlansTab({
                                                     ? 'Request Pending'
                                                     : membershipStatus === 'pending'
                                                         ? 'Subscription Pending'
-                                                        : 'Select & Subscribe'}
+                                                        : 'Request subscription'}
                                         </ThemedText>
                                     </Pressable>
                                 )}
@@ -383,13 +352,14 @@ export function PlansTab({
                     <ThemedText style={styles.emptyTitle}>No Plans Available</ThemedText>
                     <ThemedText style={[styles.emptyText, { color: secondaryText }]}>
                         {isOwner
-                            ? 'Create subscription tiers or day passes for your gym.'
-                            : 'This gym has not published any subscription tiers yet.'}
+                            ? 'Create plans or day passes for your gym.'
+                            : 'This gym has not published any plans yet.'}
                     </ThemedText>
                     {isOwner && (
                         <TouchableOpacity
                             onPress={() => {
-                                setPlanForm({ id: null, name: '', price: '', currency: '$', period: 'month', featuresText: '' });
+                                setPlanForm({ id: null, name: '', price: '', currency: DEFAULT_PLAN_CURRENCY, period: 'month', featuresText: '' });
+                                setPlanError('');
                                 setShowPlanForm(true);
                             }}
                             style={[styles.emptyButton, { backgroundColor: primaryColor }]}
@@ -415,7 +385,7 @@ export function PlansTab({
                         >
                             <View style={styles.modalHeaderRow}>
                                 <ThemedText style={styles.modalTitle}>
-                                    {planForm.id ? 'Edit Plan' : 'Add Subscription Plan'}
+                                    {planForm.id ? 'Edit Plan' : 'Add Plan'}
                                 </ThemedText>
                                 <TouchableOpacity onPress={() => setShowPlanForm(false)}>
                                     <IconSymbol name="xmark" size={18} color={secondaryText} />
@@ -424,20 +394,20 @@ export function PlansTab({
 
                             <View style={{ gap: 14, marginVertical: 14 }}>
                                 <View style={{ gap: 6 }}>
-                                    <ThemedText style={styles.fieldLabel}>Plan Name</ThemedText>
+                                    <ThemedText style={styles.fieldLabel}>Plan Name *</ThemedText>
                                     <TextInput
                                         style={[styles.modalInput, { borderColor: border, color: textColor }]}
                                         placeholder="e.g. Monthly All-Access, Day Pass"
                                         placeholderTextColor={secondaryText}
                                         value={planForm.name}
-                                        onChangeText={t => setPlanForm(prev => ({ ...prev, name: t }))}
+                                        onChangeText={t => { setPlanError(''); setPlanForm(prev => ({ ...prev, name: t })); }}
                                     />
                                 </View>
 
                                 <View style={{ gap: 6 }}>
                                     <ThemedText style={styles.fieldLabel}>Currency</ThemedText>
                                     <View style={styles.currencyRow}>
-                                        {CURRENCIES.map(c => (
+                                        {PLAN_CURRENCIES.map(c => (
                                             <TouchableOpacity
                                                 key={c}
                                                 onPress={() => setPlanForm(prev => ({ ...prev, currency: c }))}
@@ -465,19 +435,20 @@ export function PlansTab({
                                 </View>
 
                                 <View style={{ gap: 6 }}>
-                                    <ThemedText style={styles.fieldLabel}>{`Price (${planForm.currency})`}</ThemedText>
+                                    <ThemedText style={styles.fieldLabel}>{`Price (${planForm.currency}) *`}</ThemedText>
                                     <TextInput
                                         style={[styles.modalInput, { borderColor: border, color: textColor }]}
                                         placeholder="e.g. 49.99"
                                         placeholderTextColor={secondaryText}
-                                        keyboardType="numeric"
+                                        keyboardType="decimal-pad"
                                         value={planForm.price}
-                                        onChangeText={t => setPlanForm(prev => ({ ...prev, price: t }))}
+                                        onChangeText={t => { setPlanError(''); setPlanForm(prev => ({ ...prev, price: t })); }}
                                     />
                                 </View>
+                                {planError ? <ThemedText accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: errorColor }}>{planError}</ThemedText> : null}
 
                                 <View style={{ gap: 6 }}>
-                                    <ThemedText style={styles.fieldLabel}>Billing Interval</ThemedText>
+                                    <ThemedText style={styles.fieldLabel}>Plan duration</ThemedText>
                                     <View style={styles.periodRow}>
                                         {['day', 'month', '3 months', 'year'].map(p => (
                                             <TouchableOpacity
@@ -508,13 +479,13 @@ export function PlansTab({
                                 </View>
 
                                 <View style={{ gap: 6 }}>
-                                    <ThemedText style={styles.fieldLabel}>Features & Perks (one per line)</ThemedText>
+                                    <ThemedText style={styles.fieldLabel}>Optional perks (one per line)</ThemedText>
                                     <TextInput
                                         style={[
                                             styles.modalInput,
                                             { height: 80, borderColor: border, color: textColor, textAlignVertical: 'top', paddingTop: 8 },
                                         ]}
-                                        placeholder="Full facility & equipment access&#10;Locker room & shower amenities&#10;Community events & workout tracking"
+                                        placeholder="List only what this plan includes"
                                         placeholderTextColor={secondaryText}
                                         multiline
                                         value={planForm.featuresText}

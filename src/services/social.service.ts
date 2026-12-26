@@ -48,7 +48,7 @@ export const SocialService = {
         return { ids: (data || []).map(row => row.muted_user_id), error: null };
     },
 
-    async getFeed(limit = 10, page = 0) {
+    async getFeed(limit = 10, page = 0, mode: 'latest' | 'home' = 'latest') {
         const from = page * limit;
         const to = from + limit - 1;
 
@@ -58,12 +58,15 @@ export const SocialService = {
 
         const { ids, error: muteError } = await SocialService.getMutedUserIds(currentUserId);
         if (muteError) return { error: muteError };
+        const gymFields = mode === 'home'
+            ? 'gym:gyms!gym_id(id, name, image_url, config, followed:gym_followers(user_id))'
+            : 'gym:gyms!gym_id(id, name, image_url, config)';
         const query = supabase
             .from('posts')
             .select(`
                 *,
-                author:profiles!author_id(*),
-                gym:gyms!gym_id(id, name, image_url, config),
+                author:profiles!author_id(id, username, full_name, avatar_url, title, is_verified, is_trainer),
+                ${gymFields},
                 likes:post_likes(count),
                 comments:post_comments(count),
                 user_has_liked:post_likes(user_id),
@@ -73,11 +76,17 @@ export const SocialService = {
             .order('id', { ascending: false })
             .range(from, to);
 
+        if (mode !== 'latest') query.eq('gym.followed.user_id', currentUserId);
         if (ids.length) query.not('author_id', 'in', `(${ids.join(',')})`);
         const { data, error } = await query;
 
         if (error) return { error };
 
+        if (mode === 'home') {
+            // Keep server page boundaries stable and preserve recency within each group.
+            const follows = (row: any) => Number(Boolean(row.gym?.followed?.length));
+            data?.sort((a, b) => follows(b) - follows(a));
+        }
         // Transform to frontend Post type using domain logic
         const posts = (data || [])
             .map((item: any) => formatPost(item, currentUserId))
@@ -92,7 +101,7 @@ export const SocialService = {
         const user = session?.user;
         const query = supabase.from('posts').select(`
             *,
-            author:profiles!author_id(*),
+            author:profiles!author_id(id, username, full_name, avatar_url, title, is_verified, is_trainer),
             gym:gyms!gym_id(id, name, image_url, config),
             likes:post_likes(count),
             comments:post_comments(count),
@@ -176,7 +185,7 @@ export const SocialService = {
             .from('posts')
             .select(`
                 *,
-                author:profiles!author_id(*),
+                author:profiles!author_id(id, username, full_name, avatar_url, title, is_verified, is_trainer),
                 gym:gyms!gym_id(id, name, image_url, config),
                 likes:post_likes(count),
                 comments:post_comments(count),
@@ -208,7 +217,7 @@ export const SocialService = {
             .from('posts')
             .select(`
                 *,
-                author:profiles!author_id(*),
+                author:profiles!author_id(id, username, full_name, avatar_url, title, is_verified, is_trainer),
                 gym:gyms!gym_id(id, name, image_url, config),
                 likes:post_likes(count),
                 comments:post_comments(count),
@@ -261,7 +270,7 @@ export const SocialService = {
             .from('post_comments')
             .select(`
                 *,
-                author:profiles!author_id(*),
+                author:profiles!author_id(id, username, full_name, avatar_url, title, is_verified, is_trainer),
                 likes:comment_likes(count),
                 user_has_liked:comment_likes(user_id)
             `)
@@ -321,7 +330,7 @@ export const SocialService = {
                 content: trimmedContent,
                 parent_id: parentId || null
             })
-            .select('*, author:profiles!author_id(*)');
+            .select('*, author:profiles!author_id(id, username, full_name, avatar_url, title, is_verified, is_trainer)');
     },
 
     async followUser(followerId: string, followingId: string) {
@@ -405,7 +414,7 @@ export const SocialService = {
         const trimmedContent = content?.trim() || '';
         const trimmedImageUrl = imageUrl?.trim() || '';
 
-        if (!trimmedImageUrl) {
+        if (!trimmedImageUrl && !(gymId && trimmedContent)) {
             return { data: null, error: new Error('An image or video is required to create a post') };
         }
 
@@ -546,7 +555,7 @@ export const SocialService = {
             .select(`
                 post:posts(
                     *,
-                    author:profiles!author_id(*),
+                    author:profiles!author_id(id, username, full_name, avatar_url, title, is_verified, is_trainer),
                     gym:gyms!gym_id(id, name, image_url, config),
                     likes:post_likes(count),
                     comments:post_comments(count),

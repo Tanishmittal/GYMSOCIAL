@@ -1,4 +1,6 @@
 import { openAuthSessionAsync } from 'expo-web-browser';
+import { Platform } from 'react-native';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { estimateMaxLbs } from '@/utils/strength';
 import { FitnessService } from '../fitness.service';
 import { EventService } from '../event.service';
@@ -8,8 +10,22 @@ import { supabase } from '../client';
 import { NutritionService } from '../nutrition.service';
 
 jest.mock('expo-web-browser', () => ({ openAuthSessionAsync: jest.fn() }));
+jest.mock('@react-native-google-signin/google-signin', () => ({
+    GoogleSignin: {
+        configure: jest.fn(),
+        hasPlayServices: jest.fn().mockResolvedValue(true),
+        signIn: jest.fn(),
+        signOut: jest.fn().mockResolvedValue(null),
+    },
+    isCancelledResponse: (r: any) => r?.type === 'cancelled',
+    isSuccessResponse: (r: any) => r?.type === 'success',
+    isErrorWithCode: (e: any) => typeof e === 'object' && e !== null && 'code' in e,
+    statusCodes: { SIGN_IN_CANCELLED: 'SIGN_IN_CANCELLED' },
+}));
 jest.mock('../client', () => ({
-    supabase: { from: jest.fn(), auth: { onAuthStateChange: jest.fn(), signInWithOAuth: jest.fn(), setSession: jest.fn() } },
+    supabase: { from: jest.fn(), auth: { onAuthStateChange: jest.fn(), signInWithOAuth: jest.fn(),
+        signInWithIdToken: jest.fn(), setSession: jest.fn(),
+        getUser: jest.fn(), getSession: jest.fn(), signOut: jest.fn() } },
 }));
 
 const day = '2026-12-17';
@@ -91,6 +107,21 @@ test('profile lookup distinguishes errors, absent profiles and complete profiles
     await expect(AuthService.isProfileComplete('user')).resolves.toBe(true);
 });
 
+test('missing profiles only clear a confirmed stale local session', async () => {
+    mockQuery().maybeSingle.mockResolvedValue(missing);
+    const auth = supabase.auth;
+    const deleted = { code: 'user_not_found' };
+    (auth.getUser as jest.Mock).mockResolvedValueOnce({ data: { user: { id: 'user' } } })
+        .mockResolvedValueOnce(offline).mockResolvedValueOnce({ error: deleted });
+    (auth.getSession as jest.Mock).mockResolvedValue({ data: { session: { user: { id: 'user' } } } });
+    (auth.signOut as jest.Mock).mockResolvedValue({ error: null });
+    await expect(AuthService.getAccountStatus('user')).resolves.toEqual({ isComplete: false });
+    await expect(AuthService.getAccountStatus('user')).rejects.toBe(offline.error);
+    expect(auth.signOut).not.toHaveBeenCalled();
+    await expect(AuthService.getAccountStatus('user')).rejects.toBe(deleted);
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+});
+
 test('daily meals span local midnight up to the next midnight exclusively', async () => {
     const q = mockQuery();
     expect(localDateKey(new Date(2026, 11, 17, 4))).toBe(day);
@@ -137,6 +168,34 @@ test('a cancelled provider session never writes credentials', async () => {
     jest.mocked(openAuthSessionAsync).mockResolvedValue({ type: 'cancel' } as any);
     await AuthService.signInWithProvider('apple');
     expect(supabase.auth.setSession).not.toHaveBeenCalled();
+});
+
+test('native Android Google sign-in exchanges idToken with Supabase when configured', async () => {
+    jest.clearAllMocks();
+    const originalOS = Platform.OS;
+    const originalClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID = 'test-web-client-id.apps.googleusercontent.com';
+    try {
+        jest.mocked(GoogleSignin.signIn).mockResolvedValue({
+            type: 'success',
+            data: { idToken: 'google-id-token' },
+        } as any);
+        jest.mocked(supabase.auth.signInWithIdToken).mockResolvedValue({ error: null } as any);
+        await AuthService.signInWithProvider('google');
+        expect(GoogleSignin.configure).toHaveBeenCalledWith({
+            webClientId: 'test-web-client-id.apps.googleusercontent.com',
+        });
+        expect(supabase.auth.signInWithIdToken).toHaveBeenCalledWith({
+            provider: 'google',
+            token: 'google-id-token',
+        });
+        expect(openAuthSessionAsync).not.toHaveBeenCalled();
+    } finally {
+        Object.defineProperty(Platform, 'OS', { value: originalOS, configurable: true });
+        if (originalClientId === undefined) delete process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+        else process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID = originalClientId;
+    }
 });
 
 test('deletion requires a confirmed meal id', async () => {

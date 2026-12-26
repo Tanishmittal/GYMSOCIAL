@@ -1,3 +1,4 @@
+import { MediaImage } from '@/elements/media-image';
 import { IconSymbol, IconSymbolName } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -7,16 +8,17 @@ import { PostDetailModal } from '@/widgets/feed/post-detail-modal';
 import { PersonalRecords } from '@/widgets/profile/personal-records';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 
 interface PostGridProps {
     userId?: string;
     gymId?: string;
     showPRsTab?: boolean;
+    showTabs?: boolean;
     isOwner?: boolean;
 }
 
-export function PostGrid({ userId, gymId, showPRsTab = false, isOwner = true }: PostGridProps) {
+export function PostGrid({ userId, gymId, showPRsTab = false, showTabs = true, isOwner = true }: PostGridProps) {
     const isDark = useColorScheme() === 'dark';
     const [posts, setPosts] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
@@ -147,7 +149,7 @@ export function PostGrid({ userId, gymId, showPRsTab = false, isOwner = true }: 
                                 onPress={() => handlePress(index)}
                             >
                                 {post.imageUrl ? (
-                                    <Image source={{ uri: post.imageUrl }} style={styles.image} resizeMode="cover" />
+                                    <MediaImage thumbnail source={{ uri: post.imageUrl }} style={styles.image} resizeMode="cover" />
                                 ) : (
                                     <View style={[styles.textPlaceholder, { backgroundColor: surfaceColor }]}>
                                         <ThemedText numberOfLines={4} style={[styles.contentText, { color: textColor }]}>
@@ -177,6 +179,7 @@ export function PostGrid({ userId, gymId, showPRsTab = false, isOwner = true }: 
     return (
         <View style={styles.container}>
             {/* Segmented Capsule Tab Bar */}
+            {showTabs && (
             <View style={styles.tabBarWrapper}>
                 <View
                     style={[
@@ -226,6 +229,7 @@ export function PostGrid({ userId, gymId, showPRsTab = false, isOwner = true }: 
                     })}
                 </View>
             </View>
+            )}
 
             {activeTab === 'prs' ? (
                 <PersonalRecords userId={userId} isOwner={isOwner} />

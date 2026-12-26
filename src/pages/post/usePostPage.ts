@@ -3,9 +3,9 @@ import { SocialService } from '@/services/social.service';
 import { StorageService } from '@/services/storage.service';
 import { useNavigation } from '@/ui-state/navigation-context';
 import * as ImagePicker from 'expo-image-picker';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Image } from 'react-native';
+import { Alert } from 'react-native';
 
 interface MyGym {
     id: string;
@@ -17,7 +17,7 @@ interface MyGym {
 export function usePostPage() {
     const { setHideHeader } = useNavigation();
     const [caption, setCaption] = useState('');
-    const [photo, setPhoto] = useState<{ uri: string; base64?: string | null } | null>(null);
+    const [photo, setPhoto] = useState<{ uri: string } | null>(null);
     const image = photo?.uri ?? null;
     const [location, setLocation] = useState('');
     const [isLoading, setIsLoading] = useState(false);
@@ -25,14 +25,17 @@ export function usePostPage() {
     const [isSuccess, setIsSuccess] = useState(false);
     const [postError, setPostError] = useState<string | null>(null);
 
-    const selectImage = (uri: string | null, base64?: string | null) => {
-        setPhoto(uri ? { uri, base64 } : null);
+    const selectImage = (uri: string | null) => {
+        setPhoto(uri ? { uri } : null);
         setPostError(null);
     };
 
     // Gym identity selection
     const [myGyms, setMyGyms] = useState<MyGym[]>([]);
-    const [selectedGymId, setSelectedGymId] = useState<string | null>(null);
+    const { gymId } = useLocalSearchParams<{ gymId?: string }>();
+    const [selectedGymId, setSelectedGymId] = useState<string | null>(gymId || null);
+    const identityReady = !selectedGymId || myGyms.some(gym => gym.id === selectedGymId);
+    const canPublish = identityReady && (!!image || (!!selectedGymId && !!caption.trim()));
 
     // Hide global header on focus
     useFocusEffect(
@@ -44,22 +47,24 @@ export function usePostPage() {
     // Fetch user's owned gyms for identity selector
     useEffect(() => {
         const loadMyGyms = async () => {
-            const { data } = await GymService.getMyGyms();
+            const { data, error } = await GymService.getMyGyms();
+            if (gymId && (error || !data?.some(gym => gym.id === gymId))) {
+                setPostError('Could not confirm this gym. Reopen the gym profile and try again.');
+            }
             setMyGyms(data || []);
         };
-        loadMyGyms();
-    }, []);
+        void loadMyGyms();
+    }, [gymId]);
 
     const pickImage = async () => {
         const result = await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ['images'],
             allowsEditing: false,
             quality: 0.8,
-            base64: true,
         });
 
         if (!result.canceled) {
-            selectImage(result.assets[0].uri, result.assets[0].base64);
+            selectImage(result.assets[0].uri);
         }
     };
 
@@ -73,17 +78,16 @@ export function usePostPage() {
         const result = await ImagePicker.launchCameraAsync({
             allowsEditing: false,
             quality: 0.8,
-            base64: true,
         });
 
         if (!result.canceled) {
-            selectImage(result.assets[0].uri, result.assets[0].base64);
+            selectImage(result.assets[0].uri);
         }
     };
 
     const handleSave = async (taggedIds: string[] = []) => {
-        if (isLoading) return;
-        if (!image) {
+        if (isLoading || !identityReady) return;
+        if (!canPublish) {
             setPostError('Add a photo before sharing your post.');
             return;
         }
@@ -97,14 +101,12 @@ export function usePostPage() {
             if (image) {
                 setUploadProgress(0.1);
                 try {
-                    const source = photo?.base64 ? `data:image/jpeg;base64,${photo.base64}` : image;
-                    const { data, error: uploadError } = await StorageService.uploadImage('posts', 'feed', source);
+                    const { data, error: uploadError } = await StorageService.uploadImage('posts', 'feed', image);
                     if (uploadError || !data) throw uploadError || new Error('Missing photo URL.');
-                    await new Promise<void>((resolve, reject) => Image.getSize(data, () => resolve(), reject));
                     imageUrl = data;
                 } catch (error) {
                     console.error('Could not prepare post photo:', error);
-                    setPostError('Could not load the uploaded photo. Try again or choose a different photo.');
+                    setPostError('Could not upload the photo. Try again or choose a different photo.');
                     return;
                 }
                 setUploadProgress(0.5);
@@ -152,6 +154,7 @@ export function usePostPage() {
         uploadProgress,
         isSuccess,
         setIsSuccess,
+        canPublish,
         myGyms,
         selectedGymId,
         setSelectedGymId

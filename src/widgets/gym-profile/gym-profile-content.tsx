@@ -1,3 +1,5 @@
+import { GymEvents } from './gym-events';
+import { GYM_SUBSCRIPTIONS_ENABLED } from '@/domains/gym/subscriptions';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { UserIdentity } from '@/elements/user-identity';
@@ -16,8 +18,10 @@ import { PostGrid } from '@/widgets/shared/post-grid';
 import { formatMembershipEnd, formatPlanPrice, formatShortDate, getEffectiveMembershipStatus, getMembershipBalance, getStatusLabel } from '@/utils/membership';
 import { shareGym } from '@/utils/share';
 import * as Haptics from 'expo-haptics';
+import { withTimeout } from '@/utils/with-timeout';
+import { useMembershipSync } from '@/hooks/use-membership-sync';
 import { useFocusEffect, useRouter } from 'expo-router';
-import React, { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
+import React, { type ComponentRef, useCallback, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
@@ -50,7 +54,13 @@ export function GymProfileContent({ data, openMemberships = false }: GymProfileC
     const router = useRouter();
     const insets = useSafeAreaInsets();
     const { user } = useAuth();
-    const [activeTab, setActiveTab] = useState<Tab>(openMemberships && data.isOwner ? 'Community' : 'Overview');
+    const [plans, setPlans] = useState<GymProfile['pricing']>(data.pricing ?? []);
+    const [previousPricing, setPreviousPricing] = useState(data.pricing);
+    if (previousPricing !== data.pricing) {
+        setPreviousPricing(data.pricing);
+        setPlans(data.pricing ?? []);
+    }
+    const [activeTab, setActiveTab] = useState<Tab>('Overview');
     const tabScroll = useRef<ComponentRef<typeof ScrollView>>(null);
     const [isFollowing, setIsFollowing] = useState(false);
     const [followerCount, setFollowerCount] = useState<number>(() => {
@@ -59,7 +69,7 @@ export function GymProfileContent({ data, openMemberships = false }: GymProfileC
     });
     const [membershipStatus, setMembershipStatus] = useState<string | null>(null);
     const [membership, setMembership] = useState<GymMembership | null>(null);
-    const ownMembership = user && membership?.user_id === user.id && membership.gym_id === data.id ? membership : null;
+    const ownMembership = GYM_SUBSCRIPTIONS_ENABLED && user && membership?.user_id === user.id && membership.gym_id === data.id ? membership : null;
     const balanceDue = ownMembership && ownMembership.status !== 'pending' && ownMembership.status !== 'rejected'
         ? getMembershipBalance(ownMembership) : 0;
     const [activeMemberCount, setActiveMemberCount] = useState(0);
@@ -88,89 +98,76 @@ export function GymProfileContent({ data, openMemberships = false }: GymProfileC
         }
     }
 
-    const [previousMembershipRequest, setPreviousMembershipRequest] = useState({ openMemberships: false, isOwner: false });
-    if (previousMembershipRequest.openMemberships !== Boolean(openMemberships) || previousMembershipRequest.isOwner !== isOwner) {
-        setPreviousMembershipRequest({ openMemberships: Boolean(openMemberships), isOwner });
-        if (openMemberships && isOwner) {
-            setActiveTab('Community');
-        }
-    }
+    const [requestState, setRequestState] = useState<'loading' | 'ready' | 'error'>('loading');
+    const refreshId = useRef(0);
 
     const refreshMembershipState = useCallback(async (ownerOverride?: boolean) => {
-        const [memberRes, ownerRes, countRes] = await Promise.all([
-            GymService.getMembershipStatus(data.id),
-            ownerOverride !== undefined
-                ? Promise.resolve({ isOwner: ownerOverride })
-                : (data.isOwner !== undefined ? Promise.resolve({ isOwner: data.isOwner }) : GymService.isGymOwner(data.id)),
-            GymService.getActiveMemberCount(data.id),
-        ]);
-        if (!countRes.error) setActiveMemberCount(countRes.count ?? 0);
-        setMembershipStatus(memberRes.status);
-        setMembership(memberRes.membership);
-        setActivePlanName(memberRes.planName || null);
-        setIsOwner(ownerRes.isOwner);
-
-        if (ownerRes.isOwner) {
-            const [membersRes, pendingRes] = await Promise.all([
-                GymService.getGymMembers(data.id, true),
-                GymService.getPendingRequests(data.id),
-            ]);
-            setMembers(membersRes.data || []);
-            setPendingRequests(pendingRes.data || []);
-        } else {
-            const { data: membersRes } = await GymService.getGymMembers(data.id, false);
-            setMembers(membersRes || []);
-            setPendingRequests([]);
+        if (!GYM_SUBSCRIPTIONS_ENABLED) return;
+        const id = ++refreshId.current;
+        try {
+            const { isOwner: owner } = ownerOverride !== undefined || data.isOwner !== undefined
+                ? { isOwner: ownerOverride ?? data.isOwner }
+                : await withTimeout(GymService.isGymOwner(data.id));
+            const memberRes = await withTimeout(GymService.getMembershipStatus(data.id));
+            const canViewRoster = Boolean(owner) || memberRes.status === 'active';
+            const [countRes, roster, requests] = await withTimeout(Promise.all([
+                GymService.getActiveMemberCount(data.id),
+                canViewRoster ? GymService.getGymMembers(data.id, owner) : Promise.resolve({ data: [], error: null }),
+                owner ? GymService.getPendingRequests(data.id) : null,
+            ]));
+            if (id !== refreshId.current) return;
+            if (roster.error || requests?.error) throw roster.error || requests?.error;
+            if (!countRes.error) setActiveMemberCount(countRes.count ?? 0);
+            setMembershipStatus(memberRes.status);
+            setMembership(memberRes.membership);
+            setActivePlanName(memberRes.planName || null);
+            setIsOwner(Boolean(owner));
+            setMembers(roster.data || []);
+            setPendingRequests(requests?.data || []);
+            setRequestState('ready');
+        } catch {
+            if (id === refreshId.current) setRequestState('error');
         }
     }, [data.id, data.isOwner]);
 
-    useFocusEffect(useCallback(() => {
-        void refreshMembershipState();
-    }, [refreshMembershipState]));
+    useMembershipSync('gym_id', data.id, refreshMembershipState);
 
-    // Fetch follow/membership status on mount and subscribe to realtime gym_members changes
-    useEffect(() => {
+    const followVersion = useRef(0);
+    useFocusEffect(useCallback(() => {
+        const version = ++followVersion.current;
         let active = true;
         const fetchStatus = async () => {
             const [followRes, followerCountRes] = await Promise.all([
-                GymService.isFollowingGym(data.id),
+                user?.id ? GymService.isFollowingGym(data.id) : { isFollowing: false, error: null },
                 GymService.getFollowerCount(data.id),
             ]);
-            if (!active) return;
-            setIsFollowing(followRes.isFollowing);
-            if (followerCountRes?.count !== undefined) {
+            if (!active || version !== followVersion.current) return;
+            if (!followRes.error) setIsFollowing(followRes.isFollowing);
+            if (!followerCountRes.error && followerCountRes.count !== undefined) {
                 setFollowerCount(followerCountRes.count);
             }
         };
-        fetchStatus();
-
-        const unsubscribe = GymService.subscribeToGymMembers(data.id, () => {
-            void refreshMembershipState();
-        });
-
-        return () => {
-            active = false;
-            unsubscribe();
-        };
-    }, [data.id, refreshMembershipState]);
+        void fetchStatus().catch(() => undefined);
+        return () => { active = false; };
+    }, [data.id, user?.id]));
 
     const handleApprove = async (membershipId: string) => {
-        const { error } = await GymService.approveMember(membershipId);
+        const { error } = await withTimeout(GymService.approveMember(membershipId));
         if (error) throw error;
         setPendingRequests(prev => prev.filter(r => r.id !== membershipId));
-        const { data: newMembers, error: refreshError } = await GymService.getGymMembers(data.id, true);
-        if (!refreshError) setMembers(newMembers || []);
+        await refreshMembershipState(true);
     };
 
     const handleReject = async (membershipId: string) => {
-        const { error } = await GymService.rejectMember(membershipId);
+        const { error } = await withTimeout(GymService.rejectMember(membershipId));
         if (error) throw error;
         setPendingRequests(prev => prev.filter(r => r.id !== membershipId));
+        await refreshMembershipState(true);
     };
 
     const handleRemoveMember = async (membershipId: string) => {
         if (!isOwner) throw new Error('Only the gym owner can remove subscribers.');
-        const { error } = await GymService.removeMember(membershipId);
+        const { error } = await withTimeout(GymService.removeMember(membershipId));
         if (error) throw error;
         setMembers(prev => prev.map(m => m.id === membershipId ? { ...m, status: 'cancelled' } : m));
     };
@@ -196,6 +193,7 @@ export function GymProfileContent({ data, openMemberships = false }: GymProfileC
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
         }
         if (followBusy) return;
+        followVersion.current++;
         setFollowBusy(true);
         const prev = isFollowing;
         setIsFollowing(!prev);
@@ -215,6 +213,7 @@ export function GymProfileContent({ data, openMemberships = false }: GymProfileC
     };
 
     const handleJoin = async (selectedPlan?: GymPlanSummary) => {
+        if (!GYM_SUBSCRIPTIONS_ENABLED) return;
         if (!user) {
             promptLogin();
             return;
@@ -243,7 +242,7 @@ export function GymProfileContent({ data, openMemberships = false }: GymProfileC
                             setMembershipStatus('cancelled');
                             setActivePlanName(null);
                             try {
-                                const { error } = await GymService.leaveGym(data.id, prevStatus);
+                                const { error } = await withTimeout(GymService.leaveGym(data.id, prevStatus));
                                 if (error) throw error;
                             } catch (err: any) {
                                 setMembershipStatus(prevStatus);
@@ -259,10 +258,11 @@ export function GymProfileContent({ data, openMemberships = false }: GymProfileC
         setMembershipStatus('pending');
         if (selectedPlan?.name) setActivePlanName(selectedPlan.name);
         try {
-            const { error } = await GymService.requestToJoin(data.id, selectedPlan);
+            const { error } = await withTimeout(GymService.requestToJoin(data.id, selectedPlan));
             if (error) throw error;
         } catch (err: any) {
             setMembershipStatus(prevStatus);
+            setActivePlanName(activePlanName);
             Alert.alert('Error', err.message || 'Could not request a subscription');
         }
     };
@@ -286,8 +286,6 @@ export function GymProfileContent({ data, openMemberships = false }: GymProfileC
         void loadFollowers();
     };
 
-    // Selecting a plan expresses join intent; never triggers the leave flow
-    // and is a no-op for existing members.
     const handleShare = async () => {
         await shareGym(data);
     };
@@ -362,8 +360,21 @@ export function GymProfileContent({ data, openMemberships = false }: GymProfileC
         });
     };
 
-    const renderTabContent = () => {
-        switch (activeTab) {
+    const enquire = (title: string) => {
+        if (data.ownerId) {
+            if (!user) return promptLogin();
+            router.push({
+                pathname: '/messages/[id]',
+                params: { id: data.ownerId, enquiry: `Hi, could you tell me more about the ${title} plan at ${data.name}?` },
+            });
+        } else if (contact.phone) handleCall();
+        else if (contact.email) handleEmail();
+        else if (contact.website) handleWebsite();
+        else Alert.alert('Contact unavailable', 'This gym has not added contact details yet.');
+    };
+
+    const renderTabContent = (tab: Tab) => {
+        switch (tab) {
             case 'Overview':
                 return (
                     <>
@@ -401,7 +412,7 @@ export function GymProfileContent({ data, openMemberships = false }: GymProfileC
                             isOwner={isOwner}
                             amenities={data.amenities || []}
                             equipment={data.equipment || []}
-                            plans={data.pricing || []}
+                            plans={plans}
                             gallery={data.gallery || []}
                             trainers={data.trainers || []}
                             reviews={data.reviews || []}
@@ -416,7 +427,8 @@ export function GymProfileContent({ data, openMemberships = false }: GymProfileC
             case 'Posts':
                 return (
                     <View style={styles.postsWrapper}>
-                        <PostGrid gymId={data.id} />
+                        <GymEvents gymId={data.id} isOwner={isOwner} address={data.location} />
+                        <PostGrid gymId={data.id} showTabs={false} />
                     </View>
                 );
             case 'Reviews':
@@ -434,9 +446,11 @@ export function GymProfileContent({ data, openMemberships = false }: GymProfileC
                     <PlansTab
                         gymId={data.id}
                         isOwner={isOwner}
-                        initialPlans={data.pricing || []}
+                        plans={plans}
+                        setPlans={setPlans}
                         membershipStatus={membershipStatus}
                         activePlanName={activePlanName}
+                        onEnquire={enquire}
                         onSelectPlan={plan => { void handleJoin(plan); }}
                     />
                 );
@@ -454,12 +468,15 @@ export function GymProfileContent({ data, openMemberships = false }: GymProfileC
             case 'Community':
                 return (
                     <CommunityTab
+                        ownerId={data.ownerId}
+                        subscribersOnly={openMemberships && isOwner}
                         gymId={data.id}
                         isOwner={isOwner}
+                        isActiveSubscriber={membershipStatus === 'active'}
                         initialTrainers={data.trainers || []}
                         members={members}
                         pendingRequests={pendingRequests}
-                        plans={data.pricing || []}
+                        plans={plans}
                         onRefreshMembers={() => refreshMembershipState(true)}
                         onApproveRequest={handleApprove}
                         onRejectRequest={handleReject}
@@ -470,6 +487,44 @@ export function GymProfileContent({ data, openMemberships = false }: GymProfileC
                 return null;
         }
     };
+
+    if (GYM_SUBSCRIPTIONS_ENABLED && openMemberships && isOwner) {
+        return (
+            <View style={[styles.mainWrapper, { backgroundColor, paddingTop: insets.top }]}>
+                <View style={[styles.contentInner, styles.managementHeader, { borderColor }]}>
+                    <Pressable accessibilityRole="button" accessibilityLabel="Go back"
+                        style={styles.backButton}
+                        onPress={() => router.canGoBack() ? router.back() : router.replace(`/gym/${data.id}` as any)}>
+                        <IconSymbol name="chevron.left" size={22} color={textColor} />
+                    </Pressable>
+                    <View style={{ flex: 1 }}>
+                        <ThemedText style={{ color: secondaryText, fontSize: 13 }} numberOfLines={1}>{data.name}</ThemedText>
+                        <ThemedText accessibilityRole="header" style={styles.managementTitle}>Manage subscribers</ThemedText>
+                    </View>
+                </View>
+                <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
+                    <View style={[styles.contentInner, styles.communityContentGutter]}>
+                        {requestState === 'loading' ? <ActivityIndicator style={{ margin: 24 }} color={primaryColor} /> :
+                            requestState === 'error' ? (
+                                <Pressable accessibilityRole="button" onPress={() => {
+                                    setRequestState('loading');
+                                    void refreshMembershipState();
+                                }}>
+                                    <ThemedText style={{ padding: 16, color: primaryColor }}>Could not load subscriber details. Tap to retry.</ThemedText>
+                                </Pressable>
+                            ) : (
+                                <>
+                                    {!pendingRequests.length && (
+                                        <ThemedText style={{ padding: 16, color: secondaryText }}>No pending subscription requests.</ThemedText>
+                                    )}
+                                    {renderTabContent('Community')}
+                                </>
+                            )}
+                    </View>
+                </ScrollView>
+            </View>
+        );
+    }
 
     return (
         <View style={[styles.mainWrapper, { backgroundColor, paddingTop: insets.top }]}>
@@ -489,6 +544,11 @@ export function GymProfileContent({ data, openMemberships = false }: GymProfileC
 
                 {/* ===== INFO CARD ===== */}
                 <View>
+                    {GYM_SUBSCRIPTIONS_ENABLED && requestState === 'error' && (
+                        <Pressable accessibilityRole="button" onPress={() => void refreshMembershipState()}>
+                            <ThemedText style={{ padding: 16, color: primaryColor }}>Membership information may be outdated. Tap to retry.</ThemedText>
+                        </Pressable>
+                    )}
                     <GymInfoCard
                         name={data.name}
                         about={data.about}
@@ -511,11 +571,47 @@ export function GymProfileContent({ data, openMemberships = false }: GymProfileC
                         onPressWebsite={handleWebsite}
                         isOwner={isOwner}
                         isFollowing={isFollowing}
+                        followBusy={followBusy}
                         onPressFollow={handleFollow}
                         onPressFollowers={handleOpenFollowers}
                         membershipStatus={membershipStatus}
-                        onPressJoin={handleJoin}
+                        onPressJoin={
+                            !GYM_SUBSCRIPTIONS_ENABLED || requestState !== 'ready' ||
+                            (!plans.length && membershipStatus !== 'active' && membershipStatus !== 'pending')
+                                ? undefined
+                                : () => {
+                                    if (membershipStatus !== 'active' && membershipStatus !== 'pending') {
+                                        handleTabChange('Plans');
+                                        return;
+                                    }
+                                    void handleJoin();
+                                }
+                        }
                     />
+                    {isOwner && !GYM_SUBSCRIPTIONS_ENABLED && (
+                        <Pressable accessibilityRole="button"
+                            onPress={() => router.push({ pathname: '/create-post', params: { gymId: data.id } })}
+                            style={[styles.ownerBadgeRow, { borderColor, backgroundColor: cardBg }]}>
+                            <View style={{ flex: 1 }}>
+                                <ThemedText style={styles.ownerBadgeTitle}>Post a gym update</ThemedText>
+                                <ThemedText style={[styles.ownerBadgeSubtitle, { color: secondaryText }]}>Share news and announcements with followers</ThemedText>
+                            </View>
+                            <IconSymbol name="chevron.right" size={18} color={secondaryText} />
+                        </Pressable>
+                    )}
+                    {GYM_SUBSCRIPTIONS_ENABLED && isOwner && (
+                        <Pressable accessibilityRole="button"
+                            onPress={() => router.push({ pathname: '/gym/[id]', params: { id: data.id, section: 'memberships' } })}
+                            style={[styles.ownerBadgeRow, { borderColor, backgroundColor: cardBg }]}>
+                            <View style={{ flex: 1 }}>
+                                <ThemedText style={styles.ownerBadgeTitle}>Manage subscribers</ThemedText>
+                                <ThemedText style={styles.ownerBadgeSubtitle}>
+                                    {pendingRequests.length ? `${pendingRequests.length} pending · ` : ''}Requests, payments and renewals
+                                </ThemedText>
+                            </View>
+                            <IconSymbol name="chevron.right" size={18} color={secondaryText} />
+                        </Pressable>
+                    )}
 
                 </View>
 
@@ -531,7 +627,7 @@ export function GymProfileContent({ data, openMemberships = false }: GymProfileC
                         >
                             {TABS.map(tab => {
                                 const isActive = activeTab === tab;
-                                const requests = tab === 'Community' && isOwner ? pendingRequests.length : 0;
+                                const requests = GYM_SUBSCRIPTIONS_ENABLED && tab === 'Community' && isOwner ? pendingRequests.length : 0;
                                 return (
                                     <Pressable
                                         key={tab}
@@ -577,7 +673,7 @@ export function GymProfileContent({ data, openMemberships = false }: GymProfileC
                     styles.contentInner,
                     activeTab === 'Community' ? styles.communityContentGutter : activeTab !== 'Posts' && styles.tabContentGutter,
                 ]}>
-                    {renderTabContent()}
+                    {renderTabContent(activeTab)}
                 </View>
             </ScrollView>
 
@@ -702,6 +798,11 @@ const styles = StyleSheet.create({
         width: '100%',
         alignSelf: 'center',
     },
+    managementHeader: {
+        flexDirection: 'row', alignItems: 'center', padding: 12, gap: 8, borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    managementTitle: { fontSize: 20, lineHeight: 26, fontWeight: '700' },
+    backButton: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
     ownerBadgeRow: {
         marginHorizontal: 16,
         marginTop: 14,

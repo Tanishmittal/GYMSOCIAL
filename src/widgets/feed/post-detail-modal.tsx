@@ -1,3 +1,4 @@
+import { MediaImage } from '@/elements/media-image';
 import { calculateLikeState } from '@/domains';
 import { Avatar } from '@/elements/avatar';
 import { Badge } from '@/elements/badge';
@@ -14,7 +15,6 @@ import React, { useEffect, useState } from 'react';
 import {
     Alert,
     Dimensions,
-    Image,
     Modal,
     Pressable,
     StyleSheet,
@@ -178,7 +178,7 @@ export function PostDetailModal({ visible, onClose, posts, initialIndex, onPostD
                             style={styles.mainImage}
                         />
                     ) : currentPost.imageUrl ? (
-                        <Image
+                        <MediaImage
                             source={{ uri: currentPost.imageUrl }}
                             style={styles.mainImage}
                             resizeMode="contain"

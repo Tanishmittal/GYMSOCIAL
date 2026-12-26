@@ -1,5 +1,9 @@
 # GymSocial
 
+## Gym subscriptions are intentionally paused
+
+V1 uses Follow, informational gym plans and enquiries. Preserve subscription code, migrations, tests and data. Do not remove them as dead code or re-enable them as unfinished work. See [the product decision](docs/gym-subscriptions.md).
+
 GymSocial is an Expo and React Native mobile app for workouts, gym communities and messaging. Routes live in `app/` and application code lives in `src/`.
 
 ## Run locally

@@ -1,3 +1,5 @@
+import { preparePhoto } from './photo';
+import { thumbnailPath } from './photo-path';
 import { supabase } from './client';
 
 function dataURItoArrayBuffer(dataURI: string): ArrayBuffer {
@@ -85,12 +87,32 @@ export const StorageService = {
                 ? 'jpg'
                 : fileName.split('.').pop()?.toLowerCase().split('?')[0] || 'jpg';
             const fileExt = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'mp4', 'mov'].includes(rawExt) ? rawExt : 'jpg';
-            const fullPath = `${path}/${Date.now()}.${fileExt}`;
+            const normalizedUri = fileUri.startsWith('/') ? `file://${fileUri}` : fileUri;
+            const key = `${path}/${Date.now()}-${Math.random().toString(36).slice(2)}`;
+            const storage = supabase.storage.from(bucket);
+            const cacheControl = bucket === 'chat-media' ? '0' : '31536000';
+            if (!['gif', 'mp4', 'mov'].includes(fileExt)) {
+                const { full, thumb } = await preparePhoto(bucket, path, normalizedUri);
+                const options = { contentType: 'image/webp', cacheControl, upsert: false };
+                const preview = key + '-thumb.webp';
+                const paired = thumb && await storage.upload(preview, thumb, options)
+                    .then(result => !result.error, () => false);
+                const name = key + (paired ? '-paired.webp' : '.webp');
+                try {
+                    const { error } = await storage.upload(name, full, options);
+                    if (error) throw error;
+                } catch (error) {
+                    if (paired) await storage.remove([preview]).catch(() => {});
+                    throw error;
+                }
+                return { data: bucket === 'chat-media' ? name : storage.getPublicUrl(name).data.publicUrl, error: null };
+            }
+
+            const fullPath = key + '.' + fileExt;
             const contentType = fileExt === 'mp4' ? 'video/mp4'
                 : fileExt === 'mov' ? 'video/quicktime'
                 : ['png', 'gif', 'webp'].includes(fileExt) ? `image/${fileExt}` : 'image/jpeg';
 
-            const normalizedUri = fileUri.startsWith('/') ? `file://${fileUri}` : fileUri;
             let fileBody: ArrayBuffer | FormData;
 
             if (normalizedUri.startsWith('data:')) {
@@ -176,7 +198,7 @@ export const StorageService = {
 
             const { error } = await supabase.storage
                 .from(bucket)
-                .remove([path]);
+                .remove(Array.from(new Set([path, thumbnailPath(path)])));
 
             return { error };
         } catch (err: any) {

@@ -1,3 +1,4 @@
+import { MediaImage } from '@/elements/media-image';
 import { Avatar } from '@/elements/avatar';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
@@ -12,7 +13,6 @@ import {
     Animated,
     useWindowDimensions,
     GestureResponderEvent,
-    Image,
     Keyboard,
     KeyboardAvoidingView,
     Modal,
@@ -224,7 +224,7 @@ export function StoryViewer({ isVisible, onClose, stories, initialIndex = 0, onS
                         if (!replyError) runProgress(pausedProgressRef.current);
                     }}>
                 {currentStory.imageUrl && imageStatus !== 'failed' && (
-                    <Image
+                    <MediaImage
                         key={`${currentStory.id}:${imageAttempt}`}
                         source={{ uri: currentStory.imageUrl }}
                         style={styles.storyImage}

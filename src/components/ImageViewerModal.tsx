@@ -1,8 +1,8 @@
+import { MediaImage } from '@/elements/media-image';
 import { IconSymbol } from '@/elements/icon-symbol';
 import React from 'react';
 import {
     Dimensions,
-    Image,
     Modal,
     StyleSheet,
     TouchableOpacity,
@@ -60,7 +60,7 @@ export function ImageViewerModal({ visible, images, initialIndex, onClose }: Ima
                 </TouchableOpacity>
 
                 {/* Image */}
-                <Image
+                <MediaImage
                     source={{ uri: images[currentIndex] }}
                     style={styles.image}
                     resizeMode="contain"

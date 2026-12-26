@@ -1,6 +1,8 @@
+// Intentionally paused in V1. Preserve this implementation. See docs/gym-subscriptions.md.
 import { Avatar } from '@/elements/avatar';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
+import { withTimeout } from '@/utils/with-timeout';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { GymService } from '@/services/gym.service';
 import type {
@@ -25,10 +27,11 @@ import {
     PAYMENT_METHODS,
 } from '@/utils/membership';
 import { useRouter } from 'expo-router';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
+    Keyboard,
     KeyboardAvoidingView,
     Modal,
     Platform,
@@ -41,17 +44,19 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-type MemberFilter = 'all' | 'active' | 'expiring' | 'unpaid' | 'paused' | 'expired' | 'cancelled';
+type MemberFilter = 'all' | 'active' | 'expiring' | 'unpaid' | 'paused' | 'expired' | 'cancelled' | 'rejected';
 
 const FILTERS: { key: MemberFilter; label: string }[] = [
     { key: 'all', label: 'All' },
-    { key: 'active', label: 'Active' },
-    { key: 'expiring', label: 'Expiring' },
-    { key: 'unpaid', label: 'Unpaid' },
+    { key: 'rejected', label: 'Declined' },
     { key: 'paused', label: 'Paused' },
     { key: 'expired', label: 'Expired' },
     { key: 'cancelled', label: 'Cancelled' },
 ];
+
+function isCurrentSubscription(status: GymMembership['status']) {
+    return status === 'active' || status === 'paused';
+}
 
 export function normalizePlanSummary(raw: any): GymPlanSummary {
     const rawPrice = typeof raw?.price === 'number'
@@ -100,6 +105,7 @@ export function OwnerMemberDashboard({
     const normalizedPlans = useMemo(() => (plans || []).map(normalizePlanSummary), [plans]);
 
     const [searchQuery, setSearchQuery] = useState('');
+    const [showFilters, setShowFilters] = useState(false);
     const [activeFilter, setActiveFilter] = useState<MemberFilter>('all');
 
     // Add Member modal state
@@ -119,6 +125,7 @@ export function OwnerMemberDashboard({
     const [manageTab, setManageTab] = useState<'overview' | 'payment'>('overview');
     const [showPlanChoices, setShowPlanChoices] = useState(false);
     const paymentHistoryRequest = useRef(0);
+    const invalidateHistory = useCallback(() => { paymentHistoryRequest.current++; }, []);
     const [memberPayments, setMemberPayments] = useState<GymMembershipPayment[]>([]);
     const [loadingPayments, setLoadingPayments] = useState(false);
     const [paymentHistoryError, setPaymentHistoryError] = useState(false);
@@ -127,8 +134,25 @@ export function OwnerMemberDashboard({
     const [payMethod, setPayMethod] = useState<PaymentMethod | null>(null);
     const [payNotes, setPayNotes] = useState('');
     const [paymentTermId, setPaymentTermId] = useState<string | null>(null);
-    const paymentAttempt = useRef<{ input: string; key: string } | null>(null);
+    // Reconcile the open sheet only when a new roster arrives. Never move a draft
+    // to a different billing term without clearing its amount.
     const [savingAction, setSavingAction] = useState(false);
+    const [previousRoster, setPreviousRoster] = useState(members);
+    if (previousRoster !== members && !savingAction) {
+        setPreviousRoster(members);
+        if (managedMember) {
+            const fresh = members.find(row => row.id === managedMember.id) ?? null;
+            if (fresh?.current_term?.id !== managedMember.current_term?.id) {
+                setPaymentTermId(fresh?.current_term?.id ?? null);
+                setPayAmount('');
+                setPayNotes('');
+                setPayMethod(null);
+                setPaymentSaved(false);
+            }
+            setManagedMember(fresh);
+        }
+    }
+    const paymentAttempt = useRef<{ input: string; key: string; balance: number } | null>(null);
 
     const stats = useMemo(() => {
         let active = 0;
@@ -138,11 +162,9 @@ export function OwnerMemberDashboard({
             const eff = getEffectiveMembershipStatus(m);
             if (eff === 'active') active++;
             if (isExpiringSoon(m)) expiring++;
-            if (hasMembershipBalanceDue(m)) {
-                if (eff === 'active' || eff === 'paused') unpaid++;
-            }
+            if (isCurrentSubscription(eff) && hasMembershipBalanceDue(m)) unpaid++;
         }
-        return { active, expiring, unpaid, total: members.length };
+        return { active, expiring, unpaid };
     }, [members]);
 
     const filteredMembers = useMemo(() => {
@@ -155,20 +177,24 @@ export function OwnerMemberDashboard({
             if (activeFilter === 'all') return true;
             if (activeFilter === 'expiring') return isExpiringSoon(m);
             if (activeFilter === 'unpaid') {
-                return hasMembershipBalanceDue(m);
+                return isCurrentSubscription(eff) && hasMembershipBalanceDue(m);
             }
             return eff === activeFilter;
         });
     }, [members, searchQuery, activeFilter]);
 
+    const searchId = useRef(0);
     const handleSearchUsers = async (text: string) => {
+        const id = ++searchId.current;
         setUserQuery(text);
         if (text.trim().length < 2) {
+            setSearchingUsers(false);
             setUserResults([]);
             return;
         }
         setSearchingUsers(true);
-        const { data } = await GymService.searchUsersForMembership(text);
+        const { data } = await withTimeout(GymService.searchUsersForMembership(text)).catch(() => ({ data: [] }));
+        if (id !== searchId.current) return;
         setUserResults(data || []);
         setSearchingUsers(false);
     };
@@ -192,12 +218,12 @@ export function OwnerMemberDashboard({
                 return;
             }
 
-            const { error } = await GymService.addMemberManually(gymId, selectedUser.id, {
+            const { error } = await withTimeout(GymService.addMemberManually(gymId, selectedUser.id, {
                 plan: chosenPlan,
                 amount,
                 paymentMethod: addPaymentMethod ?? undefined,
                 notes: addNotes,
-            });
+            }));
             if (error) throw error;
 
             await onRefreshMembers();
@@ -215,21 +241,31 @@ export function OwnerMemberDashboard({
         }
     };
 
-    const loadPaymentHistory = async (member: GymMembership) => {
+    const loadPaymentHistory = useCallback(async (member: GymMembership, background = false) => {
         const request = ++paymentHistoryRequest.current;
         setPaymentHistoryError(false);
-        setLoadingPayments(true);
-        const { data, error } = await GymService.getMembershipPayments(member.id, member.gym_id, member.user_id);
+        if (!background) setLoadingPayments(true);
+        const { data, error } = await withTimeout(GymService.getMembershipPayments(member.id, member.gym_id, member.user_id))
+            .catch(error => ({ data: [], error }));
         if (request === paymentHistoryRequest.current) {
             setMemberPayments(data);
             setPaymentHistoryError(Boolean(error));
             setLoadingPayments(false);
         }
-    };
+    }, []);
 
-    const openManageMember = (member: GymMembership) => {
+    useEffect(() => {
+        if (!managedMember) return;
+        const timer = setTimeout(() => void loadPaymentHistory(managedMember, true), 0);
+        return () => {
+            clearTimeout(timer);
+            invalidateHistory();
+        };
+    }, [managedMember, loadPaymentHistory, invalidateHistory]);
+
+    const openManageMember = (member: GymMembership, tab: typeof manageTab = 'overview') => {
         setManagedMember(member);
-        setManageTab('overview');
+        setManageTab(tab);
         setShowPlanChoices(false);
         setMemberPayments([]);
         setPaymentSaved(false);
@@ -237,43 +273,40 @@ export function OwnerMemberDashboard({
         setPayAmount('');
         setPayMethod(null);
         setPayNotes('');
-        void loadPaymentHistory(member);
+        setLoadingPayments(true);
     };
 
     const handleRecordPayment = async () => {
         if (!managedMember || savingAction) return;
         const amount = Number(payAmount);
-        if (!Number.isFinite(amount) || amount <= 0 || !/^\d+(\.\d{1,2})?$/.test(payAmount.trim())) {
-            Alert.alert('Invalid Amount', 'Enter a positive amount with up to two decimal places.');
+        if (!amountValid || !selectedPlan) {
+            Alert.alert('Check amount', 'Enter a positive amount within the balance, with up to two decimal places.');
             return;
         }
         if (!payMethod) {
             Alert.alert('Payment Method Required', 'Choose how you received the payment.');
             return;
         }
-        const target = paymentTermId ? paymentTerms.find(term => term.id === paymentTermId) : null;
-        const due = target ? target.price - target.amount_paid : basePayment?.amount ?? currentBalance;
-        if ((paymentTermId && !target) || Math.round(amount * 100) > Math.round(due * 100)) {
-            Alert.alert('Check amount', 'Enter an amount within the outstanding balance for the selected plan.');
-            return;
-        }
-        const input = JSON.stringify([managedMember.id, paymentTermId, amount, payMethod, payNotes.trim()]);
+        const currency = selectedPlan.currency || '$';
+        const input = JSON.stringify([managedMember.id, paymentTermId, amount, currency, payMethod, payNotes.trim()]);
         if (paymentAttempt.current?.input !== input) {
-            paymentAttempt.current = { input, key: createPaymentRequestKey() };
+            paymentAttempt.current = { input, key: createPaymentRequestKey(), balance: dueCents / 100 };
         }
-        const requestKey = paymentAttempt.current.key;
+        const { key: requestKey, balance: expectedBalance } = paymentAttempt.current;
 
         let recorded = false;
         setPaymentSaved(false);
         setSavingAction(true);
         try {
-            const { error } = await GymService.recordPayment(managedMember.id, {
+            const { error } = await withTimeout(GymService.recordPayment(managedMember.id, {
                 amount,
                 paymentMethod: payMethod,
                 notes: payNotes,
                 requestKey,
                 termId: paymentTermId,
-            });
+                expectedBalance,
+                currency,
+            }), 20000);
             if (error) throw error;
 
             recorded = true;
@@ -282,17 +315,26 @@ export function OwnerMemberDashboard({
             setPayMethod(null);
             setPayNotes('');
             setPaymentSaved(true);
-            const { data, error: refreshError } = await GymService.getManagedMembership(managedMember.id);
+            const { data, error: refreshError } = await withTimeout(GymService.getManagedMembership(managedMember.id));
             if (refreshError || !data) throw refreshError || new Error('Could not refresh the record.');
             setManagedMember(data);
 
-            await Promise.all([loadPaymentHistory(data), onRefreshMembers()]);
+            await onRefreshMembers();
         } catch (err: any) {
             if (recorded) {
                 setManagedMember(null);
                 Alert.alert('Payment recorded', 'Could not refresh the balance. Refresh the member list before making another entry.');
+            } else if (err?.code === 'GS001') {
+                paymentAttempt.current = null;
+                setPayAmount('');
+                setManageTab('overview');
+                Alert.alert('Balance changed', err.message);
+                await Promise.allSettled([onRefreshMembers(), loadPaymentHistory(managedMember)]);
+            } else if (!err?.code) {
+                Alert.alert('Payment not confirmed', 'Check payment history before entering another payment. If you retry, keep the same amount, method and note.');
+                await Promise.allSettled([onRefreshMembers(), loadPaymentHistory(managedMember)]);
             } else {
-                Alert.alert('Error', err?.message || 'Could not record payment.');
+                Alert.alert('Error', err.message || 'Could not record payment.');
             }
         } finally {
             setSavingAction(false);
@@ -302,9 +344,9 @@ export function OwnerMemberDashboard({
     const scheduleTerm = async (member: GymMembership, planId: string | null, expected: GymMembershipTerm) => {
         setSavingAction(true);
         try {
-            const { error } = await GymService.scheduleMembership(member.id, planId, expected);
+            const { error } = await withTimeout(GymService.scheduleMembership(member.id, planId, expected));
             if (error) throw error;
-            const { data, error: refreshError } = await GymService.getManagedMembership(member.id);
+            const { data, error: refreshError } = await withTimeout(GymService.getManagedMembership(member.id));
             if (refreshError) throw refreshError;
             if (data) {
                 setManagedMember(data);
@@ -323,7 +365,7 @@ export function OwnerMemberDashboard({
         if (!managedMember || savingAction) return;
         setSavingAction(true);
         try {
-            const { data, error } = await GymService.scheduleMembership(managedMember.id, planId);
+            const { data, error } = await withTimeout(GymService.scheduleMembership(managedMember.id, planId));
             if (error || !data) throw error || new Error('Could not preview the membership.');
             const timezone = managedMember.membership_timezone;
             const price = formatPlanPrice(data.price, data.currency);
@@ -347,7 +389,7 @@ Starts ${formatShortDate(data.start_date, timezone)} · Valid through ${formatMe
         if (!managedMember || savingAction) return;
         setSavingAction(true);
         try {
-            const { data, error } = await GymService.updateMembership(managedMember.id, { status });
+            const { data, error } = await withTimeout(GymService.updateMembership(managedMember.id, { status }));
             if (error) throw error;
             if (data) setManagedMember(data);
             await onRefreshMembers();
@@ -373,6 +415,8 @@ Starts ${formatShortDate(data.start_date, timezone)} · Valid through ${formatMe
             label: basePayment ? 'Original plan' : 'Current plan',
             name: (basePayment ? basePayment.planName : managedMember.plan_name) || 'Standard Membership',
             date: baseStart ? formatShortDate(baseStart, managedMember.membership_timezone) : null,
+            balance: basePayment?.amount ?? currentBalance,
+            currency: basePayment?.currency ?? managedMember.plan_currency,
             due: formatPlanPrice(basePayment?.amount ?? currentBalance, basePayment?.currency ?? managedMember.plan_currency),
         },
         ...paymentTerms.map(term => ({
@@ -380,14 +424,21 @@ Starts ${formatShortDate(data.start_date, timezone)} · Valid through ${formatMe
             label: term.id === upcoming?.id ? 'Upcoming plan' : term.id === managedMember.current_term?.id ? 'Current plan' : 'Earlier plan',
             name: term.plan_name || 'Standard Membership',
             date: formatShortDate(term.start_date, managedMember.membership_timezone),
+            balance: Math.max(0, term.price - term.amount_paid),
+            currency: term.currency,
             due: formatPlanPrice(Math.max(0, term.price - term.amount_paid), term.currency),
         })),
     ] : [];
+    const selectedPlan = paymentOptions.find(option => option.id === paymentTermId);
+    const dueCents = Math.round((selectedPlan?.balance ?? 0) * 100);
+    const receivedCents = Math.round(Number(payAmount) * 100);
+    const amountValid = /^\d+(\.\d{1,2})?$/.test(payAmount.trim()) && receivedCents > 0 && receivedCents <= dueCents;
+    const canRecord = amountValid && !!payMethod && !savingAction;
     const canSchedule = !!managedStatus && ['active', 'expired', 'paused'].includes(managedStatus) && !upcoming;
     const alternativePlans = normalizedPlans.filter(plan => !!plan.id && plan.id !== managedMember?.plan_id);
     const closeManage = () => {
         if (savingAction) return;
-        paymentHistoryRequest.current++;
+        invalidateHistory();
         setManagedMember(null);
     };
 
@@ -396,7 +447,7 @@ Starts ${formatShortDate(data.start_date, timezone)} · Valid through ${formatMe
             <View style={styles.headerRow}>
                 <View style={styles.titleWithIcon}>
                     <IconSymbol name="person.2.fill" size={16} color={primaryColor} />
-                    <ThemedText style={styles.categoryTitle}>Subscribers ({members.length})</ThemedText>
+                    <ThemedText style={styles.categoryTitle}>Subscriptions</ThemedText>
                 </View>
                 <TouchableOpacity
                     style={[styles.addBtn, { backgroundColor: primaryColor }]}
@@ -412,123 +463,131 @@ Starts ${formatShortDate(data.start_date, timezone)} · Valid through ${formatMe
                 </TouchableOpacity>
             </View>
 
-            {/* Summary KPIs */}
             <View style={styles.kpiRow}>
-                <View style={[styles.kpiBox, { borderColor }]}>
-                    <ThemedText style={styles.kpiNum}>{stats.active}</ThemedText>
-                    <ThemedText style={[styles.kpiLabel, { color: secondaryText }]}>Active</ThemedText>
-                </View>
-                <View style={[styles.kpiBox, { borderColor }]}>
-                    <ThemedText style={[styles.kpiNum, { color: stats.expiring > 0 ? '#FF9F0A' : textColor }]}>
-                        {stats.expiring}
-                    </ThemedText>
-                    <ThemedText style={[styles.kpiLabel, { color: secondaryText }]}>Expiring</ThemedText>
-                </View>
-                <View style={[styles.kpiBox, { borderColor }]}>
-                    <ThemedText style={[styles.kpiNum, { color: stats.unpaid > 0 ? '#FF453A' : textColor }]}>
-                        {stats.unpaid}
-                    </ThemedText>
-                    <ThemedText style={[styles.kpiLabel, { color: secondaryText }]}>Unpaid</ThemedText>
-                </View>
-            </View>
-
-            {/* Search & Filter */}
-            <View style={[styles.searchBox, { borderColor, backgroundColor: badgeBg }]}>
-                <IconSymbol name="magnifyingglass" size={15} color={secondaryText} />
-                <TextInput
-                    style={[styles.searchInput, { color: textColor }]}
-                    placeholder="Search subscribers by name..."
-                    placeholderTextColor={secondaryText}
-                    value={searchQuery}
-                    onChangeText={setSearchQuery}
-                />
-            </View>
-
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-                {FILTERS.map(f => {
-                    const selected = activeFilter === f.key;
+                {(['active', 'expiring', 'unpaid'] as const).map(key => {
+                    const selected = key === activeFilter;
+                    const label = { active: 'Active', expiring: 'Expiring', unpaid: 'Unpaid' }[key];
+                    const color = selected ? backgroundColor : textColor;
                     return (
-                        <Pressable
-                            key={f.key}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected }}
-                            onPress={() => setActiveFilter(f.key)}
-                            style={[
-                                styles.filterChip,
-                                {
-                                    backgroundColor: selected ? primaryColor : 'transparent',
-                                    borderColor: selected ? primaryColor : border,
-                                },
-                            ]}
-                        >
-                            <ThemedText style={[styles.filterText, { color: selected ? backgroundColor : secondaryText }]}>
-                                {f.label}
-                            </ThemedText>
+                        <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected }}
+                            accessibilityLabel={label + ' ' + stats[key]}
+                            onPress={() => { setShowFilters(false); setActiveFilter(selected ? 'all' : key); }}
+                            style={[styles.kpiBox, { borderColor, backgroundColor: selected ? primaryColor : cardBg }]}>
+                            <ThemedText style={[styles.kpiNum, { color }]}>{stats[key]}</ThemedText>
+                            <ThemedText style={[styles.kpiLabel, { color }]}>{label}</ThemedText>
                         </Pressable>
                     );
                 })}
-            </ScrollView>
+            </View>
+            <View style={styles.memberTop}>
+                <View style={[styles.searchBox, { flex: 1, borderColor, backgroundColor: badgeBg }]}>
+                    <IconSymbol name="magnifyingglass" size={15} color={secondaryText} />
+                    <TextInput style={[styles.searchInput, { color: textColor }]}
+                        placeholder="Search subscribers" placeholderTextColor={secondaryText}
+                        value={searchQuery} onChangeText={setSearchQuery} />
+                </View>
+                <Pressable accessibilityRole="button" accessibilityState={{ expanded: showFilters }}
+                    style={[styles.filterChip, { borderColor }]} onPress={() => setShowFilters(!showFilters)}>
+                    <ThemedText style={styles.filterText}>{showFilters ? 'Close' : 'More filters'}</ThemedText>
+                </Pressable>
+            </View>
+            {showFilters && (
+                <View style={styles.filterRow}>
+                    {FILTERS.map(f => (
+                        <Pressable key={f.key} accessibilityRole="button" accessibilityState={{ selected: activeFilter === f.key }}
+                            onPress={() => { setActiveFilter(f.key); setShowFilters(false); }}
+                            style={[styles.filterChip, { borderColor, backgroundColor: activeFilter === f.key ? badgeBg : cardBg }]}>
+                            <ThemedText style={styles.filterText}>{f.label}</ThemedText>
+                        </Pressable>
+                    ))}
+                </View>
+            )}
+            {(activeFilter !== 'all' || !!searchQuery) && (
+                <View style={styles.headerRow}>
+                    <ThemedText style={styles.manageDetail}>
+                        {FILTERS.find(f => f.key === activeFilter)?.label ?? activeFilter.charAt(0).toUpperCase() + activeFilter.slice(1)} ({filteredMembers.length})
+                    </ThemedText>
+                    <Pressable accessibilityRole="button" hitSlop={10} onPress={() => {
+                        setSearchQuery(''); setActiveFilter('all'); setShowFilters(false);
+                    }}>
+                        <ThemedText style={[styles.quickLabel, { color: primaryColor }]}>Clear filters</ThemedText>
+                    </Pressable>
+                </View>
+            )}
 
             {/* Member List */}
             {filteredMembers.length === 0 ? (
                 <ThemedText style={[styles.emptyNote, { color: secondaryText }]}>
-                    No subscribers match this filter.
+                    {members.length ? 'No subscribers match this filter.' : 'No subscriptions yet.'}
                 </ThemedText>
             ) : (
                 <View style={styles.memberList}>
                     {filteredMembers.map(m => {
                         const eff = getEffectiveMembershipStatus(m);
-                        const days = getDaysRemaining(m.end_date);
+                        const days = isCurrentSubscription(eff) ? getDaysRemaining(m.end_date) : null;
                         const expiring = isExpiringSoon(m);
                         const payColor = m.payment_status === 'paid' ? '#34C759' : m.payment_status === 'partial' ? '#0A84FF' : '#FF9F0A';
 
                         return (
                             <View key={m.id} style={[styles.memberRow, { borderColor }]}>
-                                <TouchableOpacity
-                                    style={styles.memberMain}
-                                    onPress={() => void openManageMember(m)}
-                                >
-                                    <Avatar
-                                        name={m.user?.full_name || m.user?.username || undefined}
-                                        uri={m.user?.avatar_url || undefined}
-                                        size={44}
-                                        isVerified={Boolean(m.user?.is_verified)}
-                                    />
-                                    <View style={styles.memberMeta}>
-                                        <View style={styles.memberNameRow}>
-                                            <ThemedText style={styles.memberName} numberOfLines={1}>
-                                                {m.user?.full_name || m.user?.username || 'Athlete'}
-                                            </ThemedText>
-                                            <View style={[styles.miniPill, { backgroundColor: badgeBg }]}>
-                                                <ThemedText style={[styles.miniPillText, { color: payColor }]}>
-                                                    {getPaymentStatusLabel(m.payment_status)}
+                                <View style={styles.memberTop}>
+                                    <TouchableOpacity
+                                        style={styles.memberMain}
+                                        onPress={() => void openManageMember(m)}
+                                    >
+                                        <Avatar
+                                            name={m.user?.full_name || m.user?.username || undefined}
+                                            uri={m.user?.avatar_url || undefined}
+                                            size={44}
+                                            isVerified={Boolean(m.user?.is_verified)}
+                                        />
+                                        <View style={styles.memberMeta}>
+                                            <View style={styles.memberNameRow}>
+                                                <ThemedText style={styles.memberName} numberOfLines={1}>
+                                                    {m.user?.full_name || m.user?.username || 'Athlete'}
                                                 </ThemedText>
+                                                {isCurrentSubscription(eff) && <View style={[styles.miniPill, { backgroundColor: badgeBg }]}>
+                                                    <ThemedText style={[styles.miniPillText, { color: payColor }]}>
+                                                        {getPaymentStatusLabel(m.payment_status)}
+                                                    </ThemedText>
+                                                </View>}
                                             </View>
-                                        </View>
-                                        <ThemedText style={[styles.memberSub, { color: secondaryText }]} numberOfLines={1}>
-                                            {m.plan_name || 'Standard'} • {getStatusLabel(eff)}
-                                            {days !== null
-                                                ? days < 0
-                                                    ? ` (${Math.abs(days)}d overdue)`
-                                                    : ` (${days}d left)`
-                                                : ''}
-                                        </ThemedText>
-                                        {expiring && (
-                                            <ThemedText style={{ fontSize: 11, color: '#FF9F0A', fontWeight: '600' }}>
-                                                Expiring soon • Ends {formatMembershipEnd(m.end_date, m.membership_timezone)}
+                                            <ThemedText style={[styles.memberSub, { color: secondaryText }]} numberOfLines={1}>
+                                                {m.plan_name || 'Standard'} • {getStatusLabel(eff)}
+                                                {days !== null
+                                                    ? days < 0
+                                                        ? ` (${Math.abs(days)}d overdue)`
+                                                        : ` (${days}d left)`
+                                                    : ''}
                                             </ThemedText>
-                                        )}
-                                    </View>
-                                </TouchableOpacity>
+                                            {expiring && (
+                                                <ThemedText style={{ fontSize: 11, color: '#FF9F0A', fontWeight: '600' }}>
+                                                    Expiring soon • Ends {formatMembershipEnd(m.end_date, m.membership_timezone)}
+                                                </ThemedText>
+                                            )}
+                                        </View>
+                                    </TouchableOpacity>
 
-                                <TouchableOpacity
-                                    style={[styles.manageBtn, { borderColor }]}
-                                    onPress={() => void openManageMember(m)}
-                                    accessibilityRole="button"
-                                    accessibilityLabel={`Manage ${m.user?.full_name || 'subscriber'}`}
-                                >
-                                    <ThemedText style={[styles.manageBtnText, { color: primaryColor }]}>Manage</ThemedText>
-                                </TouchableOpacity>
+                                    <TouchableOpacity
+                                        style={[styles.manageBtn, { borderColor }]}
+                                        onPress={() => void openManageMember(m)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`Manage ${m.user?.full_name || 'subscriber'}`}
+                                    >
+                                        <ThemedText style={[styles.manageBtnText, { color: primaryColor }]}>Manage</ThemedText>
+                                    </TouchableOpacity>
+                                </View>
+                                {isCurrentSubscription(eff) && hasMembershipBalanceDue(m) && (
+                                    <Pressable accessibilityRole="button"
+                                        accessibilityLabel={`Record payment for ${m.user?.full_name || m.user?.username || 'subscriber'}`}
+                                        onPress={() => openManageMember(m, 'payment')}
+                                        style={[styles.quickPayment, { backgroundColor: badgeBg }]}>
+                                        <ThemedText style={[styles.quickLabel, { color: primaryColor }]}>Record payment</ThemedText>
+                                        {getMembershipBalance(m) > 0 && (
+                                            <ThemedText style={styles.manageDetail}>{formatPlanPrice(getMembershipBalance(m), m.plan_currency)} due now</ThemedText>
+                                        )}
+                                    </Pressable>
+                                )}
                             </View>
                         );
                     })}
@@ -786,7 +845,7 @@ Starts ${formatShortDate(data.start_date, timezone)} · Valid through ${formatMe
                                 })}
                             </View>
 
-                            <ScrollView key={manageTab} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.manageContent}>
+                            <ScrollView key={manageTab} keyboardShouldPersistTaps="always" contentContainerStyle={styles.manageContent}>
                                 {manageTab === 'overview' ? (
                                     <>
                                         {/* Snapshot Card */}
@@ -831,7 +890,7 @@ Starts ${formatShortDate(data.start_date, timezone)} · Valid through ${formatMe
                                                         {managedMember.start_date ? `Started ${formatShortDate(managedMember.start_date, managedMember.membership_timezone)}` : ''}
                                                         {managedMember.start_date && managedMember.end_date ? ' · ' : ''}
                                                         {managedMember.end_date
-                                                            ? `${managedStatus === 'expired' ? 'Ended' : 'Valid through'} ${formatMembershipEnd(managedMember.end_date, managedMember.membership_timezone)}`
+                                                            ? `${managedStatus === 'expired' || managedStatus === 'cancelled' ? 'Scheduled end' : 'Valid through'} ${formatMembershipEnd(managedMember.end_date, managedMember.membership_timezone)}`
                                                             : ''}
                                                     </ThemedText>
                                                 </View>
@@ -1053,7 +1112,12 @@ Starts ${formatShortDate(data.start_date, timezone)} · Valid through ${formatMe
                                                             accessibilityRole="radio"
                                                             accessibilityState={{ checked: selected }}
                                                             disabled={savingAction}
-                                                            onPress={() => setPaymentTermId(option.id)}
+                                                            onPress={() => {
+                                                                if (selected) return;
+                                                                setPaymentTermId(option.id);
+                                                                setPayAmount('');
+                                                                setPaymentSaved(false);
+                                                            }}
                                                             style={[styles.manageRow, {
                                                                 borderColor: selected ? primaryColor : borderColor,
                                                                 backgroundColor: selected ? badgeBg : 'transparent',
@@ -1073,62 +1137,87 @@ Starts ${formatShortDate(data.start_date, timezone)} · Valid through ${formatMe
                                             </View>
                                         )}
 
-                                        <TextInput
-                                            style={[styles.input, { borderColor, color: textColor }]}
-                                            accessibilityLabel="Amount received"
-                                            editable={!savingAction}
-                                            placeholder="Amount received"
-                                            placeholderTextColor={secondaryText}
-                                            keyboardType="decimal-pad"
-                                            value={payAmount}
-                                            onChangeText={value => { setPaymentSaved(false); setPayAmount(value); }}
-                                        />
-                                        <View style={styles.chipWrap}>
-                                            {PAYMENT_METHODS.map(pm => {
-                                                const sel = payMethod === pm.value;
-                                                return (
-                                                    <Pressable
-                                                        key={pm.value}
-                                                        accessibilityRole="radio"
-                                                        accessibilityState={{ checked: sel }}
-                                                        disabled={savingAction}
-                                                        onPress={() => setPayMethod(pm.value)}
-                                                        style={[
-                                                            styles.choiceChip,
-                                                            {
-                                                                borderColor: sel ? primaryColor : border,
-                                                                backgroundColor: sel ? primaryColor : 'transparent',
-                                                            },
-                                                        ]}
-                                                    >
-                                                        <ThemedText style={{ fontSize: 12, fontWeight: '600', color: sel ? backgroundColor : textColor }}>
-                                                            {pm.label}
-                                                        </ThemedText>
-                                                    </Pressable>
-                                                );
-                                            })}
-                                        </View>
-                                        <TextInput
-                                            style={[styles.input, { borderColor, color: textColor }]}
-                                            accessibilityLabel="Payment note"
-                                            editable={!savingAction}
-                                            placeholder="Receipt or reference (optional)"
-                                            placeholderTextColor={secondaryText}
-                                            value={payNotes}
-                                            onChangeText={setPayNotes}
-                                        />
-                                        <Pressable
-                                            style={[styles.primaryBtn, { backgroundColor: primaryColor, opacity: savingAction ? 0.6 : 1 }]}
-                                            disabled={savingAction}
-                                            onPress={() => void handleRecordPayment()}
-                                        >
-                                            <ThemedText style={[styles.primaryBtnText, { color: backgroundColor }]}>
-                                                {savingAction ? 'Saving…' : 'Save Payment'}
-                                            </ThemedText>
-                                        </Pressable>
                                         {paymentSaved && (
-                                            <ThemedText accessibilityLiveRegion="polite" style={[styles.manageDetail, { color: '#34C759', fontWeight: '600' }]}>
+                                            <ThemedText accessibilityLiveRegion="polite" style={[styles.quickLabel, { color: textColor }]}>
                                                 Payment recorded.
+                                            </ThemedText>
+                                        )}
+                                        {dueCents > 0 && selectedPlan ? (<>
+                                            <View style={styles.manageBalanceRow}>
+                                                <ThemedText style={styles.quickLabel}>Amount received</ThemedText>
+                                                <Pressable accessibilityRole="button" disabled={savingAction}
+                                                    style={[styles.fullButton, { backgroundColor: badgeBg }]}
+                                                    onPress={() => { Keyboard.dismiss(); setPaymentSaved(false); setPayAmount(String(dueCents / 100)); }}>
+                                                    <ThemedText style={[styles.quickLabel, { color: primaryColor }]}>Use full balance</ThemedText>
+                                                </Pressable>
+                                            </View>
+                                            <View style={[styles.moneyInput, { borderColor }]}>
+                                                <ThemedText style={[styles.moneyValue, { color: secondaryText }]}>{selectedPlan.currency || '$'}</ThemedText>
+                                                <TextInput
+                                                    style={[styles.moneyValue, { flex: 1, color: textColor }]}
+                                                    accessibilityLabel="Amount received"
+                                                    editable={!savingAction}
+                                                    placeholder="0.00"
+                                                    placeholderTextColor={secondaryText}
+                                                    keyboardType="decimal-pad"
+                                                    value={payAmount}
+                                                    onChangeText={value => { setPaymentSaved(false); setPayAmount(value); }}
+                                                />
+                                            </View>
+                                            {!!payAmount && (
+                                                <ThemedText accessibilityLiveRegion="polite" style={[styles.manageDetail, { color: amountValid ? secondaryText : '#C24132' }]}>
+                                                    {amountValid ? 'Remaining after payment · ' + formatPlanPrice((dueCents - receivedCents) / 100, selectedPlan.currency)
+                                                        : 'Enter a positive amount up to ' + selectedPlan.due + ' with up to two decimal places.'}
+                                                </ThemedText>
+                                            )}
+                                            <ThemedText style={styles.quickLabel}>{amountValid && !payMethod ? 'Choose payment method' : 'Payment method'}</ThemedText>
+                                            <View style={styles.chipWrap}>
+                                                {PAYMENT_METHODS.map(pm => {
+                                                    const sel = payMethod === pm.value;
+                                                    return (
+                                                        <Pressable
+                                                            key={pm.value}
+                                                            accessibilityRole="radio"
+                                                            accessibilityState={{ checked: sel }}
+                                                            disabled={savingAction}
+                                                            onPress={() => { setPayMethod(pm.value); Keyboard.dismiss(); }}
+                                                            style={[
+                                                                styles.choiceChip, { minHeight: 44, justifyContent: 'center' },
+                                                                {
+                                                                    borderColor: sel ? primaryColor : border,
+                                                                    backgroundColor: sel ? primaryColor : 'transparent',
+                                                                },
+                                                            ]}
+                                                        >
+                                                            <ThemedText style={{ fontSize: 12, fontWeight: '600', color: sel ? backgroundColor : textColor }}>
+                                                                {pm.label}
+                                                            </ThemedText>
+                                                        </Pressable>
+                                                    );
+                                                })}
+                                            </View>
+                                            <TextInput
+                                                style={[styles.input, { borderColor, color: textColor }]}
+                                                accessibilityLabel="Payment note"
+                                                editable={!savingAction}
+                                                placeholder="Private note or receipt number (optional)"
+                                                placeholderTextColor={secondaryText}
+                                                value={payNotes}
+                                                onChangeText={setPayNotes}
+                                            />
+                                            <Pressable
+                                                style={[styles.primaryBtn, { backgroundColor: primaryColor, opacity: canRecord ? 1 : 0.45 }]}
+                                                accessibilityRole="button"
+                                                disabled={!canRecord}
+                                                onPress={() => { Keyboard.dismiss(); void handleRecordPayment(); }}
+                                            >
+                                                <ThemedText style={[styles.primaryBtnText, { color: backgroundColor }]}>
+                                                    {savingAction ? 'Saving…' : amountValid ? 'Record ' + formatPlanPrice(receivedCents / 100, selectedPlan.currency) : 'Record payment'}
+                                                </ThemedText>
+                                            </Pressable>
+                                        </>) : (
+                                            <ThemedText style={[styles.manageDetail, { color: secondaryText }]}>
+                                                {selectedPlan ? 'No balance remaining for this plan.' : 'Select a plan to record a payment.'}
                                             </ThemedText>
                                         )}
                                     </View>
@@ -1165,8 +1254,8 @@ const styles = StyleSheet.create({
         paddingVertical: 8,
         alignItems: 'center',
     },
-    kpiNum: { fontSize: 16, fontWeight: '800' },
-    kpiLabel: { fontSize: 11, fontWeight: '600' },
+    kpiNum: { fontSize: 19, fontWeight: '800' },
+    kpiLabel: { fontSize: 13, fontWeight: '600' },
     searchBox: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -1177,8 +1266,9 @@ const styles = StyleSheet.create({
         height: 40,
     },
     searchInput: { flex: 1, fontSize: 13, padding: 0 },
-    filterRow: { gap: 6 },
+    filterRow: { gap: 6, flexDirection: 'row', flexWrap: 'wrap' },
     filterChip: {
+        minHeight: 44, justifyContent: 'center',
         paddingHorizontal: 12,
         paddingVertical: 6,
         borderRadius: 14,
@@ -1187,10 +1277,10 @@ const styles = StyleSheet.create({
     filterText: { fontSize: 12, fontWeight: '600' },
     emptyNote: { fontSize: 13, fontStyle: 'italic' },
     memberList: { gap: 8 },
+    memberTop: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+    quickPayment: { minHeight: 44, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', borderRadius: 10, gap: 6 },
+    quickLabel: { fontSize: 14, fontWeight: '700' },
     memberRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
         borderWidth: 1,
         borderRadius: 14,
         padding: 10,
@@ -1309,6 +1399,9 @@ const styles = StyleSheet.create({
         minHeight: 44, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8,
         flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10,
     },
+    fullButton: { minHeight: 44, borderRadius: 10, paddingHorizontal: 10, justifyContent: 'center' },
+    moneyInput: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, minHeight: 58 },
+    moneyValue: { fontSize: 24, lineHeight: 32, fontWeight: '700', fontVariant: ['tabular-nums'] },
     subBox: {
         borderWidth: 1,
         borderRadius: 14,

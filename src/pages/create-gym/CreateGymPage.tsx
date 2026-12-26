@@ -1,3 +1,6 @@
+import { PLAN_CURRENCIES, DEFAULT_PLAN_CURRENCY } from '@/domains/gym/plan-currency';
+import { parsePlanPerks } from '@/domains/gym/plan-features';
+import { validatePlan } from '@/domains/gym/plan-validation';
 import { Avatar } from '@/elements/avatar';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
@@ -45,7 +48,6 @@ const POPULAR_AMENITIES = [
     'Free Parking',
 ];
 
-const CURRENCIES = ['$', '₹', '€', '£', 'A$', 'C$'] as const;
 const PERIODS = [
     { label: 'Month', value: 'month' },
     { label: 'Day Pass', value: 'day' },
@@ -55,9 +57,9 @@ const PERIODS = [
 ];
 
 const PRESET_PLANS = [
-    { name: 'Day Pass', price: '15', period: 'day', currency: '$', features: ['Single-day full facility access', 'Locker room & showers'] },
-    { name: 'Monthly All-Access', price: '49', period: 'month', currency: '$', features: ['Unlimited gym access', 'Cardio & strength areas', 'Locker & shower access'] },
-    { name: 'Annual VIP', price: '499', period: 'year', currency: '$', features: ['24/7 unlimited access', '1 Free personal training consult', 'Locker & sauna access'] },
+    { name: 'Day Pass', period: 'day' },
+    { name: 'Monthly Plan', period: 'month' },
+    { name: 'Annual Plan', period: 'year' },
 ];
 
 const PRESET_ROLES = ['Coach', 'Head Coach', 'Trainer', 'Personal Trainer', 'Physio', 'Nutritionist', 'Manager', 'Owner'];
@@ -69,9 +71,9 @@ const trainerUserId = (t: any) => (typeof t === 'string' ? undefined : t.userId 
 const trainerRole = (t: any) => (typeof t === 'string' ? 'Coach' : t.role || t.specialty || 'Coach');
 
 const SUGGESTED_FAQS = [
-    { question: 'Do you offer day passes or trial sessions?', answer: 'Yes, single-day visitor passes and trial access are available at the front desk or via the app.' },
-    { question: 'What are your peak and off-peak hours?', answer: 'Peak hours are 6:00 AM – 9:00 AM and 5:00 PM – 8:00 PM on weekdays. Off-peak is mid-day and weekends.' },
-    { question: 'Are lockers and showers available?', answer: 'Yes, full clean locker rooms with hot showers, storage lockers, and amenities are free for members.' },
+    'Do you offer day passes or trial sessions?',
+    'What are your peak and off-peak hours?',
+    'Are lockers and showers available?',
 ];
 
 export function CreateGymPage() {
@@ -100,10 +102,11 @@ export function CreateGymPage() {
     // Plan Modal State
     const [showPlanModal, setShowPlanModal] = useState(false);
     const [editingPlanIndex, setEditingPlanIndex] = useState<number | null>(null);
+    const [planError, setPlanError] = useState('');
     const [planForm, setPlanForm] = useState({
         name: '',
         price: '',
-        currency: '$',
+        currency: DEFAULT_PLAN_CURRENCY,
         period: 'month',
         featuresText: '',
     });
@@ -214,7 +217,8 @@ export function CreateGymPage() {
 
     const openNewPlan = () => {
         setEditingPlanIndex(null);
-        setPlanForm({ name: '', price: '', currency: '$', period: 'month', featuresText: '' });
+        setPlanForm({ name: '', price: '', currency: DEFAULT_PLAN_CURRENCY, period: 'month', featuresText: '' });
+        setPlanError('');
         setShowPlanModal(true);
     };
 
@@ -232,21 +236,24 @@ export function CreateGymPage() {
             period: p.period || 'month',
             featuresText: features,
         });
+        setPlanError('');
         setShowPlanModal(true);
     };
 
     const handleSavePlan = () => {
-        if (!planForm.name.trim() || !planForm.price.trim()) return;
-        const features = planForm.featuresText
-            .split(/\r?\n/)
-            .map(s => s.trim())
-            .filter(Boolean);
+        const validation = validatePlan(planForm.name, planForm.price);
+        if (validation.error !== undefined) {
+            setPlanError(validation.error);
+            return;
+        }
+        setPlanError('');
+        const features = parsePlanPerks(planForm.featuresText);
         const planObj = {
             name: planForm.name.trim(),
-            price: planForm.price.trim(),
+            price: String(validation.price),
             currency: planForm.currency,
             period: planForm.period,
-            features: features.length > 0 ? features : ['Full facility & equipment access', 'Locker room & shower amenities'],
+            features,
         };
         if (editingPlanIndex !== null) {
             updatePlan(editingPlanIndex, planObj);
@@ -260,13 +267,10 @@ export function CreateGymPage() {
         if (Platform.OS !== 'web') {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
         }
-        addPlan({
-            name: preset.name,
-            price: preset.price,
-            period: preset.period,
-            currency: preset.currency,
-            features: preset.features,
-        });
+        setEditingPlanIndex(null);
+        setPlanForm({ ...preset, price: '', currency: DEFAULT_PLAN_CURRENCY, featuresText: '' });
+        setPlanError('');
+        setShowPlanModal(true);
     };
 
     const addRegisteredUserCoach = (user: any) => {
@@ -328,11 +332,13 @@ export function CreateGymPage() {
         setShowFaqModal(false);
     };
 
-    const handleAddSuggestedFaq = (faq: { question: string; answer: string }) => {
+    const handleAddSuggestedFaq = (question: string) => {
         if (Platform.OS !== 'web') {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
         }
-        addFaq(faq);
+        setEditingFaqIndex(null);
+        setFaqForm({ question, answer: '' });
+        setShowFaqModal(true);
     };
 
     const renderInput = (
@@ -603,9 +609,9 @@ export function CreateGymPage() {
                                     <View>
 
                                         <ThemedText style={styles.groupTitle}>
-                                            Membership & Passes ({formData.pricing?.length || 0})
+                                            Plans & Passes ({formData.pricing?.length || 0})
                                         </ThemedText>
-                                        <ThemedText style={styles.groupSubtitle}>Day passes, memberships, or class packs</ThemedText>
+                                        <ThemedText style={styles.groupSubtitle}>Show prices and benefits so people can enquire.</ThemedText>
                                     </View>
                                 </View>
                                 <TouchableOpacity
@@ -620,7 +626,7 @@ export function CreateGymPage() {
                             </View>
 
                             {/* Quick Presets */}
-                            <ThemedText style={styles.presetLabel}>Quick Presets (Tap to Add):</ThemedText>
+                            <ThemedText style={styles.presetLabel}>Choose a plan and set your price</ThemedText>
                             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetScroll}>
                                 {PRESET_PLANS.map((preset, idx) => (
                                     <TouchableOpacity
@@ -630,7 +636,7 @@ export function CreateGymPage() {
                                     >
                                         <IconSymbol name="plus.circle.fill" size={12} color={primaryColor} />
                                         <ThemedText style={styles.presetChipText}>
-                                            {preset.name} ({preset.currency}{preset.price})
+                                            {preset.name}
                                         </ThemedText>
                                     </TouchableOpacity>
                                 ))}
@@ -802,7 +808,7 @@ export function CreateGymPage() {
                                     >
                                         <IconSymbol name="plus.circle.fill" size={12} color={primaryColor} />
                                         <ThemedText style={styles.presetChipText} numberOfLines={1}>
-                                            {sf.question}
+                                            {sf}
                                         </ThemedText>
                                     </TouchableOpacity>
                                 ))}
@@ -970,7 +976,7 @@ export function CreateGymPage() {
                             <Pressable style={[styles.modalCard, { backgroundColor: cardColor, borderColor }]} onPress={e => e.stopPropagation()}>
                                 <View style={styles.modalHeaderRow}>
                                     <ThemedText style={styles.modalTitle}>
-                                        {editingPlanIndex !== null ? 'Edit Subscription Plan' : 'Add Subscription Plan'}
+                                        {editingPlanIndex !== null ? 'Edit Plan' : 'Add Plan'}
                                     </ThemedText>
                                     <TouchableOpacity onPress={() => setShowPlanModal(false)}>
                                         <IconSymbol name="xmark" size={18} color={secondaryText} />
@@ -985,7 +991,7 @@ export function CreateGymPage() {
                                             placeholder="e.g. Day Pass, Monthly Unlimited"
                                             placeholderTextColor={placeholderColor}
                                             value={planForm.name}
-                                            onChangeText={t => setPlanForm(prev => ({ ...prev, name: t }))}
+                                            onChangeText={t => { setPlanError(''); setPlanForm(prev => ({ ...prev, name: t })); }}
                                         />
                                     </View>
 
@@ -993,7 +999,7 @@ export function CreateGymPage() {
                                         <ThemedText style={styles.modalInputLabel}>Currency & Price *</ThemedText>
                                         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                                             <View style={styles.currencyChipsRow}>
-                                                {CURRENCIES.map(curr => (
+                                                {PLAN_CURRENCIES.map(curr => (
                                                     <TouchableOpacity
                                                         key={curr}
                                                         onPress={() => setPlanForm(prev => ({ ...prev, currency: curr }))}
@@ -1020,15 +1026,16 @@ export function CreateGymPage() {
                                                 style={[styles.modalInput, { color: textColor, borderColor, backgroundColor: cardColor, flex: 1 }]}
                                                 placeholder="Price (e.g. 49)"
                                                 placeholderTextColor={placeholderColor}
-                                                keyboardType="numeric"
+                                                keyboardType="decimal-pad"
                                                 value={planForm.price}
-                                                onChangeText={t => setPlanForm(prev => ({ ...prev, price: t }))}
+                                                onChangeText={t => { setPlanError(''); setPlanForm(prev => ({ ...prev, price: t })); }}
                                             />
                                         </View>
+                                        {planError ? <ThemedText accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: '#C62828' }}>{planError}</ThemedText> : null}
                                     </View>
 
                                     <View style={styles.modalInputGroup}>
-                                        <ThemedText style={styles.modalInputLabel}>Billing Period</ThemedText>
+                                        <ThemedText style={styles.modalInputLabel}>Plan duration</ThemedText>
                                         <View style={styles.periodChipsRow}>
                                             {PERIODS.map(period => (
                                                 <TouchableOpacity
@@ -1056,10 +1063,10 @@ export function CreateGymPage() {
                                     </View>
 
                                     <View style={styles.modalInputGroup}>
-                                        <ThemedText style={styles.modalInputLabel}>Perks & Features (One per line)</ThemedText>
+                                        <ThemedText style={styles.modalInputLabel}>Optional perks (one per line)</ThemedText>
                                         <TextInput
                                             style={[styles.modalInput, styles.modalTextArea, { color: textColor, borderColor, backgroundColor: cardColor }]}
-                                            placeholder={`Full gym access\nLocker room & shower\nCardio & free weights`}
+                                            placeholder="List only what this plan includes"
                                             placeholderTextColor={placeholderColor}
                                             multiline
                                             value={planForm.featuresText}

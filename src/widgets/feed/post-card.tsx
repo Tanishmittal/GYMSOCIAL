@@ -1,8 +1,10 @@
+import { MediaImage } from '@/elements/media-image';
 import { calculateLikeState } from '@/domains';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { UserIdentity } from '@/elements/user-identity';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { usePostEngagement } from '@/hooks/use-post-engagement';
 import { useAuth } from '@/services/auth-context';
 import { GymService } from '@/services/gym.service';
 import { SocialService } from '@/services/social.service';
@@ -12,7 +14,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Image, Modal, Pressable, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
+import { Alert, Modal, Pressable, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CommentSheet } from './comment-sheet';
 import { ActionItem, PostActionMenu } from './post-action-menu';
@@ -20,6 +22,7 @@ import { ActionItem, PostActionMenu } from './post-action-menu';
 const followListeners = new Set<(targetUserId: string, following: boolean) => void>();
 
 interface PostCardProps {
+    initialCommentId?: string;
     post: Post;
     onCommentPosted?: () => void;
     onPostDeleted?: (postId: string) => void;
@@ -28,7 +31,7 @@ interface PostCardProps {
     variant?: 'feed' | 'detail';
 }
 
-export function PostCard({ post, onCommentPosted, onPostDeleted, onUserMuted, style, variant = 'feed' }: PostCardProps) {
+export function PostCard({ post, initialCommentId, onCommentPosted, onPostDeleted, onUserMuted, style, variant = 'feed' }: PostCardProps) {
     const isDetail = variant === 'detail';
     const textColor = useThemeColor({}, 'text');
     const secondaryColor = useThemeColor({}, 'secondary');
@@ -39,7 +42,8 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, onUserMuted, st
     const router = useRouter();
     const { user } = useAuth();
     const currentUserId = user?.id ?? null;
-    const [isCommentSheetVisible, setCommentSheetVisible] = useState(false);
+    const engagement = usePostEngagement(post.id, Boolean(currentUserId));
+    const [isCommentSheetVisible, setCommentSheetVisible] = useState(Boolean(initialCommentId));
     const [isActionMenuVisible, setActionMenuVisible] = useState(false);
     const [failedImageUri, setFailedImageUri] = useState<string | null>(null);
     const [imageDimensions, setImageDimensions] = useState<{ uri: string; aspectRatio: number } | null>(null);
@@ -64,6 +68,8 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, onUserMuted, st
     // Optimistic Like State
     const [liked, setLiked] = useState(post.hasLiked || false);
     const [likesCount, setLikesCount] = useState(post.likesCount);
+    const [optimisticEngagement, setOptimisticEngagement] = useState<typeof engagement | undefined>(undefined);
+    const displayedLikes = optimisticEngagement === engagement ? likesCount : engagement?.likes ?? likesCount;
 
     // Optimistic Save State
     const [saved, setSaved] = useState(post.hasSaved || false);
@@ -153,10 +159,11 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, onUserMuted, st
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => { });
         }
         // 1. Calculate next state using domain logic
-        const nextState = calculateLikeState(likesCount, liked);
+        const nextState = calculateLikeState(displayedLikes, liked);
 
         // 2. Optimistic update
         setLiked(nextState.hasLiked);
+        setOptimisticEngagement(engagement);
         setLikesCount(nextState.likesCount);
 
         // 3. Perform side effect
@@ -164,7 +171,7 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, onUserMuted, st
         if (error) {
             // Rollback on error
             setLiked(liked);
-            setLikesCount(likesCount);
+            setLikesCount(displayedLikes);
         }
     };
 
@@ -387,10 +394,10 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, onUserMuted, st
                         { backgroundColor: isDetail ? badgeBg : cardBg, aspectRatio: imageFailed ? 1 : mediaAspectRatio },
                     ]}>
                         {imageFailed ? (
-                            <View style={styles.imageError}>
+                            <Pressable style={styles.imageError} accessibilityRole="button" onPress={() => setFailedImageUri(null)}>
                                 <IconSymbol name="photo.fill" size={32} color={secondaryColor} />
-                                <ThemedText style={{ color: secondaryColor }}>Photo unavailable</ThemedText>
-                            </View>
+                                <ThemedText style={{ color: secondaryColor }}>Photo unavailable. Tap to retry</ThemedText>
+                            </Pressable>
                         ) : (
                             <Pressable
                                 style={styles.image}
@@ -398,11 +405,11 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, onUserMuted, st
                                 accessibilityLabel="View photo full screen"
                                 onPress={() => setViewerUri(postImageSource.uri)}
                             >
-                                <Image
+                                <MediaImage
                                     source={postImageSource}
                                     style={styles.image}
                                     resizeMode="contain"
-                                    onLoad={({ nativeEvent: { source } }) => {
+                                    onLoad={({ source }) => {
                                         const ratio = source ? source.width / source.height : 0;
                                         if (Number.isFinite(ratio) && ratio > 0) {
                                             setImageDimensions({ uri: postImageSource.uri, aspectRatio: ratio });
@@ -516,7 +523,7 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, onUserMuted, st
                                     liked && { fontWeight: '800' }
                                 ]}
                             >
-                                {likesCount}
+                                {displayedLikes}
                             </ThemedText>
                         </TouchableOpacity>
 
@@ -531,7 +538,7 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, onUserMuted, st
                         >
                             <IconSymbol name="chatbubble" size={17} color={secondaryColor} />
                             <ThemedText style={[styles.pillCountText, { color: secondaryColor }]}>
-                                {post.commentsCount}
+                                {engagement?.comments ?? post.commentsCount}
                             </ThemedText>
                         </TouchableOpacity>
                     </View>
@@ -575,11 +582,12 @@ export function PostCard({ post, onCommentPosted, onPostDeleted, onUserMuted, st
                         >
                             <IconSymbol name="xmark" size={24} color="#fff" />
                         </Pressable>
-                        <Image source={{ uri: viewerUri }} style={styles.viewerPhoto} resizeMode="contain" accessibilityLabel="Post photo" />
+                        <MediaImage source={{ uri: viewerUri }} style={styles.viewerPhoto} resizeMode="contain" accessibilityLabel="Post photo" />
                     </SafeAreaView>
                 </Modal>
             )}
             <CommentSheet
+                initialCommentId={initialCommentId}
                 isVisible={isCommentSheetVisible}
                 onClose={() => setCommentSheetVisible(false)}
                 postTitle={post.content}

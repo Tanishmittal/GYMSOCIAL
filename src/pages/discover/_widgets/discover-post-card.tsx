@@ -1,10 +1,11 @@
+import { MediaImage } from '@/elements/media-image';
 import { Avatar } from '@/elements/avatar';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { Post } from '@/types';
 import { useRouter } from 'expo-router';
 import React from 'react';
-import { Image, Platform, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 
 interface DiscoverPostCardProps {
     post: Post;
@@ -69,11 +70,11 @@ export function DiscoverPostCard({ post, forceSingleColumn, preferredColumns, on
             onPress={handlePress}
         >
             <View style={styles.imageContainer}>
-                <Image
+                {post.imageUrl && <MediaImage thumbnail
                     source={{ uri: post.imageUrl }}
                     style={styles.image}
                     resizeMode="cover"
-                />
+                />}
             </View>
             <View style={styles.footer}>
                 <Avatar source={post.user?.avatar} size={18} />

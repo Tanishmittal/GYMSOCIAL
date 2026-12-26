@@ -1,5 +1,6 @@
 import { useAuth } from '@/services/auth-context';
 import { SocialService } from '@/services/social.service';
+import { useIsFocused } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 interface MutedUser {
@@ -10,6 +11,7 @@ interface MutedUser {
 export function useSettingsPage() {
     const { user } = useAuth();
     const userId = user?.id;
+    const focused = useIsFocused();
     const [mutedUsers, setMutedUsers] = useState<MutedUser[]>([]);
     const [mutedUsersLoading, setMutedUsersLoading] = useState(true);
     const [muteError, setMuteError] = useState('');
@@ -17,9 +19,11 @@ export function useSettingsPage() {
     const [loadAttempt, setLoadAttempt] = useState(0);
 
     useEffect(() => {
-        if (!userId) return;
+        if (!userId || !focused) return;
         let active = true;
         const fetchMutedUsers = async () => {
+            setMuteError('');
+            setMutedUsersLoading(true);
             try {
                 const { data, error } = await SocialService.getMutedUsers(userId);
                 if (error) throw error;
@@ -32,7 +36,7 @@ export function useSettingsPage() {
         };
         void fetchMutedUsers();
         return () => { active = false; };
-    }, [userId, loadAttempt]);
+    }, [userId, loadAttempt, focused]);
 
     const loadMutedUsers = () => {
         setMuteError('');

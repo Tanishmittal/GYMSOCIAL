@@ -77,6 +77,7 @@ export function PostPage() {
         uploadProgress,
         isSuccess,
         setIsSuccess,
+        canPublish,
         myGyms,
         selectedGymId,
         setSelectedGymId
@@ -179,7 +180,7 @@ export function PostPage() {
     return (
         <View style={{ flex: 1, backgroundColor: background }}>
             <ScreenHeader
-                title="New Post"
+                title={selectedGymId ? 'Gym update' : 'New Post'}
                 leftAction="close"
                 rightAccessory={myGyms.length > 0 ? (
                         <Pressable
@@ -206,6 +207,11 @@ export function PostPage() {
                     contentContainerStyle={styles.content}
                     showsVerticalScrollIndicator={false}
                 >
+                    {selectedGymId && (
+                        <ThemedText type="defaultSemiBold" style={{ marginHorizontal: 20, marginBottom: 12 }}>
+                            {postingIdentity.id ? 'Posting as ' + displayName : 'Confirming gym profile…'}
+                        </ThemedText>
+                    )}
                     {/* Media Selection Area */}
                     <View style={styles.mediaContainer}>
                         {image ? (
@@ -226,7 +232,7 @@ export function PostPage() {
                                 <View style={[styles.plusCircle, { backgroundColor: accentColor }]}>
                                     <IconSymbol name="plus" size={32} color="#fff" />
                                 </View>
-                                <ThemedText style={styles.placeholderTitle}>Add a photo</ThemedText>
+                                <ThemedText style={styles.placeholderTitle}>{selectedGymId ? 'Add a photo (optional)' : 'Add a photo'}</ThemedText>
 
                                 <View style={styles.mediaOptions}>
                                     <Pressable style={[styles.miniAction, { backgroundColor: cardBg }]} onPress={pickImage}>
@@ -252,7 +258,7 @@ export function PostPage() {
                     <View style={[styles.captionSection, { borderColor: border, backgroundColor: cardBg }]}>
                         <TextInput
                             style={[styles.captionInput, { color: textColor }]}
-                            placeholder="Write a caption…"
+                            placeholder={selectedGymId ? 'Share an announcement with your followers…' : 'Write a caption…'}
                             accessibilityLabel="Caption"
                             placeholderTextColor={secondaryColor}
                             multiline
@@ -313,15 +319,15 @@ export function PostPage() {
                 </ScrollView>
                 <View style={[styles.publishFooter, { backgroundColor: cardBg, borderTopColor: border, paddingBottom: Math.max(bottom, 12) }]}>
                     <Pressable
-                        style={[styles.publishButton, { backgroundColor: isLoading || !image ? badgeBg : primaryColor }]}
+                        style={[styles.publishButton, { backgroundColor: isLoading || !canPublish ? badgeBg : primaryColor }]}
                         accessibilityRole="button"
-                        accessibilityState={{ disabled: isLoading || !image, busy: isLoading }}
-                        disabled={isLoading || !image}
+                        accessibilityState={{ disabled: isLoading || !canPublish, busy: isLoading }}
+                        disabled={isLoading || !canPublish}
                         onPress={() => handleSave(peopleTags.map(person => person.id))}
                     >
                         {isLoading && <ActivityIndicator size="small" color={secondaryColor} />}
-                        <ThemedText style={[styles.publishLabel, { color: isLoading || !image ? secondaryColor : background }]}>
-                            {isLoading ? (uploadProgress < 0.5 ? 'Uploading photo…' : 'Publishing…') : 'Share Post'}
+                        <ThemedText style={[styles.publishLabel, { color: isLoading || !canPublish ? secondaryColor : background }]}>
+                            {isLoading ? (image && uploadProgress < 0.5 ? 'Uploading photo…' : 'Publishing…') : selectedGymId ? 'Share gym update' : 'Share Post'}
                         </ThemedText>
                     </Pressable>
                 </View>

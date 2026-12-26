@@ -1,6 +1,7 @@
+import { MediaImage } from '@/elements/media-image';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import React, { useState } from 'react';
-import { Image, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, ViewStyle } from 'react-native';
 
 import { IconSymbol } from './icon-symbol';
 
@@ -85,7 +86,7 @@ export function Avatar({
             ]}
         >
             {hasValidImage ? (
-                <Image
+                <MediaImage thumbnail={numericSize <= 64}
                     source={{ uri: imageUri }}
                     style={{
                         width: '100%',

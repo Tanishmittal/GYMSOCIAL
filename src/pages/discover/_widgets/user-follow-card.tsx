@@ -14,7 +14,6 @@ interface UserFollowCardProps {
 
 export function UserFollowCard({ user, fullWidth }: UserFollowCardProps) {
     const cardBg = useThemeColor({}, 'card');
-    const borderColor = useThemeColor({}, 'border');
     const primaryColor = useThemeColor({}, 'primary');
     const badgeBg = useThemeColor({}, 'badgeBg');
     const badgeText = useThemeColor({}, 'badgeText');
@@ -69,7 +68,7 @@ export function UserFollowCard({ user, fullWidth }: UserFollowCardProps) {
 
     if (fullWidth) {
         return (
-            <View style={[styles.fullWidthWrapper, { backgroundColor: cardBg, borderColor }]}>
+            <View style={[styles.fullWidthWrapper, { backgroundColor: cardBg }]}>
                 <UserIdentity
                     user={{
                         id: user.id,
@@ -112,7 +111,6 @@ const styles = StyleSheet.create({
         width: '100%',
         marginBottom: 12,
         borderRadius: 16,
-        borderWidth: 1,
         padding: 12,
     },
     fullWidthIdentity: {

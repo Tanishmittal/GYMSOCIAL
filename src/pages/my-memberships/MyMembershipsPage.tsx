@@ -1,3 +1,4 @@
+// Intentionally paused in V1. Preserve this implementation. See docs/gym-subscriptions.md.
 import { Avatar } from '@/elements/avatar';
 import { EmptyState } from '@/elements/empty-state';
 import { IconSymbol } from '@/elements/icon-symbol';
@@ -17,7 +18,10 @@ import {
     getStatusLabel,
     isExpiringSoon,
 } from '@/utils/membership';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useMembershipSync } from '@/hooks/use-membership-sync';
+import { useAuth } from '@/services/auth-context';
+import { withTimeout } from '@/utils/with-timeout';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
@@ -44,7 +48,9 @@ const FILTER_TABS: { key: FilterTab; label: string }[] = [
 ];
 
 export function MyMembershipsPage() {
+    const { user } = useAuth();
     const router = useRouter();
+    const requestId = useRef(0);
     const { gymId } = useLocalSearchParams<{ gymId?: string }>();
     const insets = useSafeAreaInsets();
     const backgroundColor = useThemeColor({}, 'background');
@@ -52,6 +58,8 @@ export function MyMembershipsPage() {
     const borderColor = useThemeColor({}, 'border');
     const primaryColor = useThemeColor({}, 'primary');
     const secondaryText = useThemeColor({}, 'secondary');
+    const positive = useThemeColor({ light: '#137345', dark: '#68E19A' }, 'text');
+    const caution = useThemeColor({ light: '#924900', dark: '#FFC26B' }, 'text');
     const badgeBg = useThemeColor({}, 'badgeBg');
 
     const [memberships, setMemberships] = useState<GymMembership[]>([]);
@@ -65,25 +73,23 @@ export function MyMembershipsPage() {
     const [paymentsLoading, setPaymentsLoading] = useState(false);
 
     const loadMemberships = useCallback(async (showSpinner = true) => {
+        const id = ++requestId.current;
         if (showSpinner) setLoading(true);
-        setError(null);
         try {
-            const { data, error: fetchError } = await GymService.getMyMemberships(gymId);
+            const { data, error: fetchError } = await withTimeout(GymService.getMyMemberships(gymId));
+            if (id !== requestId.current) return;
             if (fetchError) throw fetchError;
+            setError(null);
             setMemberships(data || []);
-        } catch (err: any) {
-            setError(err?.message || 'Could not load your memberships.');
+        } catch {
+            if (id === requestId.current) setError('Check your connection and try again.');
         } finally {
-            setLoading(false);
-            setRefreshing(false);
+            if (id === requestId.current) {
+                setLoading(false);
+                setRefreshing(false);
+            }
         }
     }, [gymId]);
-
-    useFocusEffect(
-        useCallback(() => {
-            void loadMemberships();
-        }, [loadMemberships])
-    );
 
     const filtered = useMemo(() => {
         return memberships.filter(m => {
@@ -103,17 +109,34 @@ export function MyMembershipsPage() {
         setPaymentModalItem(null);
     };
 
-    const openPayments = async (item: GymMembership) => {
+    const readHistory = useCallback(async (item: GymMembership, showSpinner = false) => {
         const request = ++historyRequest.current;
-        setPaymentModalItem(item);
-        setHistoryFailed(false);
-        setPayments([]);
-        setPaymentsLoading(true);
-        const { data, error } = await GymService.getMembershipPayments(item.id, item.gym_id, item.user_id);
+        if (showSpinner) {
+            setHistoryFailed(false);
+            setPayments([]);
+            setPaymentsLoading(true);
+        }
+        const { data, error } = await withTimeout(GymService.getMembershipPayments(item.id, item.gym_id, item.user_id))
+            .catch(error => ({ error, data: [] }));
         if (request !== historyRequest.current) return;
         setHistoryFailed(Boolean(error));
         setPayments(error ? [] : data);
         setPaymentsLoading(false);
+    }, []);
+
+    const sync = useCallback(async () => {
+        await Promise.all([loadMemberships(false), paymentModalItem && readHistory(paymentModalItem)]);
+    }, [loadMemberships, paymentModalItem, readHistory]);
+    useMembershipSync('user_id', user?.id, sync);
+
+    const openPayments = (item: GymMembership) => {
+        if (paymentModalItem?.id === item.id) {
+            void readHistory(item, true);
+            return;
+        }
+        setPayments([]);
+        setPaymentsLoading(true);
+        setPaymentModalItem(item);
     };
 
     const handleLeaveOrCancel = (item: GymMembership) => {
@@ -124,11 +147,14 @@ export function MyMembershipsPage() {
             : `Unsubscribe from ${item.gym?.name || 'this gym'}? Your payment history will be preserved.`;
 
         const perform = async () => {
-            const { error: leaveError } = await GymService.leaveGym(item.gym_id, item.status);
+            const { error: leaveError } = await withTimeout(GymService.leaveGym(item.gym_id, item.status))
+                .catch(error => ({ error }));
             if (leaveError) {
                 Alert.alert('Error', leaveError.message || 'Could not update membership.');
                 return;
             }
+            requestId.current++;
+            setRefreshing(false);
             setMemberships(prev => prev.map(m => (m.id === item.id ? { ...m, status: 'cancelled' } : m)));
         };
 
@@ -147,9 +173,9 @@ export function MyMembershipsPage() {
             Alert.alert('Plan Unavailable', 'Visit the gym profile to choose a current plan.');
             return;
         }
-        const { error: reqError } = await GymService.requestToJoin(
+        const { error: reqError } = await withTimeout(GymService.requestToJoin(
             item.gym_id, item.plan_id ? { id: item.plan_id } : undefined
-        );
+        )).catch(error => ({ error }));
         if (reqError) {
             Alert.alert('Error', reqError.message || 'Could not send request.');
             return;
@@ -161,9 +187,9 @@ export function MyMembershipsPage() {
         const eff = getEffectiveMembershipStatus(item);
         switch (eff) {
             case 'active':
-                return { bg: 'rgba(52, 199, 89, 0.14)', text: '#34C759', label: getStatusLabel(eff) };
+                return { bg: 'rgba(52, 199, 89, 0.14)', text: positive, label: getStatusLabel(eff) };
             case 'pending':
-                return { bg: 'rgba(255, 159, 10, 0.14)', text: '#FF9F0A', label: getStatusLabel(eff) };
+                return { bg: 'rgba(255, 159, 10, 0.14)', text: caution, label: getStatusLabel(eff) };
             case 'paused':
                 return { bg: 'rgba(10, 132, 255, 0.14)', text: '#0A84FF', label: getStatusLabel(eff) };
             case 'expired':
@@ -178,9 +204,9 @@ export function MyMembershipsPage() {
     const getPaymentBadgeColors = (status?: GymMembership['payment_status']) => {
         switch (status) {
             case 'paid':
-                return { bg: 'rgba(52, 199, 89, 0.14)', text: '#34C759' };
+                return { bg: 'rgba(52, 199, 89, 0.14)', text: positive };
             case 'partial':
-                return { bg: 'rgba(255, 159, 10, 0.14)', text: '#FF9F0A' };
+                return { bg: 'rgba(255, 159, 10, 0.14)', text: caution };
             case 'overdue':
                 return { bg: 'rgba(255, 69, 58, 0.14)', text: '#FF453A' };
             default:
@@ -192,6 +218,11 @@ export function MyMembershipsPage() {
         const effStatus = getEffectiveMembershipStatus(item);
         const statusStyle = getStatusColors(item);
         const payStyle = getPaymentBadgeColors(item.payment_status);
+        const current = effStatus === 'active' || effStatus === 'paused';
+        const paid = Number(item.amount_paid ?? 0);
+        const balance = getMembershipBalance(item);
+        const total = paid + balance;
+        const progress: `${number}%` = total > 0 ? `${100 * paid / total}%` : '0%';
         const daysLeft = getDaysRemaining(item.end_date);
         const expiringSoon = isExpiringSoon(item);
         const gymAvatar = item.gym?.config?.logoUrl || item.gym?.image_url || undefined;
@@ -238,20 +269,20 @@ export function MyMembershipsPage() {
 
                     {(item.start_date || item.end_date) && (
                         <View style={styles.infoRow}>
-                            <ThemedText style={[styles.infoLabel, { color: secondaryText }]}>Validity</ThemedText>
+                            <ThemedText style={[styles.infoLabel, { color: secondaryText }]}>{current ? 'Validity' : 'Plan dates'}</ThemedText>
                             <ThemedText style={styles.infoValue}>
                                 {formatShortDate(item.start_date, item.membership_timezone)} → {formatMembershipEnd(item.end_date, item.membership_timezone)}
                             </ThemedText>
                         </View>
                     )}
 
-                    {(effStatus === 'active' || effStatus === 'expired') && daysLeft !== null && (
+                    {effStatus === 'active' && daysLeft !== null && (
                         <View style={styles.infoRow}>
                             <ThemedText style={[styles.infoLabel, { color: secondaryText }]}>Remaining</ThemedText>
                             <ThemedText
                                 style={[
                                     styles.infoValue,
-                                    { color: daysLeft < 0 ? '#FF453A' : expiringSoon ? '#FF9F0A' : '#34C759' },
+                                    { color: daysLeft < 0 ? '#FF453A' : expiringSoon ? caution : positive },
                                 ]}
                             >
                                 {daysLeft < 0
@@ -263,22 +294,41 @@ export function MyMembershipsPage() {
                         </View>
                     )}
 
-                    <View style={styles.infoRow}>
-                        <ThemedText style={[styles.infoLabel, { color: secondaryText }]}>Payment</ThemedText>
-                        <View style={styles.paymentRow}>
-                            <View style={[styles.pill, { backgroundColor: payStyle.bg }]}>
-                                <ThemedText style={[styles.pillText, { color: payStyle.text }]}>
-                                    {getPaymentStatusLabel(item.payment_status)}
-                                </ThemedText>
-                            </View>
-                            {getMembershipBalance(item) > 0 && (
-                                <ThemedText style={[styles.paidText, { color: secondaryText }]}>
-                                    {item.plan_currency || '$'}{getMembershipBalance(item)} due
-                                </ThemedText>
+                </View>
+
+                {effStatus === 'pending' || effStatus === 'rejected' ? (
+                    <ThemedText style={[styles.infoLabel, { color: secondaryText }]}>
+                        {effStatus === 'pending' ? 'Waiting for the gym to approve your request.' : 'The gym declined this request.'}
+                    </ThemedText>
+                ) : (
+                    <View style={[styles.summary, { backgroundColor: badgeBg }]}>
+                        <View style={styles.infoRow}>
+                            <ThemedText style={styles.summaryTitle}>{current ? 'Current plan' : 'Past plan'}</ThemedText>
+                            {current && (
+                                <View style={[styles.pill, { backgroundColor: payStyle.bg }]}>
+                                    <ThemedText style={[styles.pillText, { color: payStyle.text }]}>
+                                        {getPaymentStatusLabel(item.payment_status)}
+                                    </ThemedText>
+                                </View>
                             )}
                         </View>
+                        <View style={styles.amounts}>
+                            <View style={styles.figure}>
+                                <ThemedText style={[styles.infoLabel, { color: secondaryText }]}>{current ? 'Balance due' : 'Last balance'}</ThemedText>
+                                <ThemedText style={styles.amount}>{formatPlanPrice(balance, item.plan_currency)}</ThemedText>
+                            </View>
+                            <View style={[styles.figure, styles.paidFigure, { borderColor }]}>
+                                <ThemedText style={[styles.infoLabel, { color: secondaryText }]}>Paid</ThemedText>
+                                <ThemedText style={styles.amount}>{formatPlanPrice(paid, item.plan_currency)}</ThemedText>
+                            </View>
+                        </View>
+                        {total > 0 && (
+                            <View style={[styles.track, { backgroundColor: borderColor }]}>
+                                <View style={{ backgroundColor: primaryColor, width: progress, height: 5 }} />
+                            </View>
+                        )}
                     </View>
-                </View>
+                )}
 
                 {item.upcoming_term && (
                     <View style={[styles.infoBox, { borderColor }]}>
@@ -293,36 +343,32 @@ export function MyMembershipsPage() {
                 )}
                 {item.earlier_base_balance && item.earlier_base_balance.amount > 0 && (
                     <ThemedText style={{ color: secondaryText }}>
-                        Original plan balance: {formatPlanPrice(item.earlier_base_balance.amount, item.earlier_base_balance.currency)} due
+                        Original plan balance: {formatPlanPrice(item.earlier_base_balance.amount, item.earlier_base_balance.currency)}
                     </ThemedText>
                 )}
                 {item.earlier_terms?.filter(term => term.price > term.amount_paid).map(term => (
                     <ThemedText key={term.id} style={{ color: secondaryText }}>
-                        {term.plan_name || 'Earlier plan'} ({formatShortDate(term.start_date, item.membership_timezone)}): {formatPlanPrice(term.price - term.amount_paid, term.currency)} due
+                        {term.plan_name || 'Earlier plan'} ({formatShortDate(term.start_date, item.membership_timezone)}) · Balance {formatPlanPrice(term.price - term.amount_paid, term.currency)}
                     </ThemedText>
                 ))}
+                <Pressable accessibilityRole="button" accessibilityLabel="Payment history"
+                    style={[styles.historyLink, { borderColor }]} onPress={() => void openPayments(item)}>
+                    <ThemedText style={styles.summaryTitle}>Payment history</ThemedText>
+                    <IconSymbol name="chevron.right" size={17} color={secondaryText} />
+                </Pressable>
                 <View style={styles.actionsRow}>
-                    <Pressable
-                        style={[styles.actionBtn, { borderColor }]}
-                        onPress={() => router.push(`/gym/${item.gym_id}`)}
-                    >
-                        <ThemedText style={styles.actionBtnText}>View Gym</ThemedText>
-                    </Pressable>
-
-                    <Pressable
-                        style={[styles.actionBtn, { borderColor }]}
-                        onPress={() => void openPayments(item)}
-                    >
-                        <ThemedText style={styles.actionBtnText}>Payments</ThemedText>
+                    <Pressable accessibilityRole="button" style={[styles.actionBtn, { borderColor }]}
+                        onPress={() => router.push(`/gym/${item.gym_id}`)}>
+                        <ThemedText style={styles.actionBtnText}>View gym</ThemedText>
                     </Pressable>
 
                     {(effStatus === 'active' || effStatus === 'pending' || effStatus === 'paused') && (
                         <Pressable
-                            style={[styles.actionBtn, { borderColor: 'rgba(255,69,58,0.4)' }]}
+                            style={styles.secondaryAction}
                             onPress={() => handleLeaveOrCancel(item)}
                         >
                             <ThemedText style={[styles.actionBtnText, { color: '#FF453A' }]}>
-                                {effStatus === 'pending' ? 'Cancel' : 'Leave'}
+                                {effStatus === 'pending' ? 'Cancel request' : 'Unsubscribe'}
                             </ThemedText>
                         </Pressable>
                     )}
@@ -429,20 +475,21 @@ export function MyMembershipsPage() {
             <Modal
                 visible={!!paymentModalItem}
                 transparent
-                animationType="fade"
+                animationType="slide"
                 onRequestClose={closePayments}
             >
                 <View style={styles.modalOverlay}>
                     <Pressable style={StyleSheet.absoluteFill} onPress={closePayments} />
-                    <View style={[styles.modalCard, { backgroundColor: cardBg, borderColor }]}>
+                    <View style={[styles.modalCard, { backgroundColor: cardBg, borderColor, paddingBottom: insets.bottom + 20 }]}>
                         <View style={styles.modalHeader}>
-                            <ThemedText style={styles.modalTitle}>
-                                Payment History • {paymentModalItem?.gym?.name || 'Gym'}
+                            <ThemedText accessibilityRole="header" style={styles.modalTitle}>
+                                Payment history
                             </ThemedText>
-                            <TouchableOpacity onPress={closePayments}>
+                            <TouchableOpacity accessibilityLabel="Close payment history" hitSlop={12} onPress={closePayments}>
                                 <IconSymbol name="xmark" size={18} color={secondaryText} />
                             </TouchableOpacity>
                         </View>
+                        <ThemedText style={{ color: secondaryText }}>{paymentModalItem?.gym?.name}</ThemedText>
                         {paymentsLoading ? (
                             <ActivityIndicator size="small" color={primaryColor} style={{ marginVertical: 24 }} />
                         ) : historyFailed ? (
@@ -454,17 +501,14 @@ export function MyMembershipsPage() {
                                 No payments recorded yet.
                             </ThemedText>
                         ) : (
-                            <ScrollView style={{ maxHeight: 300 }}>
+                            <ScrollView style={{ maxHeight: 400 }}>
                                 {payments.map(p => (
                                     <View key={p.id} style={[styles.paymentLogRow, { borderBottomColor: borderColor }]}>
                                         <View>
-                                            <ThemedText style={styles.paymentLogAmount}>
-                                                {p.currency}{p.amount} • {p.payment_method.toUpperCase()}
-                                            </ThemedText>
+                                            <ThemedText style={styles.summaryTitle}>{formatShortDate(p.paid_at, paymentModalItem?.membership_timezone)}</ThemedText>
+                                            <ThemedText style={[styles.paymentLogMeta, { color: secondaryText }]}>{p.payment_method.toUpperCase()}</ThemedText>
                                         </View>
-                                        <ThemedText style={[styles.paymentLogMeta, { color: secondaryText }]}>
-                                            {formatShortDate(p.paid_at)}
-                                        </ThemedText>
+                                        <ThemedText style={styles.paymentLogAmount}>{formatPlanPrice(Number(p.amount), p.currency)}</ThemedText>
                                     </View>
                                 ))}
                             </ScrollView>
@@ -548,15 +592,22 @@ const styles = StyleSheet.create({
     },
     infoLabel: { fontSize: 13 },
     infoValue: { fontSize: 13, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
-    paymentRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    paidText: { fontSize: 12 },
-    actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    summary: { padding: 14, borderRadius: 14, gap: 12 },
+    summaryTitle: { fontSize: 14, fontWeight: '700' },
+    amounts: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+    figure: { flexGrow: 1, flexBasis: 104, gap: 4 },
+    paidFigure: { paddingLeft: 16, borderLeftWidth: 1 },
+    amount: { fontSize: 23, lineHeight: 29, fontWeight: '700', fontVariant: ['tabular-nums'] },
+    track: { height: 5, borderRadius: 4, overflow: 'hidden' },
+    historyLink: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 48, borderBottomWidth: StyleSheet.hairlineWidth },
+    secondaryAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 },
+    actionsRow: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
     actionBtn: {
         paddingHorizontal: 14,
         paddingVertical: 9,
         borderRadius: 10,
         borderWidth: 1,
-        minHeight: 40,
+        minHeight: 44,
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -564,17 +615,18 @@ const styles = StyleSheet.create({
     modalOverlay: {
         flex: 1,
         backgroundColor: 'rgba(0,0,0,0.5)',
-        justifyContent: 'center',
-        padding: 20,
+        justifyContent: 'flex-end',
     },
     modalCard: {
-        borderRadius: 16,
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+        maxHeight: '85%',
         borderWidth: 1,
         padding: 16,
         gap: 12,
     },
     modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    modalTitle: { fontSize: 16, fontWeight: '700', flex: 1, paddingRight: 8 },
+    modalTitle: { fontSize: 20, fontWeight: '700', flex: 1, paddingRight: 8 },
     emptyPayments: { textAlign: 'center', paddingVertical: 20, fontSize: 14 },
     paymentLogRow: {
         flexDirection: 'row',

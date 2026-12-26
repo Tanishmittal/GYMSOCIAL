@@ -24,7 +24,7 @@ export interface GymSocialLogoProps {
      */
     variant?: LogoVariant;
     /**
-     * Optional tint for the transparent mark. Defaults to the black app icon.
+     * Optional tint for the monochrome version of the logo.
      */
     color?: string;
     /**
@@ -52,7 +52,7 @@ const SIZE_MAP: Record<'sm' | 'md' | 'lg' | 'xl', number> = {
     xl: 76,
 };
 
-const BRAND_LOGO = require('@/assets/images/icon.png');
+const BRAND_LOGO = require('@/assets/images/gym-social.png');
 
 export function GymSocialLogo({
     size = 'md',
@@ -78,8 +78,7 @@ export function GymSocialLogo({
             style={{
                 width: iconWidth,
                 height: iconHeight,
-                borderRadius: color ? 0 : iconWidth * 0.2,
-                tintColor: color,
+                tintColor: color ?? themeTextColor,
             }}
             resizeMode="contain"
         />

@@ -373,6 +373,7 @@ export const FitnessService = {
                 id: c.id,
                 challenge_id: c.challenge_id,
                 title: c.title,
+                gymName: c.gym_name,
                 progress: c.progress || 0,
                 total: c.total || 30,
                 icon: c.icon || 'dumbbell.fill',
@@ -383,6 +384,12 @@ export const FitnessService = {
         } catch (err: any) {
             return { data: null, error: err };
         }
+    },
+
+    async createChallenge(title: string, description: string, days: number, gymId: string | null) {
+        return supabase.rpc('publish_arena_challenge', {
+            p_title: title, p_description: description, p_days: days, p_gym: gymId,
+        });
     },
 
     async getChallenges(limit = 20) {

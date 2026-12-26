@@ -201,13 +201,15 @@ export function WorkoutHistoryModal({ visible, onClose, userId, sessionId }: Wor
                                                                 ]}
                                                             >
                                                                 <ThemedText
+                                                                    numberOfLines={1}
                                                                     style={[
                                                                         styles.setChipText,
                                                                         { color: s.is_pr ? '#DC6803' : textColor },
                                                                     ]}
                                                                 >
-                                                                    {s.weight ? `${Number(Number(s.weight).toFixed(2))}kg × ` : ''}
-                                                                    {s.reps}r
+                                                                    {s.weight
+                                                                        ? `${Number(Number(s.weight).toFixed(2))} kg × ${s.reps} reps`
+                                                                        : `${s.reps} reps`}
                                                                 </ThemedText>
                                                             </View>
                                                         ))}
@@ -369,7 +371,9 @@ const styles = StyleSheet.create({
         borderRadius: 6,
     },
     setChipText: {
-        fontSize: 11,
+        fontSize: 12,
+        lineHeight: 18,
+        paddingRight: 2,
         fontWeight: '600',
     },
 });

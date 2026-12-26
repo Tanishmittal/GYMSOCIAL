@@ -33,7 +33,7 @@ export const ProfileService = {
         const { data, error } = await supabase
             .from('profiles')
             .select(`
-                *,
+                id, full_name, username, avatar_url, title, bio, is_verified, is_trainer, specialties, certifications,
                 followers:followers!following_id(count),
                 following:followers!follower_id(count)
             `)
@@ -56,16 +56,6 @@ export const ProfileService = {
             isTrainer: profileData.is_trainer ?? false,
             specialties: profileData.specialties || [],
             certifications: profileData.certifications || [],
-            location: profileData.location || undefined,
-            // Biometrics (Phase 40)
-            dob: profileData.dob,
-            age: profileData.age,
-            height: profileData.height,
-            weight: profileData.weight,
-            gender: profileData.gender,
-            activityLevel: profileData.activity_level,
-            fitnessGoal: profileData.fitness_goal,
-            equipmentAccess: profileData.equipment_access,
         };
 
         // Extend User with follower counts (clean approach)
@@ -76,6 +66,31 @@ export const ProfileService = {
         };
 
         return { data: userWithCounts, error: null };
+    },
+
+    async getMyFitnessProfile(userId: string) {
+        const [profile, privateFields] = await Promise.all([
+            ProfileService.getProfile(userId),
+            supabase.rpc('my_fitness_profile'),
+        ]);
+        const fields = privateFields.data;
+        if (profile.error || privateFields.error || fields?.id !== userId) {
+            return { data: null, error: profile.error ?? privateFields.error ?? new Error('Profile unavailable') };
+        }
+        return {
+            data: {
+                ...profile.data,
+                dob: fields.dob,
+                age: fields.age,
+                height: fields.height,
+                weight: fields.weight,
+                gender: fields.gender,
+                activityLevel: fields.activity_level,
+                fitnessGoal: fields.fitness_goal,
+                equipmentAccess: fields.equipment_access,
+            },
+            error: null,
+        };
     },
 
     async getProfileDetails(userId: string) {
@@ -150,7 +165,7 @@ export const ProfileService = {
                 equipment_access: updates.equipmentAccess
             })
             .eq('id', userId)
-            .select()
+            .select('id')
             .single();
 
         return { data, error };

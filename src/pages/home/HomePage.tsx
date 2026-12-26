@@ -6,7 +6,7 @@ import { AppShell } from '@/layouts/AppShell';
 import { PostCard } from '@/widgets/feed/post-card';
 import { StoriesRow } from '@/widgets/feed/stories-row';
 import { useRouter } from 'expo-router';
-import React, { useMemo } from 'react';
+import React from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useHomePage } from './useHomePage';
 
@@ -31,13 +31,10 @@ export function HomePage() {
         loadFeed
     } = useHomePage();
 
-    const header = useMemo(
-        () => (
-            <View style={styles.header}>
-                <StoriesRow stories={stories} />
-            </View>
-        ),
-        [stories]
+    const header = (
+        <View style={styles.header}>
+            <StoriesRow stories={stories} />
+        </View>
     );
 
     const backgroundLayer = (

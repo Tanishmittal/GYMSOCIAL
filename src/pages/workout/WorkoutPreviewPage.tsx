@@ -6,7 +6,7 @@ import { supabase } from '@/services/client';
 import { ScreenHeader } from '@/widgets/headers';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { Image, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
 
 const difficultyColors: Record<string, string> = {
     Beginner: '#22C55E',
@@ -88,10 +88,6 @@ export function WorkoutPreviewPage() {
 
     const difficultyColor = difficultyColors[workout.difficulty] || secondaryColor;
 
-    const handleStartWorkout = () => {
-        router.push({ pathname: '/workout/player', params: { id: workout.id, title: workout.title } });
-    };
-
     return (
         <ThemedView style={styles.container}>
             <ScreenHeader
@@ -167,16 +163,6 @@ export function WorkoutPreviewPage() {
                 </View>
             </ScrollView>
 
-            {/* Start Button */}
-            <View style={[styles.footer, { backgroundColor: cardBg, borderTopColor: borderColor }]}>
-                <TouchableOpacity
-                    style={[styles.startButton, { backgroundColor: primaryColor }]}
-                    onPress={handleStartWorkout}
-                >
-                    <IconSymbol name="play.fill" size={20} color="#fff" />
-                    <ThemedText style={styles.startButtonText}>Start Workout</ThemedText>
-                </TouchableOpacity>
-            </View>
         </ThemedView>
     );
 }
@@ -191,7 +177,7 @@ const styles = StyleSheet.create({
     },
     content: {
         padding: 20,
-        paddingBottom: 100,
+        paddingBottom: 40,
     },
     title: {
         fontSize: 24,
@@ -280,26 +266,5 @@ const styles = StyleSheet.create({
     },
     restTime: {
         fontSize: 12,
-    },
-    footer: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        padding: 16,
-        borderTopWidth: 1,
-    },
-    startButton: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 16,
-        borderRadius: 12,
-        gap: 8,
-    },
-    startButtonText: {
-        color: '#fff',
-        fontSize: 16,
-        fontWeight: 'bold',
     },
 });

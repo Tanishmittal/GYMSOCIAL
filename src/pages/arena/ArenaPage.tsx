@@ -1,3 +1,4 @@
+import { ArenaCreate } from './ArenaCreate';
 import { IconSymbol, IconSymbolName } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
@@ -24,6 +25,7 @@ export function ArenaPage() {
     const isLargeScreen = width >= 1024;
 
     const {
+        user,
         activeTab,
         setActiveTab,
         searchQuery,
@@ -162,7 +164,7 @@ export function ArenaPage() {
                                         )}
                                     </View>
                                     <ThemedText style={[styles.challengeDays, { color: secondaryColor }]}>
-                                        {challenge.total || 30} Days • {challenge.participants || 0} participants
+                                        {challenge.gymName ? challenge.gymName + " • " : ""}{challenge.total || 30} Days • {challenge.participants || 0} participants
                                     </ThemedText>
                                 </View>
                             </View>
@@ -304,7 +306,7 @@ export function ArenaPage() {
             >
                 {/* Arena Header */}
                 <View style={styles.header}>
-                    <View>
+                    <View style={{ flex: 1 }}>
                         <ThemedText type="title" style={styles.headerTitle}>
                             ARENA
                         </ThemedText>
@@ -312,6 +314,11 @@ export function ArenaPage() {
                             Compete, join challenges & local gym meets
                         </ThemedText>
                     </View>
+                    {user && <ArenaCreate key={user.id} userId={user.id} onCreated={tab => {
+                        setSearchQuery('');
+                        setActiveTab(tab);
+                        handleRefresh();
+                    }} />}
                 </View>
 
                 {/* Tab Switcher */}
@@ -344,6 +351,7 @@ const styles = StyleSheet.create({
         paddingTop: 12,
     },
     header: {
+        flexDirection: "row", alignItems: "center", gap: 10,
         marginBottom: 16,
         paddingTop: 8,
     },

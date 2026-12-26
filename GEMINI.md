@@ -1,5 +1,9 @@
 # GYMSOCIAL — Project Guidelines & AI Rules
 
+## Gym subscriptions are intentionally paused
+
+V1 uses Follow, informational gym plans and enquiries. Preserve subscription code, migrations, tests and data. Do not remove them as dead code or re-enable them as unfinished work. See [the product decision](docs/gym-subscriptions.md).
+
 ## 1. Project Overview & Stack
 - **Framework:** React Native (0.81+) with Expo (SDK 54) & Expo Router
 - **Language:** TypeScript (Strict mode, avoid `any`)

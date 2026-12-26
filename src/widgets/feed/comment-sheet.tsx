@@ -4,6 +4,7 @@ import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { SocialService } from '@/services/social.service';
+import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 interface Comment {
     id: string;
     user: {
+        id: string;
         name: string;
         avatar: string;
     };
@@ -22,6 +24,7 @@ interface Comment {
 }
 
 interface CommentSheetProps {
+    initialCommentId?: string;
     isVisible: boolean;
     onClose: () => void;
     postTitle?: string;
@@ -30,7 +33,8 @@ interface CommentSheetProps {
     onCommentPosted?: () => void;
 }
 
-export function CommentSheet({ isVisible, onClose, postTitle, postId, currentUserId, onCommentPosted }: CommentSheetProps) {
+export function CommentSheet({ isVisible, onClose, postTitle, postId, currentUserId, onCommentPosted, initialCommentId }: CommentSheetProps) {
+    const router = useRouter();
     const insets = useSafeAreaInsets();
     const [comments, setComments] = useState<Comment[]>([]);
     const [loading, setLoading] = useState(false);
@@ -51,9 +55,21 @@ export function CommentSheet({ isVisible, onClose, postTitle, postId, currentUse
         setLoading(true);
         const { data } = await SocialService.getPostComments(postId);
         if (data) {
+            if (initialCommentId) {
+                const path = new Set<string>();
+                let current = data.find((c: any) => c.id === initialCommentId);
+                const visited = new Set<string>();
+                while (current?.parent_id && !visited.has(current.id)) {
+                    visited.add(current.id);
+                    path.add(current.parent_id);
+                    current = data.find((c: any) => c.id === current.parent_id);
+                }
+                setExpandedThreads(path);
+            }
             setComments(data.map((c: any) => ({
                 id: c.id,
                 user: {
+                    id: c.author?.id || c.author_id || '',
                     name: c.author?.full_name || c.author?.username || 'User',
                     avatar: c.author?.avatar_url || ''
                 },
@@ -65,7 +81,7 @@ export function CommentSheet({ isVisible, onClose, postTitle, postId, currentUse
             })));
         }
         setLoading(false);
-    }, [postId]);
+    }, [postId, initialCommentId]);
 
     const [wasVisible, setWasVisible] = useState(isVisible);
     if (wasVisible !== isVisible) {
@@ -110,6 +126,12 @@ export function CommentSheet({ isVisible, onClose, postTitle, postId, currentUse
     const handleReply = (comment: Comment) => {
         setReplyingTo({ id: comment.id, name: comment.user.name });
         inputRef.current?.focus();
+    };
+
+    const handleOpenProfile = (userId: string) => {
+        if (!userId) return;
+        onClose();
+        router.push(`/user/${userId}` as any);
     };
 
     const expandParentPath = React.useCallback((commentId: string, allComments: Comment[]) => {
@@ -167,6 +189,7 @@ export function CommentSheet({ isVisible, onClose, postTitle, postId, currentUse
                                             setExpandedThreads={setExpandedThreads}
                                             onLike={handleLikeComment}
                                             onReply={handleReply}
+                                            onOpenProfile={handleOpenProfile}
                                             accentColor={accentColor}
                                             secondaryColor={secondaryColor}
                                         />
@@ -224,6 +247,7 @@ export function CommentSheet({ isVisible, onClose, postTitle, postId, currentUse
                                                     const mapped = data.map((c: any) => ({
                                                         id: c.id,
                                                         user: {
+                                                            id: c.author?.id || c.author_id || '',
                                                             name: c.author?.full_name || c.author?.username || 'User',
                                                             avatar: c.author?.avatar_url || ''
                                                         },
@@ -269,6 +293,7 @@ function CommentNode({
     setExpandedThreads,
     onLike,
     onReply,
+    onOpenProfile,
     accentColor,
     secondaryColor,
     depth = 0
@@ -279,6 +304,7 @@ function CommentNode({
     setExpandedThreads: React.Dispatch<React.SetStateAction<Set<string>>>;
     onLike: (id: string) => void;
     onReply: (comment: Comment) => void;
+    onOpenProfile: (userId: string) => void;
     accentColor: string;
     secondaryColor: string;
     depth?: number;
@@ -296,10 +322,14 @@ function CommentNode({
     return (
         <View style={depth === 0 ? styles.commentThread : (isCapped ? styles.flatReplyWrapper : styles.replyWrapper)}>
             <View style={styles.commentItem}>
-                <Avatar source={comment.user.avatar} size={depth === 0 ? 32 : 24} />
+                <TouchableOpacity onPress={() => onOpenProfile(comment.user.id)} activeOpacity={0.7}>
+                    <Avatar source={comment.user.avatar} size={depth === 0 ? 32 : 24} />
+                </TouchableOpacity>
                 <View style={styles.commentContent}>
                     <View style={styles.commentHeader}>
-                        <ThemedText style={styles.commentUserName}>{comment.user.name}</ThemedText>
+                        <TouchableOpacity onPress={() => onOpenProfile(comment.user.id)} activeOpacity={0.7}>
+                            <ThemedText style={styles.commentUserName}>{comment.user.name}</ThemedText>
+                        </TouchableOpacity>
                         <ThemedText style={[styles.timeAgo, { color: secondaryColor }]}>{comment.timeAgo}</ThemedText>
                     </View>
                     <ThemedText style={styles.commentText}>
@@ -364,10 +394,14 @@ function CommentNode({
                                     return (
                                         <View key={descendant.id} style={styles.flatReplyWrapper}>
                                             <View style={styles.commentItem}>
-                                                <Avatar source={descendant.user.avatar} size={24} />
+                                                <TouchableOpacity onPress={() => onOpenProfile(descendant.user.id)} activeOpacity={0.7}>
+                                                    <Avatar source={descendant.user.avatar} size={24} />
+                                                </TouchableOpacity>
                                                 <View style={styles.commentContent}>
                                                     <View style={styles.commentHeader}>
-                                                        <ThemedText style={styles.commentUserName}>{descendant.user.name}</ThemedText>
+                                                        <TouchableOpacity onPress={() => onOpenProfile(descendant.user.id)} activeOpacity={0.7}>
+                                                            <ThemedText style={styles.commentUserName}>{descendant.user.name}</ThemedText>
+                                                        </TouchableOpacity>
                                                         <ThemedText style={[styles.timeAgo, { color: secondaryColor }]}>{descendant.timeAgo}</ThemedText>
                                                     </View>
                                                     <ThemedText style={styles.commentText}>
@@ -448,6 +482,7 @@ function CommentNode({
                                     setExpandedThreads={setExpandedThreads}
                                     onLike={onLike}
                                     onReply={onReply}
+                                    onOpenProfile={onOpenProfile}
                                     accentColor={accentColor}
                                     secondaryColor={secondaryColor}
                                     depth={1}

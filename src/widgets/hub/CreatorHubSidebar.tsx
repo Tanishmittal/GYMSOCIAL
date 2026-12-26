@@ -1,4 +1,6 @@
+import { GYM_SUBSCRIPTIONS_ENABLED } from '@/domains/gym/subscriptions';
 import { Avatar } from '@/elements/avatar';
+import { GymSocialLogo } from '@/elements/gym-social-logo';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
@@ -9,7 +11,7 @@ import { ProfileService } from '@/services/profile.service';
 import { useNavigation } from '@/ui-state/navigation-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
     Platform,
@@ -25,7 +27,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 function GymActivityCounts({ gymId }: { gymId: string }) {
     const secondaryText = useThemeColor({}, 'secondary');
-    const [counts, setCounts] = useState<(number | null | undefined)[]>([undefined, undefined, undefined]);
+    const [counts, setCounts] = useState<(number | null | undefined)[]>(GYM_SUBSCRIPTIONS_ENABLED ? [undefined, undefined, undefined] : [undefined]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -35,8 +37,10 @@ function GymActivityCounts({ gymId }: { gymId: string }) {
         };
         [
             GymService.getFollowerCount(gymId, controller.signal),
-            GymService.getActiveMemberCount(gymId, controller.signal),
-            GymService.getPendingRequestCount(gymId, controller.signal),
+            ...(GYM_SUBSCRIPTIONS_ENABLED ? [
+                GymService.getActiveMemberCount(gymId, controller.signal),
+                GymService.getPendingRequestCount(gymId, controller.signal),
+            ] : []),
         ].forEach((request, index) => {
             void request.then(
                 result => updateCount(index, result.error ? null : result.count ?? 0),
@@ -62,7 +66,7 @@ function GymActivityCounts({ gymId }: { gymId: string }) {
 
     return (
         <ThemedText style={[styles.gymMetric, { color: secondaryText }]}>
-            {counts[0] ?? '—'} followers · {counts[1] ?? '—'} subscribers
+            {counts[0] ?? '—'} followers{GYM_SUBSCRIPTIONS_ENABLED && ` · ${counts[1] ?? '—'} subscribers`}
             {(counts[2] ?? 0) > 0 ? `\n${counts[2]} pending subscription ${counts[2] === 1 ? 'request' : 'requests'}` : ''}
         </ThemedText>
     );
@@ -150,10 +154,11 @@ export function CreatorHubSidebar() {
             {/* 1. Header Bar */}
             <View style={[styles.header, { borderBottomColor: borderColor }]}>
                 <View style={styles.headerTitleRow}>
-                    <ThemedText style={[styles.headerTitle, { color: textColor }]}>Creator Hub</ThemedText>
-                    <View style={[styles.proBadge, { backgroundColor: badgeBg }]}>
-                        <ThemedText style={[styles.proBadgeText, { color: primaryColor }]}>BUSINESS</ThemedText>
+                    <View style={styles.brandMark}>
+                        <GymSocialLogo size={28} color="#FFFFFF" />
                     </View>
+                    <ThemedText style={[styles.headerTitle, { color: textColor }]}>Creator Hub</ThemedText>
+
                 </View>
 
                 <TouchableOpacity
@@ -231,66 +236,66 @@ export function CreatorHubSidebar() {
                         </Pressable>
                     ) : (
                         <View style={[styles.facilityPanel, { backgroundColor: cardColor, borderColor }]}>
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityState={hasGyms ? { expanded: gymsExpanded } : undefined}
-                            onPress={hasGyms ? () => setGymsExpanded(expanded => !expanded) : () => handleNavigate('/business/landing')}
-                            style={({ pressed }) => [
-                                styles.facilitySummary,
-                                { opacity: pressed ? 0.8 : 1 }
-                            ]}
-                        >
-                            <View style={styles.cardHeaderRow}>
-                                <View style={[styles.iconBox, { backgroundColor: badgeBg }]}>
-                                    <IconSymbol name="building.2.fill" size={20} color={primaryColor} />
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityState={hasGyms ? { expanded: gymsExpanded } : undefined}
+                                onPress={hasGyms ? () => setGymsExpanded(expanded => !expanded) : () => handleNavigate('/business/landing')}
+                                style={({ pressed }) => [
+                                    styles.facilitySummary,
+                                    { opacity: pressed ? 0.8 : 1 }
+                                ]}
+                            >
+                                <View style={styles.cardHeaderRow}>
+                                    <View style={[styles.iconBox, { backgroundColor: badgeBg }]}>
+                                        <IconSymbol name="building.2.fill" size={20} color={primaryColor} />
+                                    </View>
+                                    <View style={[styles.statusPill, { backgroundColor: badgeBg }]}>
+                                        <View style={[styles.liveDot, { backgroundColor: hasGyms ? '#10B981' : primaryColor }]} />
+                                        <ThemedText style={[styles.statusPillText, { color: primaryColor }]}>
+                                            {hasGyms ? `${gymCount} MANAGED` : 'REGISTER'}
+                                        </ThemedText>
+                                    </View>
                                 </View>
-                                <View style={[styles.statusPill, { backgroundColor: badgeBg }]}>
-                                    <View style={[styles.liveDot, { backgroundColor: hasGyms ? '#10B981' : primaryColor }]} />
-                                    <ThemedText style={[styles.statusPillText, { color: primaryColor }]}>
-                                        {hasGyms ? `${gymCount} MANAGED` : 'REGISTER'}
-                                    </ThemedText>
-                                </View>
-                            </View>
 
-                            <ThemedText style={[styles.cardTitle, { color: textColor }]}>
-                                {hasGyms ? 'Gym Facility Manager' : 'List Your Gym Facility'}
-                            </ThemedText>
-                            <ThemedText style={[styles.cardDesc, { color: secondaryText }]}>
-                                {hasGyms
-                                    ? 'Manage profiles, subscriber check-ins, passes & staff.'
-                                    : 'Create public gym profile, list passes & attract local subscribers.'}
-                            </ThemedText>
-
-                            <View style={[styles.cardFooter, { borderTopColor: borderColor }]}>
-                                <ThemedText style={[styles.cardActionText, { color: primaryColor }]}>
-                                    {hasGyms ? (gymsExpanded ? 'Hide gyms' : 'Show gyms') : 'Register Facility'}
+                                <ThemedText style={[styles.cardTitle, { color: textColor }]}>
+                                    {hasGyms ? 'Gym Facility Manager' : 'List Your Gym Facility'}
                                 </ThemedText>
-                                <IconSymbol name={hasGyms ? (gymsExpanded ? 'chevron.up' : 'chevron.down') : 'chevron.right'} size={14} color={secondaryText} />
-                            </View>
-                        </Pressable>
-                        {hasGyms && gymsExpanded && (
-                            <View style={[styles.gymList, { borderColor }]}>
-                                {myGyms.map(gym => (
-                                    <Pressable
-                                        key={gym.id}
-                                        accessibilityRole="button"
-                                        onPress={() => handleNavigate(`/gym/${gym.id}`)}
-                                        style={({ pressed }) => [styles.gymRow, { opacity: pressed ? 0.65 : 1 }]}
-                                    >
-                                        <Avatar source={gym.avatar} name={gym.name} size={32} />
-                                        <View style={styles.gymIdentity}>
-                                            <ThemedText style={styles.gymName} numberOfLines={1}>{gym.name}</ThemedText>
-                                            <GymActivityCounts key={`${userId}:${gym.id}`} gymId={gym.id} />
-                                        </View>
-                                        <IconSymbol name="chevron.right" size={14} color={secondaryText} />
+                                <ThemedText style={[styles.cardDesc, { color: secondaryText }]}>
+                                    {hasGyms
+                                        ? 'Manage your gym profile, plans and staff.'
+                                        : 'Showcase your gym, list passes and reach local athletes.'}
+                                </ThemedText>
+
+                                <View style={[styles.cardFooter, { borderTopColor: borderColor }]}>
+                                    <ThemedText style={[styles.cardActionText, { color: primaryColor }]}>
+                                        {hasGyms ? (gymsExpanded ? 'Hide gyms' : 'Show gyms') : 'Register Facility'}
+                                    </ThemedText>
+                                    <IconSymbol name={hasGyms ? (gymsExpanded ? 'chevron.up' : 'chevron.down') : 'chevron.right'} size={14} color={secondaryText} />
+                                </View>
+                            </Pressable>
+                            {hasGyms && gymsExpanded && (
+                                <View style={[styles.gymList, { borderColor }]}>
+                                    {myGyms.map(gym => (
+                                        <Pressable
+                                            key={gym.id}
+                                            accessibilityRole="button"
+                                            onPress={() => handleNavigate(`/gym/${gym.id}`)}
+                                            style={({ pressed }) => [styles.gymRow, { opacity: pressed ? 0.65 : 1 }]}
+                                        >
+                                            <Avatar source={gym.avatar} name={gym.name} size={32} />
+                                            <View style={styles.gymIdentity}>
+                                                <ThemedText style={styles.gymName} numberOfLines={1}>{gym.name}</ThemedText>
+                                                <GymActivityCounts key={`${userId}:${gym.id}`} gymId={gym.id} />
+                                            </View>
+                                            <IconSymbol name="chevron.right" size={14} color={secondaryText} />
+                                        </Pressable>
+                                    ))}
+                                    <Pressable accessibilityRole="button" style={styles.gymRow} onPress={() => handleNavigate('/business/landing')}>
+                                        <IconSymbol name="plus" size={18} color={primaryColor} />
+                                        <ThemedText style={[styles.gymName, { color: primaryColor }]}>Register another gym</ThemedText>
                                     </Pressable>
-                                ))}
-                                <Pressable accessibilityRole="button" style={styles.gymRow} onPress={() => handleNavigate('/business/landing')}>
-                                    <IconSymbol name="plus" size={18} color={primaryColor} />
-                                    <ThemedText style={[styles.gymName, { color: primaryColor }]}>Register another gym</ThemedText>
-                                </Pressable>
-                            </View>
-                        )}
+                                </View>
+                            )}
                         </View>
                     )}
                 </Animated.View>
@@ -358,6 +363,14 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
+    },
+    brandMark: {
+        width: 36,
+        height: 36,
+        borderRadius: 10,
+        backgroundColor: '#000000',
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     headerTitle: {
         fontSize: 17,

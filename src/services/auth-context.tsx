@@ -2,6 +2,7 @@ import type { Session, User } from '@supabase/supabase-js';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
 import { AuthService } from './auth.service';
+import { unregisterPush } from './push-notifications';
 import { supabase } from './client';
 
 type AuthContextValue = {
@@ -58,6 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { error: error ?? null };
       },
       signOut: async () => {
+        await unregisterPush().catch(() => undefined);
         const { error } = await AuthService.signOut();
         return { error: error ?? null };
       },

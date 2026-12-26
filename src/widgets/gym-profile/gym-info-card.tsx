@@ -1,3 +1,4 @@
+import { GYM_SUBSCRIPTIONS_ENABLED } from '@/domains/gym/subscriptions';
 import { Avatar } from '@/elements/avatar';
 import { IconSymbol, type IconSymbolName } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
@@ -23,6 +24,7 @@ interface GymInfoCardProps {
     onPressWebsite?: () => void;
     isOwner?: boolean;
     isFollowing?: boolean;
+    followBusy?: boolean;
     onPressFollow?: () => void;
     onPressFollowers?: () => void;
     membershipStatus?: string | null;
@@ -32,7 +34,7 @@ interface GymInfoCardProps {
 export function GymInfoCard({
     name, about, location, rating = 0, logoUrl, hours, isVerified, stats,
     phone, email, website, onPressLocation, onPressCall, onPressEmail, onPressWebsite,
-    isOwner, isFollowing, onPressFollow, onPressFollowers, membershipStatus, onPressJoin,
+    isOwner, isFollowing, followBusy, onPressFollow, onPressFollowers, membershipStatus, onPressJoin,
 }: GymInfoCardProps) {
     const card = useThemeColor({}, 'card');
     const background = useThemeColor({}, 'background');
@@ -40,8 +42,8 @@ export function GymInfoCard({
     const primary = useThemeColor({}, 'primary');
     const secondary = useThemeColor({}, 'secondary');
     const badge = useThemeColor({}, 'badgeBg');
-    const pending = membershipStatus === 'pending';
-    const member = membershipStatus === 'active';
+    const pending = GYM_SUBSCRIPTIONS_ENABLED && membershipStatus === 'pending';
+    const member = GYM_SUBSCRIPTIONS_ENABLED && membershipStatus === 'active';
     const statusAction = !isOwner && (member || pending) ? onPressJoin : undefined;
     const hasContactActions = Boolean((location && onPressLocation) || (phone && onPressCall)
         || (email && onPressEmail) || (website && onPressWebsite));
@@ -87,9 +89,10 @@ export function GymInfoCard({
                 <View style={styles.actionRow}>
                     {!!onPressFollow && (
                         <Pressable accessibilityRole="button" accessibilityState={{ selected: !!isFollowing }}
-                            onPress={onPressFollow} style={[styles.action, { borderColor: border, borderWidth: 1 }]}>
+                            disabled={followBusy} onPress={onPressFollow}
+                            style={[styles.action, { flex: 1, backgroundColor: isFollowing ? badge : primary, opacity: followBusy ? 0.65 : 1 }]}>
                             {isFollowing && <IconSymbol name="checkmark" size={15} color={primary} />}
-                            <ThemedText style={styles.actionLabel}>{isFollowing ? 'Following' : 'Follow'}</ThemedText>
+                            <ThemedText style={[styles.actionLabel, !isFollowing && { color: background }]}>{isFollowing ? 'Following' : 'Follow gym'}</ThemedText>
                         </Pressable>
                     )}
                     {pending || member ? (
@@ -97,7 +100,7 @@ export function GymInfoCard({
                             <IconSymbol name={pending ? 'timer' : 'checkmark.seal.fill'} size={15} color={secondary} />
                             <ThemedText style={[styles.detail, { color: secondary }]}>{pending ? 'Subscription pending' : 'Subscribed'}</ThemedText>
                         </View>
-                    ) : !!onPressJoin && (
+                    ) : GYM_SUBSCRIPTIONS_ENABLED && !!onPressJoin && (
                         <Pressable accessibilityRole="button" onPress={onPressJoin}
                             style={[styles.action, { backgroundColor: primary }]}>
                             <ThemedText style={[styles.actionLabel, { color: background }]}>
@@ -131,7 +134,7 @@ export function GymInfoCard({
                 <View style={[styles.stats, { borderColor: border }]}>
                     {([
                         ['Followers', stats.followers, onPressFollowers],
-                        ['Subscribers', stats.members, undefined],
+                        ...(GYM_SUBSCRIPTIONS_ENABLED ? [['Subscribers', stats.members, undefined] as const] : []),
                         ['Coaches', stats.coaches, undefined],
                     ] as const).map(([label, value, onPress]) => (
                         onPress ? (

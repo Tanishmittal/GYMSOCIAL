@@ -1,3 +1,5 @@
+import { GYM_SUBSCRIPTIONS_ENABLED } from '@/domains/gym/subscriptions';
+import { formatPlanPrice } from '@/utils/membership';
 import { Avatar } from '@/elements/avatar';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
@@ -7,7 +9,7 @@ import { GymService } from '@/services/gym.service';
 import { formatTimeAgo } from '@/utils/date';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     Alert,
     KeyboardAvoidingView,
@@ -27,8 +29,11 @@ const PRESET_ROLES = ['Coach', 'Head Coach', 'Trainer', 'Personal Trainer', 'Phy
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface PeopleTabProps {
+    ownerId?: string | null;
+    subscribersOnly?: boolean;
     gymId: string;
     isOwner: boolean;
+    isActiveSubscriber?: boolean;
     initialTrainers: any[];
     members: any[];
     pendingRequests: any[];
@@ -43,9 +48,78 @@ function createCustomTrainerId() {
     return `custom-trainer-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+function TeamCard({ name, avatar, role, uid }: { name: string; avatar?: string; role: string; uid?: string }) {
+    const router = useRouter();
+    const primaryColor = useThemeColor({}, 'primary');
+    const cardBg = useThemeColor({}, 'card');
+    const badgeBg = useThemeColor({}, 'badgeBg');
+    const isLinked = !!uid;
+    return (
+        <TouchableOpacity
+            style={styles.personItem}
+            activeOpacity={isLinked ? 0.7 : 1}
+            disabled={!isLinked}
+            accessibilityRole={isLinked ? 'link' : undefined}
+            accessibilityLabel={isLinked ? `Open GymSocial profile for ${name}` : undefined}
+            onPress={() => {
+                if (isLinked) {
+                    router.push({
+                        pathname: '/user/[id]' as any,
+                        params: { id: uid },
+                    });
+                }
+            }}
+        >
+            <View style={styles.staffAvatar}>
+                <Avatar name={name} uri={avatar} size={54} />
+                {isLinked && (
+                    <View style={[styles.staffProfileLink, { backgroundColor: badgeBg, borderColor: cardBg }]}>
+                        <IconSymbol name="link" size={12} color={primaryColor} />
+                    </View>
+                )}
+            </View>
+            <ThemedText numberOfLines={1} style={styles.peopleName}>
+                {name}
+            </ThemedText>
+            <View style={[styles.roleBadge, { backgroundColor: 'rgba(255,94,58,0.12)' }]}>
+                <ThemedText numberOfLines={1} style={[styles.roleBadgeText, { color: primaryColor }]}>
+                    {role}
+                </ThemedText>
+            </View>
+        </TouchableOpacity>
+    );
+}
+
+function GymOwner({ id }: { id: string }) {
+    const [profile, setProfile] = useState<Awaited<ReturnType<typeof GymService.getOwnerProfile>>>();
+    const [attempt, retry] = useState(0);
+    const [failed, setFailed] = useState(false);
+    useEffect(() => {
+        let active = true;
+        GymService.getOwnerProfile(id).then(value => {
+            if (active) setProfile(value);
+        }).catch(() => {
+            if (active) setFailed(true);
+        });
+        return () => { active = false; };
+    }, [id, attempt]);
+
+    if (failed) return (
+        <TouchableOpacity style={styles.personItem} accessibilityRole="button" onPress={() => { setFailed(false); retry(n => n + 1); }}>
+            <ThemedText type="link">Retry owner</ThemedText>
+        </TouchableOpacity>
+    );
+    if (!profile) return profile === null ? null : <View style={styles.personItem}><ThemedText>Loading…</ThemedText></View>;
+    const name = profile.full_name?.trim() || profile.username || 'Gym owner';
+    return <TeamCard name={name} avatar={profile.avatar_url ?? undefined} role="Owner" uid={id} />;
+}
+
 export function PeopleTab({
+    ownerId,
+    subscribersOnly = false,
     gymId,
     isOwner,
+    isActiveSubscriber = false,
     initialTrainers,
     members,
     pendingRequests,
@@ -189,7 +263,7 @@ export function PeopleTab({
         <View style={styles.tabContent}>
             <View style={{ gap: 20 }}>
                 {/* 1. PENDING REQUESTS (OWNER ONLY) */}
-                {isOwner && pendingRequests.length > 0 && (
+                {GYM_SUBSCRIPTIONS_ENABLED && isOwner && pendingRequests.length > 0 && (
                     <View style={[styles.sectionCard, { backgroundColor: cardBg }]}>
                         <View style={styles.headerRow}>
                             <View style={styles.titleWithIcon}>
@@ -215,7 +289,7 @@ export function PeopleTab({
                                             avatar: req.user?.avatar_url,
                                         }}
                                         subtitle={[
-                                            req.plan_name ? `Plan: ${req.plan_name}` : null,
+                                            req.plan_name ? `Plan: ${req.plan_name} · ${formatPlanPrice(req.plan_price, req.plan_currency, req.plan_period)}` : null,
                                             req.updated_at || req.created_at ? formatTimeAgo(req.updated_at || req.created_at) : null,
                                         ].filter(Boolean).join(' • ') || undefined}
                                     />
@@ -241,6 +315,7 @@ export function PeopleTab({
                 )}
 
                 {/* 2. TRAINERS & COACHES */}
+                {!subscribersOnly && (
                 <View style={[styles.sectionCard, { backgroundColor: cardBg }]}>
                     <View style={styles.headerRow}>
                         <View style={styles.titleWithIcon}>
@@ -262,8 +337,9 @@ export function PeopleTab({
                         )}
                     </View>
 
-                    {trainers.length > 0 ? (
+                    {(ownerId || trainers.length > 0) && (
                         <View style={styles.peopleGrid}>
+                            {ownerId && <GymOwner key={ownerId} id={ownerId} />}
                             {trainers.map((t: any, i: number) => {
                                 const name = trainerName(t);
                                 const avatar = trainerAvatar(t);
@@ -272,43 +348,12 @@ export function PeopleTab({
                                 const isLinked = !!uid && typeof uid === 'string' && UUID_REGEX.test(uid);
 
                                 return (
-                                    <TouchableOpacity
-                                        key={t.id || uid || `${name}-${i}`}
-                                        style={styles.personItem}
-                                        activeOpacity={isLinked ? 0.7 : 1}
-                                        disabled={!isLinked}
-                                        accessibilityRole={isLinked ? 'link' : undefined}
-                                        accessibilityLabel={isLinked ? `Open GymSocial profile for ${name}` : undefined}
-                                        onPress={() => {
-                                            if (isLinked) {
-                                                router.push({
-                                                    pathname: '/user/[id]' as any,
-                                                    params: { id: uid },
-                                                });
-                                            }
-                                        }}
-                                    >
-                                        <View style={styles.staffAvatar}>
-                                            <Avatar name={name} uri={avatar} size={54} />
-                                            {isLinked && (
-                                                <View style={[styles.staffProfileLink, { backgroundColor: badgeBg, borderColor: cardBg }]}>
-                                                    <IconSymbol name="link" size={12} color={primaryColor} />
-                                                </View>
-                                            )}
-                                        </View>
-                                        <ThemedText numberOfLines={1} style={styles.peopleName}>
-                                            {name}
-                                        </ThemedText>
-                                        <View style={[styles.roleBadge, { backgroundColor: 'rgba(255,94,58,0.12)' }]}>
-                                            <ThemedText numberOfLines={1} style={[styles.roleBadgeText, { color: primaryColor }]}>
-                                                {role}
-                                            </ThemedText>
-                                        </View>
-                                    </TouchableOpacity>
+                                    <TeamCard key={t.id || uid || `${name}-${i}`} name={name} avatar={avatar} role={role} uid={isLinked ? uid : undefined} />
                                 );
                             })}
                         </View>
-                    ) : (
+                    )}
+                    {trainers.length === 0 && (
                         <View style={styles.emptyContainer}>
                             <ThemedText style={[styles.emptyNote, { color: secondaryText }]}>
                                 {isOwner ? 'No coaches or staff added yet. Add coaches to showcase your team.' : 'No coaches or trainers listed yet.'}
@@ -328,8 +373,10 @@ export function PeopleTab({
                     )}
                 </View>
 
-                {/* 3. MEMBERS MANAGEMENT (OWNER) OR PUBLIC SUBSCRIBERS */}
-                {isOwner ? (
+                )}
+
+                {/* 3. MEMBERS MANAGEMENT (OWNER) OR SUBSCRIBER-ONLY ROSTER */}
+                {GYM_SUBSCRIPTIONS_ENABLED && isOwner ? (
                     <OwnerMemberDashboard
                         gymId={gymId}
                         members={members}
@@ -340,7 +387,7 @@ export function PeopleTab({
                             setRemoveTarget({ id, name });
                         }}
                     />
-                ) : (
+                ) : GYM_SUBSCRIPTIONS_ENABLED && isActiveSubscriber ? (
                 <View style={[styles.sectionCard, { backgroundColor: cardBg }]}>
                     <View style={styles.headerRow}>
                         <View style={styles.titleWithIcon}>
@@ -387,10 +434,10 @@ export function PeopleTab({
                         </ThemedText>
                     )}
                 </View>
-                )}
+                ) : null}
             </View>
 
-            {isOwner && removeTarget && (
+            {GYM_SUBSCRIPTIONS_ENABLED && isOwner && removeTarget && (
                 <Modal transparent animationType="fade" visible onRequestClose={closeRemoveMember}>
                     <View style={styles.modalOverlay}>
                         <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={closeRemoveMember} />

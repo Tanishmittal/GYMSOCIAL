@@ -74,7 +74,7 @@ When Google asks *"Are all features accessible without logging in?"*:
   - **Title**: Reviewer Demo Account
   - **Account name / Username**: `reviewer@gymsocial.app` *(or your test account)*
   - **Password**: `GymSocialDemo2026!` *(or your test account password)*
-  - **Notes**: Full access to feed, workout player, explore page, and profile settings.
+  - **Notes**: Full access to feed, workout logging, explore page, and profile settings.
 
 ---
 
@@ -85,7 +85,7 @@ Copy these answers into the **Data Safety** section:
 ### Data Collection & Sharing Overview:
 - **Does your app collect or share any of the required user data types?**: **Yes**
 - **Is all of the user data collected by your app encrypted in transit?**: **Yes** (Supabase HTTPS / TLS 1.3 encryption)
-- **Do you provide a way for users to request that their data be deleted?**: **Yes** (In-app **Settings → Delete Account** and public web page at `https://gymsocial.in/delete-account`; soft deletion with immediate hiding and a 1-month reactivation window before permanent removal)
+- **Do you provide a way for users to request that their data be deleted?**: **Yes** (In-app **Settings → Delete Account** and public web page at `https://gymsocial.in/delete-account`; immediate permanent deletion in the app, with separate media cleanup and manual verification for email requests)
 
 ### Specific Data Types Collected:
 1. **Personal Info**:

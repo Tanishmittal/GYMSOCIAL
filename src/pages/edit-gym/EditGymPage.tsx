@@ -1,3 +1,4 @@
+import { GYM_SUBSCRIPTIONS_ENABLED } from '@/domains/gym/subscriptions';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
@@ -232,7 +233,7 @@ export function EditGymPage() {
                             />
                         </View>
 
-                        <View style={styles.inputGroup}>
+                        {GYM_SUBSCRIPTIONS_ENABLED && <View style={styles.inputGroup}>
                             <ThemedText style={styles.inputLabel}>Membership time zone</ThemedText>
                             <TextInput
                                 style={[styles.input, { borderColor, color: textColor }]}
@@ -243,7 +244,7 @@ export function EditGymPage() {
                                 autoCapitalize="none"
                                 autoCorrect={false}
                             />
-                        </View>
+                        </View>}
 
                         {/* Operating Hours */}
                         <View style={styles.inputGroup}>
@@ -341,7 +342,7 @@ export function EditGymPage() {
                             </ThemedText>
                         </View>
                         <ThemedText style={[styles.dangerNotice, { color: secondaryText }]}>
-                            Permanently delete this gym profile, membership rosters, schedules, and photos.
+                            Permanently delete this gym profile, associated records, schedules and photos.
                         </ThemedText>
                         <TouchableOpacity
                             onPress={handleDelete}

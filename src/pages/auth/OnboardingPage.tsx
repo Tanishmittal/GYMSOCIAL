@@ -1,6 +1,6 @@
 import { IconSymbol } from '@/elements/icon-symbol';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { useRouter } from 'expo-router';
+import { PolicyLinks, SetupExit } from './CommunityRules';
 import React from 'react';
 import {
     ActivityIndicator,
@@ -22,7 +22,6 @@ import { useOnboardingPage } from './useOnboardingPage';
 
 export function OnboardingPage() {
     const insets = useSafeAreaInsets();
-    const router = useRouter();
     const isWeb = Platform.OS === 'web';
 
     const {
@@ -51,14 +50,6 @@ export function OnboardingPage() {
     const badgeBg = useThemeColor({}, 'badgeBg');
     const cardBg = useThemeColor({}, 'card');
 
-    const safelyBack = () => {
-        if (router.canGoBack()) {
-            router.back();
-        } else {
-            router.replace('/(auth)/login');
-        }
-    };
-
     const mainContent = (
         <Animated.View
             entering={isWeb ? ZoomIn.duration(280) : FadeInDown.duration(350)}
@@ -69,14 +60,7 @@ export function OnboardingPage() {
         >
             {/* Header Navigation Bar */}
             <View style={[styles.headerRow, !isWeb && { paddingTop: Math.max(insets.top, 16) }]}>
-                <TouchableOpacity
-                    style={[styles.navBtn, { backgroundColor: badgeBg }]}
-                    onPress={safelyBack}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                    activeOpacity={0.7}
-                >
-                    <IconSymbol name="chevron.left" size={20} color={textColor} />
-                </TouchableOpacity>
+                <SetupExit disabled={loading} />
 
                 <View style={[styles.stepPill, { backgroundColor: badgeBg }]}>
                     <Text style={[styles.stepPillText, { color: secondaryColor }]}>PROFILE SETUP</Text>
@@ -240,7 +224,7 @@ export function OnboardingPage() {
                                         keyboardType="numeric"
                                         maxLength={10}
                                         returnKeyType="done"
-                                        onSubmitEditing={isFormValid ? handleComplete : undefined}
+                                        onSubmitEditing={Keyboard.dismiss}
                                     />
                                 </View>
                                 {dobError ? (
@@ -255,6 +239,7 @@ export function OnboardingPage() {
 
                         {/* Actions Section inside ScrollView */}
                         <View style={styles.actionContainer}>
+                            <PolicyLinks />
                             <TouchableOpacity
                                 style={[
                                     styles.primaryBtn,
@@ -284,7 +269,7 @@ export function OnboardingPage() {
     if (isWeb) {
         return (
             <View style={styles.webOverlay}>
-                <TouchableWithoutFeedback onPress={safelyBack}>
+                <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
                     <View style={styles.backdrop} />
                 </TouchableWithoutFeedback>
                 <KeyboardAvoidingView behavior="padding" style={styles.keyboardView}>
@@ -350,13 +335,6 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         paddingHorizontal: 20,
         marginBottom: 12,
-    },
-    navBtn: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
-        alignItems: 'center',
-        justifyContent: 'center',
     },
     stepPill: {
         paddingHorizontal: 12,

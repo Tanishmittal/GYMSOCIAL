@@ -1,3 +1,4 @@
+import { MediaImage } from '@/elements/media-image';
 import { Avatar } from '@/elements/avatar';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
@@ -5,7 +6,7 @@ import { useThemeColor } from '@/hooks/use-theme-color';
 import { Story } from '@/types';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect } from 'react';
-import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
 function ActiveStoryShimmer() {
@@ -116,7 +117,7 @@ export function StoryCircle({
         >
             {storyImage ? (
                 <View style={styles.imageCard}>
-                    <Image source={{ uri: storyImage }} style={styles.storyCover} resizeMode="cover" />
+                    <MediaImage thumbnail source={{ uri: storyImage }} style={styles.storyCover} resizeMode="cover" />
                     <LinearGradient
                         colors={['rgba(0,0,0,0.1)', 'transparent', 'rgba(0,0,0,0.85)']}
                         locations={[0, 0.4, 1]}

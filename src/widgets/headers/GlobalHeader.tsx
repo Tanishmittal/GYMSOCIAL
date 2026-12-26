@@ -1,4 +1,3 @@
-import { GymSocialLogo } from '@/elements/gym-social-logo';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
@@ -48,7 +47,6 @@ export function GlobalHeader() {
                     <IconSymbol name="square.grid.2x2.fill" size={19} color={iconColor} />
                 </TouchableOpacity>
 
-                <GymSocialLogo size={32} />
                 {showBrandName && (
                     <ThemedText style={styles.brandText} numberOfLines={1}>GYMSOCIAL</ThemedText>
                 )}
