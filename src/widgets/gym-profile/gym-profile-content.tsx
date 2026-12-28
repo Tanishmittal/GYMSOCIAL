@@ -295,6 +295,14 @@ export function GymProfileContent({ data, openMemberships = false }: GymProfileC
     };
 
     const handleOpenMap = () => {
+        const directMapUrl = (data.mapUrl || '').trim();
+        if (directMapUrl && /^https?:\/\//i.test(directMapUrl)) {
+            Linking.openURL(directMapUrl).catch(() => {
+                Alert.alert('Error', 'Unable to open map link');
+            });
+            return;
+        }
+
         if (!data.location) return;
         const trimmed = data.location.trim();
 

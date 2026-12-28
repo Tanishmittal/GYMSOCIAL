@@ -2,7 +2,6 @@ import { openAuthSessionAsync } from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { estimateMaxLbs } from '@/utils/strength';
-import { FitnessService } from '../fitness.service';
 import { EventService } from '../event.service';
 import { localDateKey, localDayBounds } from '@/utils/date';
 import { AuthService } from '../auth.service';
@@ -131,15 +130,14 @@ test('daily meals span local midnight up to the next midnight exclusively', asyn
     expect(localDayBounds('2026-03-08').end).toBe(new Date(2026, 2, 9).toISOString());
 });
 
-test('Arena reads the aggregate value for each event and challenge', async () => {
+test('Events reads the aggregate value for each event', async () => {
     const counts = [0, 12, 30];
-    const data = counts.map(count => ({ participants: [{ count }], attendee_count: [{ count }] }));
+    const data = counts.map(count => ({ attendee_count: [{ count }] }));
     jest.mocked(supabase.from).mockReturnValue({
         select: jest.fn().mockReturnThis(), order: jest.fn().mockReturnThis(),
         gte: jest.fn().mockReturnThis(), limit: async () => ({ data, error: null }),
     } as any);
     expect((await EventService.getEvents()).data?.map(e => e.attendeeCount)).toEqual(counts);
-    expect((await FitnessService.getChallenges()).data?.map(c => c.participants)).toEqual(counts);
 });
 
 test('one rep uses the actual load and additional reps increase the estimate', () => {

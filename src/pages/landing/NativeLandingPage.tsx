@@ -153,11 +153,11 @@ function ActionButton({ label, variant, onPress, trailingIcon }: ActionButtonPro
     }));
 
     const handlePressIn = () => {
-        scale.value = withSpring(0.97, { damping: 18, stiffness: 320 });
+        scale.set(withSpring(0.97, { damping: 18, stiffness: 320 }));
     };
 
     const handlePressOut = () => {
-        scale.value = withSpring(1, { damping: 18, stiffness: 320 });
+        scale.set(withSpring(1, { damping: 18, stiffness: 320 }));
     };
 
     const handlePress = () => {

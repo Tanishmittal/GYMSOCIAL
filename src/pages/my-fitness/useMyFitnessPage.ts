@@ -122,11 +122,11 @@ export function useMyFitnessPage() {
                 const bmr = FitnessCalculator.calculateBMR(p.weight!, p.height!, p.age!, p.gender || 'male');
                 const tdee = FitnessCalculator.calculateTDEE(bmr, p.activityLevel || 'moderate');
                 const suggestions = FitnessCalculator.suggestMacros(tdee, p.fitnessGoal || 'maintenance', p.weight!);
-                setCalorieTarget(suggestions.calories);
+                setCalorieTarget(p.customCalorieTarget ?? suggestions.calories);
                 setMacroTargets({
-                    protein: suggestions.protein,
-                    carbs: suggestions.carbs,
-                    fats: suggestions.fats
+                    protein: p.customProteinTarget ?? suggestions.protein,
+                    carbs: p.customCarbsTarget ?? suggestions.carbs,
+                    fats: p.customFatsTarget ?? suggestions.fats,
                 });
             }
 

@@ -2,7 +2,7 @@ import { File } from 'expo-file-system';
 
 export function photoLimits(bucket: string, path: string) {
     if (bucket === 'avatars' || (bucket === 'gyms' && path === 'logos')) return [512, 512, 80, 128];
-    if (bucket === 'posts') return [1440, 1440, 350, 480];
+    if (bucket === 'posts' || (bucket === 'gyms' && path === 'events')) return [1440, 1440, 350, 480];
     if (bucket === 'stories') return [1080, 1920, 400, 480];
     if (bucket === 'progress_photos') return [1920, 1920, 550, 0];
     return [1600, 1600, 400, 0];

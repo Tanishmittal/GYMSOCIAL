@@ -1,4 +1,6 @@
+import { EventImageCarousel } from '@/pages/events/EventImageCarousel';
 import { IconSymbol } from '@/elements/icon-symbol';
+import { MediaImage } from '@/elements/media-image';
 import { ThemedText } from '@/elements/themed-text';
 import { ThemedView } from '@/elements/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
@@ -7,18 +9,22 @@ import { EventService } from '@/services/event.service';
 import { ScreenHeader } from '@/widgets/headers';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Linking, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 interface EventDetail {
     id: string;
+    gymId: string | null;
     title: string;
     description: string;
     imageUrl: string | null;
+    imageUrls: string[];
     startsAt: string;
     endsAt: string | null;
     location: string | null;
+    mapUrl: string | null;
     maxCapacity: number;
     gymName: string;
+    gymImageUrl: string;
     attendeeCount: number;
     attendees: { id: string; avatar: string; name: string }[];
     isAttending: boolean;
@@ -105,8 +111,8 @@ export function EventDetailPage() {
 
             <ScrollView showsVerticalScrollIndicator={false}>
                 {/* Hero Image */}
-                {event.imageUrl ? (
-                    <Image source={{ uri: event.imageUrl }} style={styles.heroImage} />
+                {event.imageUrls.length > 0 ? (
+                    <EventImageCarousel images={event.imageUrls} height={320} resizeMode="contain" />
                 ) : (
                     <View style={[styles.heroImage, styles.heroFallback, { backgroundColor: borderColor }]}>
                         <IconSymbol name="calendar" size={48} color={secondaryColor} />
@@ -117,9 +123,41 @@ export function EventDetailPage() {
                     {/* Title & Gym */}
                     <ThemedText style={styles.title}>{event.title}</ThemedText>
                     {event.gymName ? (
-                        <ThemedText style={[styles.gymName, { color: secondaryColor }]}>
-                            at {event.gymName}
-                        </ThemedText>
+                        <TouchableOpacity
+                            accessibilityRole="link"
+                            accessibilityLabel={`View ${event.gymName} profile`}
+                            disabled={!event.gymId}
+                            activeOpacity={0.7}
+                            onPress={() => {
+                                if (event.gymId) {
+                                    router.push({ pathname: '/gym/[id]', params: { id: event.gymId } });
+                                }
+                            }}
+                            style={styles.gymLinkRow}
+                        >
+                            {event.gymImageUrl ? (
+                                <MediaImage
+                                    source={{ uri: event.gymImageUrl }}
+                                    style={styles.gymAvatar}
+                                    thumbnail
+                                />
+                            ) : (
+                                <View style={[styles.gymAvatarFallback, { backgroundColor: primaryColor }]}>
+                                    <ThemedText style={styles.gymAvatarInitial}>
+                                        {event.gymName.trim().charAt(0).toUpperCase()}
+                                    </ThemedText>
+                                </View>
+                            )}
+                            <ThemedText style={[styles.gymName, { color: secondaryColor }]}>
+                                Hosted by{' '}
+                                <ThemedText style={[styles.gymNameBold, { color: textColor }]}>
+                                    {event.gymName}
+                                </ThemedText>
+                            </ThemedText>
+                            {event.gymId ? (
+                                <IconSymbol name="chevron.right" size={14} color={secondaryColor} />
+                            ) : null}
+                        </TouchableOpacity>
                     ) : null}
 
                     {/* Date & Time Card */}
@@ -138,8 +176,23 @@ export function EventDetailPage() {
                         {event.location ? (
                             <View style={styles.infoRow}>
                                 <IconSymbol name="location.fill" size={20} color={accentColor} />
-                                <ThemedText style={styles.infoText}>{event.location}</ThemedText>
+                                <ThemedText style={[styles.infoText, { flex: 1 }]}>{event.location}</ThemedText>
                             </View>
+                        ) : null}
+                        {event.mapUrl ? (
+                            <TouchableOpacity
+                                accessibilityRole="link"
+                                accessibilityLabel="Open event location in Maps"
+                                activeOpacity={0.75}
+                                onPress={() => void Linking.openURL(event.mapUrl!)}
+                                style={[styles.mapButton, { borderColor }]}
+                            >
+                                <IconSymbol name="map" size={16} color={primaryColor} />
+                                <ThemedText style={[styles.mapButtonText, { color: primaryColor }]}>
+                                    Open in Maps
+                                </ThemedText>
+                                <IconSymbol name="chevron.right" size={14} color={primaryColor} />
+                            </TouchableOpacity>
                         ) : null}
                     </View>
 
@@ -235,10 +288,38 @@ const styles = StyleSheet.create({
         fontWeight: 'bold',
         marginBottom: 4,
     },
+    gymLinkRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        alignSelf: 'flex-start',
+        gap: 8,
+        marginBottom: 20,
+        minHeight: 32,
+    },
+    gymAvatar: {
+        width: 26,
+        height: 26,
+        borderRadius: 13,
+    },
+    gymAvatarFallback: {
+        width: 26,
+        height: 26,
+        borderRadius: 13,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    gymAvatarInitial: {
+        color: '#FFFFFF',
+        fontSize: 12,
+        fontWeight: '800',
+    },
     gymName: {
         fontSize: 14,
-        fontWeight: '600',
-        marginBottom: 20,
+        fontWeight: '500',
+    },
+    gymNameBold: {
+        fontSize: 14,
+        fontWeight: '700',
     },
     infoCard: {
         padding: 16,
@@ -255,6 +336,22 @@ const styles = StyleSheet.create({
     infoText: {
         fontSize: 14,
         fontWeight: '600',
+    },
+    mapButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+        borderWidth: 1,
+        borderRadius: 10,
+        paddingVertical: 10,
+        paddingHorizontal: 14,
+        marginTop: 2,
+        minHeight: 42,
+    },
+    mapButtonText: {
+        fontSize: 13.5,
+        fontWeight: '700',
     },
     section: {
         marginBottom: 24,

@@ -216,6 +216,29 @@ export function EditGymPage() {
                             )}
                         </View>
 
+                        {/* Map Link */}
+                        <View style={styles.inputGroup}>
+                            <ThemedText style={styles.inputLabel}>Map link (optional)</ThemedText>
+                            <TextInput
+                                style={[
+                                    styles.input,
+                                    { color: textColor, borderColor: errors.mapUrl ? errorColor : borderColor },
+                                ]}
+                                placeholder="https://maps.google.com/..."
+                                placeholderTextColor={secondaryText}
+                                value={formData.mapUrl || ''}
+                                onChangeText={t => updateField('mapUrl', t)}
+                                autoCapitalize="none"
+                                autoCorrect={false}
+                                keyboardType="url"
+                            />
+                            {!!errors.mapUrl && (
+                                <ThemedText style={[styles.errorText, { color: errorColor }]}>
+                                    {errors.mapUrl}
+                                </ThemedText>
+                            )}
+                        </View>
+
                         {/* About Description */}
                         <View style={styles.inputGroup}>
                             <ThemedText style={styles.inputLabel}>About / Overview</ThemedText>

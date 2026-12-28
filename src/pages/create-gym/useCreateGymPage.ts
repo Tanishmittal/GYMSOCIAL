@@ -44,6 +44,7 @@ export function useCreateGymPage() {
     const [formData, setFormData] = useState<GymFormData>({
         name: '',
         location: '',
+        mapUrl: '',
         contactPhone: '',
         contactEmail: '',
         website: '',
@@ -143,6 +144,11 @@ export function useCreateGymPage() {
                 newErrors.location = 'Please provide a valid location';
             }
 
+            const trimmedMapUrl = formData.mapUrl?.trim() || '';
+            if (trimmedMapUrl && !/^https?:\/\//i.test(trimmedMapUrl)) {
+                newErrors.mapUrl = 'Map link must start with https:// or http://';
+            }
+
             if (formData.contactEmail && formData.contactEmail.trim()) {
                 if (!EMAIL_REGEX.test(formData.contactEmail.trim())) {
                     newErrors.contactEmail = 'Please enter a valid email address';
@@ -237,6 +243,7 @@ export function useCreateGymPage() {
                 ...formData,
                 name: formData.name.trim(),
                 location: formData.location.trim(),
+                mapUrl: formData.mapUrl?.trim() || '',
                 contactEmail: formData.contactEmail?.trim() || '',
                 contactPhone: formData.contactPhone?.trim() || '',
                 logoUrl,

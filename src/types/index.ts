@@ -112,6 +112,9 @@ export interface Post {
 export interface GymProfile extends Gym {
     ownerId?: string | null;
     owner?: { id: string; name: string; avatar?: string };
+    mapUrl?: string;
+    latitude?: number | null;
+    longitude?: number | null;
     headerUrl?: string; // Mapped from image_url
     followers: string;
     classesCount: number;
@@ -140,6 +143,9 @@ export interface GymFormData {
     membershipTimezone?: string;
     name: string;
     location: string;
+    mapUrl?: string;
+    latitude?: number | null;
+    longitude?: number | null;
     about: string;
     contactPhone: string;
     contactEmail: string;

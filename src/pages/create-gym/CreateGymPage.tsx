@@ -422,6 +422,7 @@ export function CreateGymPage() {
                             </View>
                             {renderInput('Gym Name', 'name', 'e.g. Iron Peak Athletics', 'dumbbell.fill', false, 'default', true)}
                             {renderInput('Location / Address', 'location', 'e.g. 124 Main St, Downtown', 'location.fill', false, 'default', true)}
+                            {renderInput('Map link (optional)', 'mapUrl', 'https://maps.google.com/...', 'map', false, 'url')}
                             {renderInput('Operating Hours', 'hours', 'e.g. 24/7 or 6:00 AM – 10:00 PM', 'timer')}
                             {renderInput('About Gym (Bio)', 'about', 'Describe your equipment, community, and vibe...', 'doc.text.fill', true)}
                         </View>

@@ -34,7 +34,7 @@ Whether you're hitting personal records, discovering new workout routines, or co
 👥 VIBRANT FITNESS COMMUNITY & FEED
 • Share your workout milestones, gym photos, and progress updates.
 • Like, comment, and engage with posts from a positive, fitness-focused community.
-• Discover local gym spots, reviews, and community challenges.
+• Discover local gym spots, reviews, and community events.
 
 💬 REAL-TIME MESSAGING & SOCIAL HUBS
 • Chat with workout partners, share tips, and plan gym sessions in real-time.
@@ -91,23 +91,25 @@ Copy these answers into the **Data Safety** section:
 1. **Personal Info**:
    - **Name & Email Address**: Collected for *App Functionality* and *Account Management*.
 2. **Health and Fitness**:
-   - **Fitness info** (workout logs, reps, weights, exercise routines): Collected for *App Functionality* and *Analytics*.
+   - **Fitness info** (workout logs, reps, weights, exercise routines, nutrition targets, and meal logs): Collected for *App Functionality* and *Analytics*.
 3. **Photos and Videos**:
-   - **Photos** (post photos, avatar image uploads): Collected for *App Functionality* (user-initiated uploads only).
+   - **Photos** (post photos, avatar image uploads, and optional meal photos sent for AI nutrition estimation): Collected for *App Functionality* (user-initiated uploads only).
 4. **Messages**:
    - **In-app messages**: Collected for *App Functionality* (direct chat communication between users).
-5. **App info and performance**:
+5. **Location**:
+   - **Approximate location** (IP-derived city-level location, no GPS permission requested): Used temporarily for *App Functionality* (nearby gym discovery).
+6. **App info and performance**:
    - **Crash logs & diagnostics**: Collected for *Analytics* and *App Performance*.
 
 ---
 
-## 5. Version 1.0.0 Release Notes
+## 5. Version 1.0.1 Release Notes
 
 ```text
-Welcome to GymSocial 1.0.0!
-• Complete workout tracker with custom routine builder
-• Interactive social feed to share fitness achievements
-• Real-time chat with gym partners and community members
-• Progress dashboard and hydration tracker
-• Performance optimizations and smooth light-mode UI
+Welcome to GymSocial 1.0.1!
+• Complete workout tracker with custom routine builder and progress analytics
+• Nutrition logging with custom targets and optional AI meal analysis
+• Discover nearby gyms and community events
+• Gym following, real-time chat, and push notifications
+• In-app instant account deletion and updated privacy controls
 ```

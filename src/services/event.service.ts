@@ -1,13 +1,20 @@
 import { aggregateCount } from '@/utils/aggregate-count';
 import { supabase } from './client';
 
+function normalizeEventImages(row: { image_urls?: string[] | null; image_url?: string | null }): string[] {
+    if (Array.isArray(row.image_urls) && row.image_urls.length > 0) {
+        return row.image_urls.filter((url): url is string => typeof url === 'string' && url.length > 0);
+    }
+    return row.image_url ? [row.image_url] : [];
+}
+
 export const EventService = {
     async getEvents(limit = 20) {
         const { data, error } = await supabase
             .from('events')
             .select(`
                 *,
-                gym:gyms(name, image_url),
+                gym:gyms(name, image_url, owner_id, config),
                 attendee_count:event_attendees(count)
             `)
             .gte('starts_at', new Date().toISOString())
@@ -18,16 +25,22 @@ export const EventService = {
 
         const events = (data || []).map((e: any) => {
             const attendeeCount = aggregateCount(e.attendee_count);
+            const imageUrls = normalizeEventImages(e);
             return {
                 id: e.id,
+                gymId: e.gym_id,
+                gymOwnerId: e.gym?.owner_id || null,
                 title: e.title,
                 description: e.description,
-                imageUrl: e.image_url,
+                imageUrl: imageUrls[0] || null,
+                imageUrls,
                 startsAt: e.starts_at,
                 endsAt: e.ends_at,
                 location: e.location,
+                mapUrl: e.map_url || null,
                 maxCapacity: e.max_capacity ?? 30,
                 gymName: e.gym?.name || '',
+                gymImageUrl: e.gym?.config?.logoUrl || e.gym?.image_url || null,
                 attendeeCount,
             };
         });
@@ -40,7 +53,7 @@ export const EventService = {
             .from('events')
             .select(`
                 *,
-                gym:gyms(name, image_url),
+                gym:gyms(name, image_url, owner_id, config),
                 attendees:event_attendees(user_id, created_at, profile:profiles(avatar_url, full_name)),
                 attendee_count:event_attendees(count)
             `)
@@ -58,18 +71,23 @@ export const EventService = {
             name: a.profile?.full_name || 'Member',
         }));
 
+        const imageUrls = normalizeEventImages(data);
         return {
             data: {
                 id: data.id,
+                gymId: data.gym_id,
+                gymOwnerId: data.gym?.owner_id || null,
                 title: data.title,
                 description: data.description,
-                imageUrl: data.image_url,
+                imageUrl: imageUrls[0] || null,
+                imageUrls,
                 startsAt: data.starts_at,
                 endsAt: data.ends_at,
                 location: data.location,
+                mapUrl: data.map_url || null,
                 maxCapacity: data.max_capacity ?? 30,
                 gymName: data.gym?.name || '',
-                gymImageUrl: data.gym?.image_url || '',
+                gymImageUrl: data.gym?.config?.logoUrl || data.gym?.image_url || '',
                 attendeeCount,
                 attendees,
                 isAttending,
@@ -114,7 +132,8 @@ export const EventService = {
         return { data, error };
     },
 
-    async createEvent(gymId: string, data: { title: string; description?: string; startsAt: string; endsAt?: string; location?: string; imageUrl?: string; maxCapacity?: number }) {
+    async createEvent(gymId: string, data: { title: string; description?: string; startsAt: string; endsAt?: string; location?: string; mapUrl?: string | null; imageUrl?: string; imageUrls?: string[]; maxCapacity?: number }) {
+        const urls = data.imageUrls?.length ? data.imageUrls : (data.imageUrl ? [data.imageUrl] : []);
         const { data: created, error } = await supabase
             .from('events')
             .insert({
@@ -124,7 +143,9 @@ export const EventService = {
                 starts_at: data.startsAt,
                 ends_at: data.endsAt,
                 location: data.location,
-                image_url: data.imageUrl,
+                map_url: data.mapUrl || null,
+                image_url: urls[0] ?? null,
+                image_urls: urls,
                 max_capacity: data.maxCapacity ?? 30
             })
             .select()
@@ -132,14 +153,21 @@ export const EventService = {
         return { data: created, error };
     },
 
-    async updateEvent(eventId: string, data: Partial<{ title: string; description: string; startsAt: string; endsAt: string; location: string; imageUrl: string; maxCapacity: number }>) {
+    async updateEvent(eventId: string, data: Partial<{ title: string; description: string; startsAt: string; endsAt: string; location: string; mapUrl: string | null; imageUrl: string | null; imageUrls: string[]; maxCapacity: number }>) {
         const payload: any = {};
         if (data.title !== undefined) payload.title = data.title;
         if (data.description !== undefined) payload.description = data.description;
         if (data.startsAt !== undefined) payload.starts_at = data.startsAt;
         if (data.endsAt !== undefined) payload.ends_at = data.endsAt;
         if (data.location !== undefined) payload.location = data.location;
-        if (data.imageUrl !== undefined) payload.image_url = data.imageUrl;
+        if (data.mapUrl !== undefined) payload.map_url = data.mapUrl;
+        if (data.imageUrls !== undefined) {
+            payload.image_urls = data.imageUrls;
+            payload.image_url = data.imageUrls[0] ?? null;
+        } else if (data.imageUrl !== undefined) {
+            payload.image_url = data.imageUrl;
+            payload.image_urls = data.imageUrl ? [data.imageUrl] : [];
+        }
         if (data.maxCapacity !== undefined) payload.max_capacity = data.maxCapacity;
 
         const { data: updated, error } = await supabase

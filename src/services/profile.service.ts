@@ -88,6 +88,10 @@ export const ProfileService = {
                 activityLevel: fields.activity_level,
                 fitnessGoal: fields.fitness_goal,
                 equipmentAccess: fields.equipment_access,
+                customCalorieTarget: fields.custom_calorie_target ?? null,
+                customProteinTarget: fields.custom_protein_target ?? null,
+                customCarbsTarget: fields.custom_carbs_target ?? null,
+                customFatsTarget: fields.custom_fats_target ?? null,
             },
             error: null,
         };
@@ -162,7 +166,11 @@ export const ProfileService = {
                 gender: updates.gender,
                 activity_level: updates.activityLevel,
                 fitness_goal: updates.fitnessGoal,
-                equipment_access: updates.equipmentAccess
+                equipment_access: updates.equipmentAccess,
+                custom_calorie_target: updates.customCalorieTarget,
+                custom_protein_target: updates.customProteinTarget,
+                custom_carbs_target: updates.customCarbsTarget,
+                custom_fats_target: updates.customFatsTarget,
             })
             .eq('id', userId)
             .select('id')

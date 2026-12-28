@@ -66,6 +66,16 @@ export function VitalSignCard({
     const [modalVisible, setModalVisible] = useState(false);
     const [saving, setSaving] = useState(false);
 
+    // Custom nutrition targets modal state
+    const [targetsModalVisible, setTargetsModalVisible] = useState(false);
+    const [savingTargets, setSavingTargets] = useState(false);
+    const [targetCalories, setTargetCalories] = useState('');
+    const [targetProtein, setTargetProtein] = useState('');
+    const [targetCarbs, setTargetCarbs] = useState('');
+    const [targetFats, setTargetFats] = useState('');
+    const [targetMode, setTargetMode] = useState<'ratio' | 'free'>('ratio');
+    const [macroRatio, setMacroRatio] = useState({ protein: 0.3, carbs: 0.4, fats: 0.3 });
+
     // Form states
     const [weight, setWeight] = useState('');
     const [height, setHeight] = useState('');
@@ -113,6 +123,138 @@ export function VitalSignCard({
     const waterMl = Math.round(waterLiters * 1000);
     const waterGoalMl = NUTRITION_DEFAULTS.waterGoalMl;
     const waterPercent = Math.min(100, Math.round((waterMl / waterGoalMl) * 100));
+
+    const hasCustomTargets =
+        profile.customCalorieTarget != null ||
+        profile.customProteinTarget != null ||
+        profile.customCarbsTarget != null ||
+        profile.customFatsTarget != null;
+
+    const estimatedTargetFromMacros = Math.round(proteinTarget * 4 + carbsTarget * 4 + fatsTarget * 9);
+
+    const previewProtein = Number(targetProtein);
+    const previewCarbs = Number(targetCarbs);
+    const previewFats = Number(targetFats);
+    const previewEstimatedCalories =
+        Number.isFinite(previewProtein) && previewProtein >= 0 &&
+        Number.isFinite(previewCarbs) && previewCarbs >= 0 &&
+        Number.isFinite(previewFats) && previewFats >= 0
+            ? Math.round(previewProtein * 4 + previewCarbs * 4 + previewFats * 9)
+            : 0;
+
+    const computeRatio = (pro: number, carb: number, fat: number) => {
+        const pCal = Math.max(0, pro) * 4;
+        const cCal = Math.max(0, carb) * 4;
+        const fCal = Math.max(0, fat) * 9;
+        const total = pCal + cCal + fCal;
+        if (!Number.isFinite(total) || total <= 0) {
+            return { protein: 0.3, carbs: 0.4, fats: 0.3 };
+        }
+        return {
+            protein: pCal / total,
+            carbs: cCal / total,
+            fats: fCal / total,
+        };
+    };
+
+    const applyRatioForCalories = (cals: number, ratio = macroRatio) => {
+        if (!Number.isFinite(cals) || cals <= 0) return;
+        setTargetProtein(String(Math.round((cals * ratio.protein) / 4)));
+        setTargetCarbs(String(Math.round((cals * ratio.carbs) / 4)));
+        setTargetFats(String(Math.round((cals * ratio.fats) / 9)));
+    };
+
+    const handleCalorieTargetChange = (value: string) => {
+        setTargetCalories(value);
+        if (targetMode === 'ratio') {
+            const cals = Number(value);
+            if (Number.isFinite(cals) && cals > 0) {
+                applyRatioForCalories(cals);
+            }
+        }
+    };
+
+    const switchTargetMode = (mode: 'ratio' | 'free') => {
+        if (mode === targetMode) return;
+        if (mode === 'ratio') {
+            const nextRatio = computeRatio(
+                Number(targetProtein) || 0,
+                Number(targetCarbs) || 0,
+                Number(targetFats) || 0,
+            );
+            setMacroRatio(nextRatio);
+            const cals = Number(targetCalories);
+            if (Number.isFinite(cals) && cals > 0) {
+                applyRatioForCalories(cals, nextRatio);
+            }
+        }
+        setTargetMode(mode);
+    };
+
+    const openTargetsModal = () => {
+        setTargetCalories(String(calTarget));
+        setTargetProtein(String(proteinTarget));
+        setTargetCarbs(String(carbsTarget));
+        setTargetFats(String(fatsTarget));
+        setMacroRatio(computeRatio(proteinTarget, carbsTarget, fatsTarget));
+        setTargetMode('ratio');
+        setTargetsModalVisible(true);
+    };
+
+    const handleSaveTargets = async () => {
+        if (!profile?.id) return;
+        const cals = Math.round(Number(targetCalories));
+        const pro = Math.round(Number(targetProtein));
+        const carb = Math.round(Number(targetCarbs));
+        const fat = Math.round(Number(targetFats));
+
+        if (
+            !Number.isFinite(cals) || cals < 500 || cals > 15000 ||
+            !Number.isFinite(pro) || pro < 0 || pro > 1000 ||
+            !Number.isFinite(carb) || carb < 0 || carb > 2000 ||
+            !Number.isFinite(fat) || fat < 0 || fat > 1000
+        ) {
+            Alert.alert('Check your targets', 'Enter calories (500–15000) and valid non-negative macro grams.');
+            return;
+        }
+
+        setSavingTargets(true);
+        try {
+            const { error } = await ProfileService.updateProfile(profile.id, {
+                customCalorieTarget: cals,
+                customProteinTarget: pro,
+                customCarbsTarget: carb,
+                customFatsTarget: fat,
+            });
+            if (error) throw error;
+            setTargetsModalVisible(false);
+            onUpdate?.();
+        } catch {
+            Alert.alert('Could not save targets', 'Try again.');
+        } finally {
+            setSavingTargets(false);
+        }
+    };
+
+    const handleResetTargets = async () => {
+        if (!profile?.id) return;
+        setSavingTargets(true);
+        try {
+            const { error } = await ProfileService.updateProfile(profile.id, {
+                customCalorieTarget: null,
+                customProteinTarget: null,
+                customCarbsTarget: null,
+                customFatsTarget: null,
+            });
+            if (error) throw error;
+            setTargetsModalVisible(false);
+            onUpdate?.();
+        } catch {
+            Alert.alert('Could not reset targets', 'Try again.');
+        } finally {
+            setSavingTargets(false);
+        }
+    };
 
     const handleSave = async () => {
         if (!profile?.id) return;
@@ -215,6 +357,21 @@ export function VitalSignCard({
                     <View style={styles.fuelHeaderRow}>
                         <IconSymbol name="flame.fill" size={12} color="#F04438" />
                         <ThemedText style={styles.fuelSectionLabel}>CALORIES</ThemedText>
+                        <TouchableOpacity
+                            style={styles.miniPencilBadge}
+                            onPress={openTargetsModal}
+                            activeOpacity={0.7}
+                            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                            accessibilityRole="button"
+                            accessibilityLabel="Edit daily calorie and macro targets"
+                        >
+                            <IconSymbol name="pencil" size={10} color={primaryColor} />
+                        </TouchableOpacity>
+                        {hasCustomTargets && (
+                            <ThemedText style={[styles.fuelSectionLabel, { color: primaryColor, opacity: 1 }]}>
+                                CUSTOM
+                            </ThemedText>
+                        )}
                     </View>
                     <ThemedText style={styles.fuelValueMain} numberOfLines={1} adjustsFontSizeToFit>
                         {caloriesConsumed}
@@ -231,6 +388,9 @@ export function VitalSignCard({
                             ]}
                         />
                     </View>
+                    <ThemedText style={[styles.macroTargetNum, { color: secondaryText, marginTop: 4 }]} numberOfLines={1}>
+                        Est. from macros: {estimatedTargetFromMacros} kcal
+                    </ThemedText>
                 </View>
 
                 {/* Vertical Divider */}
@@ -512,6 +672,262 @@ export function VitalSignCard({
                     </View>
                 </KeyboardAvoidingView>
             </Modal>
+
+            {/* EDIT DAILY TARGETS MODAL */}
+            <Modal
+                visible={targetsModalVisible}
+                transparent
+                animationType="slide"
+                onRequestClose={() => setTargetsModalVisible(false)}
+            >
+                <KeyboardAvoidingView
+                    behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                    style={styles.sheetOverlay}
+                >
+                    <Pressable style={styles.backdrop} onPress={() => setTargetsModalVisible(false)} />
+                    <View style={[styles.sheetContent, { backgroundColor: cardColor, borderColor }]}>
+                        <View style={styles.handleBar} />
+                        <View style={styles.sheetHeader}>
+                            <View>
+                                <ThemedText style={styles.sheetTitle}>Edit Daily Targets</ThemedText>
+                                <ThemedText style={{ color: secondaryText, fontSize: 12, marginTop: 2 }}>
+                                    Synced across all your devices
+                                </ThemedText>
+                            </View>
+                            <TouchableOpacity
+                                onPress={() => setTargetsModalVisible(false)}
+                                style={styles.closeBtn}
+                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            >
+                                <IconSymbol name="xmark" size={20} color={secondaryText} />
+                            </TouchableOpacity>
+                        </View>
+
+                        <ScrollView
+                            style={{ flexShrink: 1 }}
+                            showsVerticalScrollIndicator={false}
+                            keyboardShouldPersistTaps="handled"
+                            contentContainerStyle={[styles.formContainer, { paddingBottom: 8 }]}
+                        >
+                            {/* Ratio / Free Mode Toggle */}
+                            <View style={{ gap: 6 }}>
+                                <View style={{ flexDirection: 'row', borderRadius: 12, padding: 3, backgroundColor: isDark ? '#1C1C1E' : '#F2F4F7', borderWidth: 1, borderColor }}>
+                                    {([
+                                        { key: 'ratio', label: 'Ratio (Auto)' },
+                                        { key: 'free', label: 'Free (Manual)' },
+                                    ] as const).map(({ key, label }) => {
+                                        const active = targetMode === key;
+                                        return (
+                                            <TouchableOpacity
+                                                key={key}
+                                                onPress={() => switchTargetMode(key)}
+                                                activeOpacity={0.8}
+                                                accessibilityRole="tab"
+                                                accessibilityState={{ selected: active }}
+                                                style={{
+                                                    flex: 1,
+                                                    minHeight: 38,
+                                                    borderRadius: 9,
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center',
+                                                    backgroundColor: active ? primaryColor : 'transparent',
+                                                }}
+                                            >
+                                                <ThemedText style={{ fontSize: 12, fontWeight: '800', color: active ? activeBtnTextColor : secondaryText }}>
+                                                    {label}
+                                                </ThemedText>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
+                                <ThemedText style={{ fontSize: 11, color: secondaryText }}>
+                                    {targetMode === 'ratio'
+                                        ? `Macros auto-scale to calories (${Math.round(macroRatio.protein * 100)}% P · ${Math.round(macroRatio.carbs * 100)}% C · ${Math.round(macroRatio.fats * 100)}% F)`
+                                        : 'Edit calories and each macro independently'}
+                                </ThemedText>
+                                {targetMode === 'ratio' && (
+                                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
+                                        {([
+                                            { label: 'Bulk', p: 0.25, c: 0.50, f: 0.25 },
+                                            { label: 'Balanced', p: 0.30, c: 0.40, f: 0.30 },
+                                            { label: 'Cut', p: 0.35, c: 0.40, f: 0.25 },
+                                            { label: 'Low Carb', p: 0.35, c: 0.25, f: 0.40 },
+                                        ] as const).map((preset) => {
+                                            const isSelected =
+                                                Math.round(macroRatio.protein * 100) === Math.round(preset.p * 100) &&
+                                                Math.round(macroRatio.carbs * 100) === Math.round(preset.c * 100) &&
+                                                Math.round(macroRatio.fats * 100) === Math.round(preset.f * 100);
+                                            return (
+                                                <TouchableOpacity
+                                                    key={preset.label}
+                                                    onPress={() => {
+                                                        const nextRatio = { protein: preset.p, carbs: preset.c, fats: preset.f };
+                                                        setMacroRatio(nextRatio);
+                                                        const cals = Number(targetCalories);
+                                                        if (Number.isFinite(cals) && cals > 0) {
+                                                            applyRatioForCalories(cals, nextRatio);
+                                                        }
+                                                    }}
+                                                    activeOpacity={0.75}
+                                                    style={[
+                                                        styles.chipOption,
+                                                        {
+                                                            borderColor: isSelected ? primaryColor : borderColor,
+                                                            backgroundColor: isSelected
+                                                                ? (isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)')
+                                                                : 'transparent',
+                                                            paddingHorizontal: 10,
+                                                            paddingVertical: 6,
+                                                        },
+                                                    ]}
+                                                >
+                                                    <ThemedText
+                                                        style={[
+                                                            styles.chipText,
+                                                            {
+                                                                fontSize: 11,
+                                                                fontWeight: isSelected ? '800' : '600',
+                                                                color: isSelected ? primaryColor : secondaryText,
+                                                            },
+                                                        ]}
+                                                    >
+                                                        {preset.label} {Math.round(preset.p * 100)}/{Math.round(preset.c * 100)}/{Math.round(preset.f * 100)}
+                                                    </ThemedText>
+                                                </TouchableOpacity>
+                                            );
+                                        })}
+                                    </View>
+                                )}
+                            </View>
+
+                            <View style={styles.inputGroup}>
+                                <ThemedText style={styles.inputLabel}>DAILY CALORIES</ThemedText>
+                                <View style={[styles.inputBox, { backgroundColor: isDark ? '#1C1C1E' : '#F9FAFB', borderColor }]}>
+                                    <TextInput
+                                        style={[styles.textInput, { color: textColor }]}
+                                        keyboardType="numeric"
+                                        value={targetCalories}
+                                        onChangeText={handleCalorieTargetChange}
+                                        placeholder="2200"
+                                        placeholderTextColor={secondaryText}
+                                    />
+                                    <ThemedText style={styles.unitTag}>kcal</ThemedText>
+                                </View>
+                            </View>
+
+                            <View style={styles.inputGroup}>
+                                <ThemedText style={styles.inputLabel}>PROTEIN</ThemedText>
+                                <View style={[styles.inputBox, { backgroundColor: isDark ? '#1C1C1E' : '#F9FAFB', borderColor, opacity: targetMode === 'ratio' ? 0.65 : 1 }]}>
+                                    <TextInput
+                                        style={[styles.textInput, { color: textColor }]}
+                                        keyboardType="numeric"
+                                        value={targetProtein}
+                                        onChangeText={setTargetProtein}
+                                        editable={targetMode === 'free'}
+                                        placeholder="150"
+                                        placeholderTextColor={secondaryText}
+                                    />
+                                    <ThemedText style={styles.unitTag}>g</ThemedText>
+                                </View>
+                            </View>
+
+                            <View style={styles.inputGroup}>
+                                <ThemedText style={styles.inputLabel}>CARBS</ThemedText>
+                                <View style={[styles.inputBox, { backgroundColor: isDark ? '#1C1C1E' : '#F9FAFB', borderColor, opacity: targetMode === 'ratio' ? 0.65 : 1 }]}>
+                                    <TextInput
+                                        style={[styles.textInput, { color: textColor }]}
+                                        keyboardType="numeric"
+                                        value={targetCarbs}
+                                        onChangeText={setTargetCarbs}
+                                        editable={targetMode === 'free'}
+                                        placeholder="220"
+                                        placeholderTextColor={secondaryText}
+                                    />
+                                    <ThemedText style={styles.unitTag}>g</ThemedText>
+                                </View>
+                            </View>
+
+                            <View style={styles.inputGroup}>
+                                <ThemedText style={styles.inputLabel}>FATS</ThemedText>
+                                <View style={[styles.inputBox, { backgroundColor: isDark ? '#1C1C1E' : '#F9FAFB', borderColor, opacity: targetMode === 'ratio' ? 0.65 : 1 }]}>
+                                    <TextInput
+                                        style={[styles.textInput, { color: textColor }]}
+                                        keyboardType="numeric"
+                                        value={targetFats}
+                                        onChangeText={setTargetFats}
+                                        editable={targetMode === 'free'}
+                                        placeholder="65"
+                                        placeholderTextColor={secondaryText}
+                                    />
+                                    <ThemedText style={styles.unitTag}>g</ThemedText>
+                                </View>
+                            </View>
+
+                            <View style={[styles.bmiPreviewCard, { backgroundColor: isDark ? '#1C1C1E' : '#F2F4F7' }]}>
+                                <View>
+                                    <ThemedText style={[styles.inputLabel, { marginBottom: 2 }]}>EST. CALORIES FROM MACROS</ThemedText>
+                                    <ThemedText style={{ fontSize: 11, color: secondaryText }}>
+                                        (P×4) + (C×4) + (F×9)
+                                    </ThemedText>
+                                </View>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                                    <ThemedText style={{ fontSize: 17, fontWeight: '900', color: primaryColor }}>
+                                        {previewEstimatedCalories} kcal
+                                    </ThemedText>
+                                    <TouchableOpacity
+                                        onPress={() => setTargetCalories(String(previewEstimatedCalories))}
+                                        disabled={previewEstimatedCalories < 500 || previewEstimatedCalories > 15000}
+                                        style={[
+                                            styles.chipOption,
+                                            {
+                                                borderColor: primaryColor,
+                                                paddingHorizontal: 10,
+                                                paddingVertical: 5,
+                                                opacity: previewEstimatedCalories < 500 || previewEstimatedCalories > 15000 ? 0.4 : 1,
+                                            },
+                                        ]}
+                                        activeOpacity={0.75}
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Use estimated calories from macros as daily target"
+                                    >
+                                        <ThemedText style={{ fontSize: 11, fontWeight: '800', color: primaryColor }}>
+                                            Use
+                                        </ThemedText>
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+
+                            <TouchableOpacity
+                                style={[styles.saveBtn, { backgroundColor: primaryColor, opacity: savingTargets ? 0.6 : 1 }]}
+                                onPress={() => void handleSaveTargets()}
+                                disabled={savingTargets}
+                                activeOpacity={0.8}
+                            >
+                                {savingTargets ? (
+                                    <ActivityIndicator color={activeBtnTextColor} />
+                                ) : (
+                                    <ThemedText style={[styles.saveBtnText, { color: activeBtnTextColor }]}>
+                                        Save Targets
+                                    </ThemedText>
+                                )}
+                            </TouchableOpacity>
+
+                            {hasCustomTargets && (
+                                <TouchableOpacity
+                                    style={[styles.chipOption, { borderColor, minHeight: 44 }]}
+                                    onPress={() => void handleResetTargets()}
+                                    disabled={savingTargets}
+                                    activeOpacity={0.75}
+                                >
+                                    <ThemedText style={[styles.chipText, { color: secondaryText, fontWeight: '700' }]}>
+                                        Reset to Auto Calculation
+                                    </ThemedText>
+                                </TouchableOpacity>
+                            )}
+                        </ScrollView>
+                    </View>
+                </KeyboardAvoidingView>
+            </Modal>
         </View>
     );
 }
@@ -757,6 +1173,7 @@ const styles = StyleSheet.create({
         backgroundColor: 'rgba(0, 0, 0, 0.5)',
     },
     sheetContent: {
+        maxHeight: '88%',
         borderTopLeftRadius: 28,
         borderTopRightRadius: 28,
         borderTopWidth: 1,
@@ -764,7 +1181,7 @@ const styles = StyleSheet.create({
         borderRightWidth: 1,
         padding: 24,
         paddingBottom: Platform.OS === 'ios' ? 40 : 28,
-        gap: 18,
+        gap: 14,
     },
     handleBar: {
         width: 36,

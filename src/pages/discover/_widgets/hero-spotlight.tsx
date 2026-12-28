@@ -10,16 +10,16 @@ interface HeroSpotlightProps {
     subtitle?: string;
     category?: string;
     participantsCount?: number;
-    challengeId?: string;
+    eventId?: string;
     onPress?: () => void;
 }
 
 export function HeroSpotlight({
     title,
     subtitle,
-    category = 'FEATURED CHALLENGE',
+    category = 'FEATURED EVENT',
     participantsCount,
-    challengeId,
+    eventId,
     onPress,
 }: HeroSpotlightProps) {
     const router = useRouter();
@@ -29,10 +29,10 @@ export function HeroSpotlight({
     const handlePress = () => {
         if (onPress) {
             onPress();
-        } else if (challengeId) {
-            router.push({ pathname: '/challenge/[id]', params: { id: challengeId } });
+        } else if (eventId) {
+            router.push({ pathname: '/event/[id]', params: { id: eventId } });
         } else {
-            router.push('/arena');
+            router.push('/events');
         }
     };
 
@@ -41,7 +41,7 @@ export function HeroSpotlight({
             style={styles.container}
             activeOpacity={0.9}
             accessibilityRole="button"
-            accessibilityLabel={`View challenge: ${title}`}
+            accessibilityLabel={`View event: ${title}`}
             onPress={handlePress}
         >
             <LinearGradient
@@ -57,7 +57,7 @@ export function HeroSpotlight({
                             <ThemedText style={styles.categoryText}>{category}</ThemedText>
                         </View>
                         <View style={styles.badgePill}>
-                            <ThemedText style={styles.badgeText}>TRENDING</ThemedText>
+                            <ThemedText style={styles.badgeText}>UPCOMING</ThemedText>
                         </View>
                     </View>
 
@@ -80,7 +80,7 @@ export function HeroSpotlight({
                             <View />
                         )}
                         <View style={styles.ctaButton}>
-                            <ThemedText style={styles.ctaText}>Join</ThemedText>
+                            <ThemedText style={styles.ctaText}>View</ThemedText>
                             <IconSymbol name="chevron.right" size={12} color="#000" />
                         </View>
                     </View>

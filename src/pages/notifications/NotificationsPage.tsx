@@ -207,7 +207,7 @@ export function NotificationsPage() {
                 },
                 system: {
                     title: 'No system updates',
-                    description: 'Gym announcements, events, challenge milestones, and system messages will appear here.',
+                    description: 'Gym announcements, events, and system messages will appear here.',
                 },
             };
 

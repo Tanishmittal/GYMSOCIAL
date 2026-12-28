@@ -129,7 +129,8 @@ export const AuthService = {
                 if (isErrorWithCode(error) && error.code === statusCodes.SIGN_IN_CANCELLED) {
                     return;
                 }
-                throw error;
+                console.error('[Google Sign-In]', error);
+                throw new Error('Could not sign in with Google. Please try again.');
             }
         }
 

@@ -1,26 +1,26 @@
-import { useAuth } from '@/services/auth-context';
-import { goalPercent, trackingStreak, PlannedWorkout } from '@/utils/fitness-progress';
-import { useRouter } from 'expo-router';
 import { IconSymbol } from '@/elements/icon-symbol';
 import { ThemedText } from '@/elements/themed-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { AppShell } from '@/layouts/AppShell';
+import { useAuth } from '@/services/auth-context';
+import { FitnessService } from '@/services/fitness.service';
+import { goalPercent, PlannedWorkout, trackingStreak } from '@/utils/fitness-progress';
 import { AddMealModal } from '@/widgets/nutrition/add-meal-modal';
+import { useRouter } from 'expo-router';
 import React, { useMemo } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleProp, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActivityLogWidget } from './_widgets/activity-log-widget';
 import { CommandBar } from './_widgets/command-bar';
+import { ExerciseDetailModal } from './_widgets/exercise-detail-modal';
 import { GoalUpdateModal } from './_widgets/goal-update-modal';
 import { LogWorkoutModal } from './_widgets/log-workout-modal';
 import { NewGoalModal } from './_widgets/new-goal-modal';
 import { SelectSplitModal } from './_widgets/select-split-modal';
 import { VitalSignCard } from './_widgets/vital-sign-card';
 import { WeeklySplit } from './_widgets/weekly-split';
-import { ExerciseDetailModal } from './_widgets/exercise-detail-modal';
 import { WorkoutHistoryModal } from './_widgets/workout-history-modal';
-import { FitnessService } from '@/services/fitness.service';
 import { ExerciseLibrary } from './exercise-library/ExerciseLibrary';
 import { MyFitnessSetup } from './MyFitnessSetup';
 import { RoutineBuilder } from './routine-builder/RoutineBuilder';
@@ -110,7 +110,6 @@ function FitnessDashboard() {
     }, [calorieTarget, nutritionStats, macroTargets, streak]);
 
     const router = useRouter();
-    const [section, setSection] = React.useState('Today');
     const [sessionId, setSessionId] = React.useState<string>();
     const [routineBuilderVisible, setRoutineBuilderVisible] = React.useState(false);
     const [exerciseLibraryVisible, setExerciseLibraryVisible] = React.useState(false);
@@ -179,27 +178,17 @@ function FitnessDashboard() {
                     </View>
 
                     {/* 1. ATHLETE HERO CARD (Weight, Height, Age, BMI + Calories, Macros & Water) */}
-                    <View style={{ flexDirection: 'row', marginBottom: 16, borderRadius: 15, padding: 4, backgroundColor: borderColor }}>
-                        {['Today', 'Training', 'Progress'].map(label => (
-                            <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: section === label }}
-                                onPress={() => setSection(label)}
-                                style={{ flex: 1, paddingVertical: 11, alignItems: 'center', borderRadius: 12,
-                                    backgroundColor: section === label ? textColor : 'transparent' }}>
-                                <ThemedText style={{ fontWeight: '700', color: section === label ? bgColor : textColor }}>{label}</ThemedText>
-                            </Pressable>
-                        ))}
-                    </View>
                     {loadError && (
                         <Pressable accessibilityRole="button" onPress={loadDashboardData} style={{ minHeight: 44, justifyContent: 'center' }}>
                             <ThemedText type="link">Could not refresh. Retry</ThemedText>
                         </Pressable>
                     )}
-                    {section === 'Today' && nutritionError && (
+                    {nutritionError && (
                         <Pressable accessibilityRole="button" onPress={refreshNutrition} style={{ paddingVertical: 12 }}>
                             <ThemedText type="link">Nutrition unavailable. Retry</ThemedText>
                         </Pressable>
                     )}
-                    {section === 'Today' && <VitalSignCard
+                    <VitalSignCard
                         profile={profile}
                         briefing={nutritionReady ? briefing : undefined}
                         nutritionReady={nutritionReady}
@@ -209,14 +198,10 @@ function FitnessDashboard() {
                         onAddWater={incrementWater}
                         onMinusWater={decrementWater}
                         onUpdate={loadDashboardData}
-                    />}
+                    />
 
                     {/* 2. ZERO-SCROLL 6 BUTTONS COMMAND GRID (3 in Row 1, 3 in Row 2) */}
-                    {section === 'Today' && <Pressable accessibilityRole="button" style={{ paddingVertical: 12 }}
-                        onPress={() => router.push('/log-nutrition')}>
-                        <ThemedText type="link">View daily nutrition</ThemedText>
-                    </Pressable>}
-                    {section !== 'Progress' && <>
+
                     <CommandBar
                         onNewMeal={() => setAddMealModalVisible(true)}
                         onStartWorkout={() => setPrefilledWorkout(null)}
@@ -263,8 +248,6 @@ function FitnessDashboard() {
                         />
                     </BentoBox>
 
-                    </>}
-                    {section === 'Progress' && <>
                     {/* 4. GOALS */}
                     <BentoBox
                         title="GOALS"
@@ -407,17 +390,16 @@ function FitnessDashboard() {
                     </BentoBox>
 
 
-                    </>}
                     {/* 6. ACTIVITY LOG FEED WIDGET (Includes Lean 1-Row Consistency Matrix under 'All') */}
-                    {section !== 'Training' && <ActivityLogWidget
-                        showConsistency={section === 'Progress'}
+                    <ActivityLogWidget
+                        showConsistency={true}
                         userId={user?.id}
                         heatmap={heatmap}
                         calorieTarget={calorieTarget}
                         revision={String(revision)}
                         waterMl={confirmedWaterMl}
                         onSelectWorkoutHistory={(id) => { setSessionId(id); setWorkoutHistoryModalVisible(true); }}
-                    />}
+                    />
                 </ScrollView>
 
                 <WorkoutHistoryModal key={sessionId || "all"} sessionId={sessionId}

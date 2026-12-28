@@ -35,7 +35,7 @@ export function DiscoverPage() {
         suggestedPeople = [],
         workouts = [],
         trendingPosts = [],
-        featuredChallenge,
+        featuredEvent,
         followingIds,
         toggleFollow,
         searchQuery,
@@ -114,7 +114,7 @@ export function DiscoverPage() {
         );
     };
 
-    const hasAnyExploreData = Boolean(featuredChallenge) || gyms.length > 0 || suggestedPeople.length > 0 || workouts.length > 0 || trendingPosts.length > 0;
+    const hasAnyExploreData = Boolean(featuredEvent) || gyms.length > 0 || suggestedPeople.length > 0 || workouts.length > 0 || trendingPosts.length > 0;
 
     return (
         <AppShell hideHeaderOnMobile={true} background={backgroundLayer}>
@@ -146,12 +146,13 @@ export function DiscoverPage() {
                                 }
                             >
 
-                                {featuredChallenge && (
+                                {featuredEvent && (
                                     <HeroSpotlight
-                                        title={featuredChallenge.title}
-                                        subtitle={featuredChallenge.description}
-                                        participantsCount={featuredChallenge.participants}
-                                        challengeId={featuredChallenge.id}
+                                        category="UPCOMING EVENT"
+                                        title={featuredEvent.title}
+                                        subtitle={featuredEvent.description}
+                                        participantsCount={featuredEvent.attendeeCount}
+                                        eventId={featuredEvent.id}
                                     />
                                 )}
 

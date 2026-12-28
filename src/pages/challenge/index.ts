@@ -1,1 +1,0 @@
-export { ChallengeDetailPage } from './ChallengeDetailPage';

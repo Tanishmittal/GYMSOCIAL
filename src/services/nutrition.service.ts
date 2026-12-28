@@ -13,6 +13,22 @@ export interface MealLog {
     logged_at: string;
 }
 
+export interface AnalyzeMealRequest {
+    description?: string;
+    imageBase64?: string;
+    mimeType?: string;
+}
+
+export interface AnalyzedMeal {
+    name: string;
+    calories: number;
+    protein: number;
+    carbs: number;
+    fats: number;
+    items?: string[];
+    note?: string;
+}
+
 const pendingWater = new Map<string, Promise<void>>();
 
 // Serialize taps locally and retry if another client changes the same day's total.
@@ -152,5 +168,67 @@ export const NutritionService = {
             .select('id').single();
 
         return { data, error };
-    }
+    },
+
+    async getRecentMeals(userId: string, limit = 8) {
+        const { data, error } = await this.getDailyLogs(userId);
+        if (error || !data) return { data: [] as MealLog[], error };
+
+        const seen = new Set<string>();
+        const unique: MealLog[] = [];
+        for (const meal of data) {
+            const key = meal.name?.trim().toLowerCase();
+            if (!key || seen.has(key)) continue;
+            seen.add(key);
+            unique.push(meal);
+            if (unique.length >= limit) break;
+        }
+        return { data: unique, error: null };
+    },
+
+    async analyzeMeal(payload: AnalyzeMealRequest): Promise<{ data: AnalyzedMeal | null; error: string | null }> {
+        try {
+            const { data, error } = await supabase.functions.invoke<AnalyzedMeal & { error?: string }>('analyze-meal', {
+                body: payload,
+            });
+
+            if (error) {
+                let message = 'AI meal estimate is unavailable right now. You can enter values manually.';
+                const context = (error as { context?: Response }).context;
+                if (context && typeof context.json === 'function') {
+                    try {
+                        const body = await context.json() as { error?: string };
+                        if (typeof body?.error === 'string' && body.error.trim()) {
+                            message = body.error.trim();
+                        }
+                    } catch {
+                        // Fall back to default message
+                    }
+                }
+                return { data: null, error: message };
+            }
+
+            if (!data || typeof data.name !== 'string') {
+                return { data: null, error: 'Could not estimate this meal. Try a clearer description or photo.' };
+            }
+            if (data.error) {
+                return { data: null, error: data.error };
+            }
+
+            return {
+                data: {
+                    name: data.name,
+                    calories: Math.max(0, Math.round(Number(data.calories) || 0)),
+                    protein: Math.max(0, Number(data.protein) || 0),
+                    carbs: Math.max(0, Number(data.carbs) || 0),
+                    fats: Math.max(0, Number(data.fats) || 0),
+                    items: Array.isArray(data.items) ? data.items : [],
+                    note: data.note,
+                },
+                error: null,
+            };
+        } catch {
+            return { data: null, error: 'Could not reach AI meal estimator. Check your connection or enter manually.' };
+        }
+    },
 };

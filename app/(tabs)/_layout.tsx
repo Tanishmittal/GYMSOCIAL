@@ -33,10 +33,10 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="arena"
+        name="events"
         options={{
-          title: 'Arena',
-          tabBarIcon: 'trophy.fill' as IconSymbolName as any,
+          title: 'Events',
+          tabBarIcon: 'calendar' as IconSymbolName as any,
         }}
       />
       <Tabs.Screen

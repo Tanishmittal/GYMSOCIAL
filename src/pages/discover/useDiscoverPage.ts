@@ -1,17 +1,20 @@
 import { useAuth } from '@/services/auth-context';
+import { EventService } from '@/services/event.service';
 import { FitnessService } from '@/services/fitness.service';
 import { GymService } from '@/services/gym.service';
+import { LocationService } from '@/services/location.service';
 import { ProfileService } from '@/services/profile.service';
 import { SocialService } from '@/services/social.service';
 import { FollowableUser, Gym, Post, Profile, Workout } from '@/types';
+import { haversineKm } from '@/utils/map-coords';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
-export interface DiscoverChallenge {
+export interface DiscoverEvent {
     id: string;
     title: string;
     description?: string;
-    participants?: number;
+    attendeeCount?: number;
 }
 
 export const FILTERS = ['All', 'Gyms', 'People', 'Workouts', 'Posts'] as const;
@@ -28,7 +31,7 @@ export function useDiscoverPage() {
     const [suggestedUsers, setSuggestedUsers] = useState<FollowableUser[]>([]);
     const [workouts, setWorkouts] = useState<Workout[]>([]);
     const [trendingPosts, setTrendingPosts] = useState<Post[]>([]);
-    const [featuredChallenge, setFeaturedChallenge] = useState<DiscoverChallenge | null>(null);
+    const [featuredEvent, setFeaturedEvent] = useState<DiscoverEvent | null>(null);
     const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
 
     const [searchQuery, setSearchQuery] = useState('');
@@ -52,13 +55,17 @@ export function useDiscoverPage() {
         }
 
         try {
-            const [gymsRes, usersRes, workoutsRes, postsRes, challengesRes, followingRes] = await Promise.all([
-                GymService.getNearbyGyms(8),
+            const locationPromise = LocationService.getApproxLocation();
+            const [gymsRes, usersRes, workoutsRes, postsRes, eventsRes, followingRes, approxLoc] = await Promise.all([
+                locationPromise.then(loc => loc?.lat != null && loc?.lng != null
+                    ? GymService.getNearbyGymsForLocation(loc.lat, loc.lng, 8)
+                    : GymService.getNearbyGyms(8)),
                 ProfileService.getSuggestedUsers(userId, 10),
                 FitnessService.getPopularWorkouts(8),
                 SocialService.getFeed(24),
-                FitnessService.getChallenges(1),
-                userId ? SocialService.getFollowingUserIds(userId) : Promise.resolve({ data: new Set<string>(), error: null })
+                EventService.getEvents(1),
+                userId ? SocialService.getFollowingUserIds(userId) : Promise.resolve({ data: new Set<string>(), error: null }),
+                locationPromise,
             ]);
 
             if (gymsRes.data) {
@@ -71,7 +78,24 @@ export function useDiscoverPage() {
                     distance: g.distance,
                     tags: g.tags || []
                 }));
-                setGyms(formattedGyms);
+
+                if (approxLoc?.lat != null && approxLoc?.lng != null) {
+                    const userLat = approxLoc.lat;
+                    const userLng = approxLoc.lng;
+                    formattedGyms.sort((a, b) => {
+                        const hasA = typeof a.latitude === 'number' && typeof a.longitude === 'number';
+                        const hasB = typeof b.latitude === 'number' && typeof b.longitude === 'number';
+                        if (hasA && hasB) {
+                            return haversineKm(userLat, userLng, a.latitude, a.longitude)
+                                - haversineKm(userLat, userLng, b.latitude, b.longitude);
+                        }
+                        if (hasA) return -1;
+                        if (hasB) return 1;
+                        return (b.rating || 0) - (a.rating || 0);
+                    });
+                }
+
+                setGyms(formattedGyms.slice(0, 8));
             }
 
             if (usersRes.data) {
@@ -94,10 +118,10 @@ export function useDiscoverPage() {
                 setTrendingPosts(postsRes.data);
             }
 
-            if (challengesRes.data && challengesRes.data.length > 0) {
-                setFeaturedChallenge(challengesRes.data[0]);
+            if (eventsRes.data && eventsRes.data.length > 0) {
+                setFeaturedEvent(eventsRes.data[0]);
             } else {
-                setFeaturedChallenge(null);
+                setFeaturedEvent(null);
             }
 
             if (followingRes.data) {
@@ -224,7 +248,7 @@ export function useDiscoverPage() {
         suggestedPeople,
         workouts,
         trendingPosts,
-        featuredChallenge,
+        featuredEvent,
         followingIds,
         toggleFollow,
         searchQuery,

@@ -63,6 +63,7 @@ export function useEditGymPage() {
                 setFormData({
                     name: data.name || '',
                     location: data.address || '',
+                    mapUrl: data.map_url || '',
                     contactPhone: config.contact?.phone || '',
                     contactEmail: config.contact?.email || '',
                     website: config.contact?.website || '',
@@ -116,6 +117,11 @@ export function useEditGymPage() {
             newErrors.location = 'Location is required';
         } else if (trimmedLocation.length < 3) {
             newErrors.location = 'Please provide a valid location';
+        }
+
+        const trimmedMapUrl = formData.mapUrl?.trim() || '';
+        if (trimmedMapUrl && !/^https?:\/\//i.test(trimmedMapUrl)) {
+            newErrors.mapUrl = 'Map link must start with https:// or http://';
         }
 
         if (formData.contactEmail && formData.contactEmail.trim()) {
@@ -207,6 +213,7 @@ export function useEditGymPage() {
                 ...formData,
                 name: formData.name.trim(),
                 location: formData.location.trim(),
+                mapUrl: formData.mapUrl?.trim() || '',
                 contactEmail: formData.contactEmail?.trim() || '',
                 contactPhone: formData.contactPhone?.trim() || '',
                 logoUrl,
@@ -214,9 +221,21 @@ export function useEditGymPage() {
                 gallery,
             };
 
-            const { error } = await GymService.updateGym(id, finalData);
+            const result = await GymService.updateGym(id, finalData);
+            const { error } = result;
             if (error) throw error;
 
+            if (('mapLocationUnresolved' in result) && result.mapLocationUnresolved) {
+                if (Platform.OS === 'web') {
+                    window.alert('Gym profile updated. The map link was saved, but its coordinates could not be determined. Use a full Google Maps place link to enable distance sorting.');
+                    router.back();
+                    return;
+                }
+                Alert.alert('Gym profile updated', 'The map link was saved, but its coordinates could not be determined. Use a full Google Maps place link to enable distance sorting.', [
+                    { text: 'OK', onPress: () => router.back() },
+                ]);
+                return;
+            }
             if (Platform.OS === 'web') {
                 window.alert('Gym Profile Updated!');
                 router.back();

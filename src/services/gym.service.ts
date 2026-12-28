@@ -9,7 +9,31 @@ import {
     PaymentMethod,
 } from '@/types';
 import { getEffectiveMembershipStatus, getMembershipBalance } from '@/utils/membership';
+import { isShortMapUrl, parseMapCoords, type Coords } from '@/utils/map-coords';
 import { supabase } from './client';
+
+async function resolveGymCoords(mapUrl?: string | null): Promise<Coords | null> {
+    const trimmed = mapUrl?.trim();
+    if (!trimmed) return null;
+
+    const direct = parseMapCoords(trimmed);
+    if (direct) return direct;
+
+    if (!isShortMapUrl(trimmed)) return null;
+
+    try {
+        const { data, error } = await supabase.functions.invoke('resolve-map-link', {
+            body: { url: trimmed },
+        });
+        if (error || !data) return null;
+        if (typeof data.lat === 'number' && typeof data.lng === 'number') {
+            return { lat: data.lat, lng: data.lng };
+        }
+        return null;
+    } catch {
+        return null;
+    }
+}
 
 const MEMBERSHIP_TERMS_SELECT = 'terms:gym_membership_terms(*), calendar:gyms(membership_timezone)';
 const MEMBERSHIP_DETAILS_SELECT = 'details:gym_membership_details(payment_status, payment_method, amount_paid, billed_amount, last_paid_at)';
@@ -100,6 +124,14 @@ export const GymService = {
 
         return { data: data || [], error };
     },
+    async getNearbyGymsForLocation(lat: number, lng: number, limit = 8) {
+        const { data, error } = await supabase.rpc('nearby_gyms', {
+            p_lat: lat, p_lng: lng, p_limit: limit,
+        });
+        if (error) return this.getNearbyGyms(limit);
+        return { data: data || [], error: null };
+    },
+
     async searchGyms(query: string) {
         if (query.length > 100) {
             return { data: [], error: new Error('Query too long') };
@@ -201,7 +233,7 @@ export const GymService = {
 
     async listManagedGymSummaries(ownerId: string, signal: AbortSignal) {
         return supabase.from('gyms')
-            .select('id, name, image_url, config')
+            .select('id, name, image_url, address, map_url, config')
             .eq('owner_id', ownerId)
             .order('created_at', { ascending: false })
             .abortSignal(signal);
@@ -217,12 +249,21 @@ export const GymService = {
             if (error) return { error: new Error(error) };
         }
 
+        const trimmedMapUrl = formData.mapUrl?.trim() || null;
+        const resolvedCoords =
+            formData.latitude != null && formData.longitude != null
+                ? { lat: formData.latitude, lng: formData.longitude }
+                : await resolveGymCoords(trimmedMapUrl);
+
         // One transaction. Never publish a partial gym or discard its draft on failure.
         const { data, error } = await supabase.rpc('publish_gym', {
             p_gym: {
                 name: formData.name,
                 description: formData.about,
                 address: formData.location,
+                map_url: trimmedMapUrl,
+                latitude: resolvedCoords?.lat ?? null,
+                longitude: resolvedCoords?.lng ?? null,
                 image_url: formData.headerUrl,
                 membership_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata',
                 config: {
@@ -259,11 +300,24 @@ export const GymService = {
         // Fetch existing gym data to preserve config metadata (e.g. followers count)
         const { data: existingGym } = await supabase
             .from('gyms')
-            .select('config')
+            .select('config, map_url')
             .eq('id', gymId)
             .maybeSingle();
 
         const existingConfig = existingGym?.config || {};
+        let coordUpdate: { latitude?: number | null; longitude?: number | null } = {};
+        if (formData.latitude !== undefined && formData.longitude !== undefined) {
+            coordUpdate = { latitude: formData.latitude, longitude: formData.longitude };
+        } else if (formData.mapUrl !== undefined) {
+            const trimmedMapUrl = formData.mapUrl.trim();
+            if (trimmedMapUrl !== (existingGym?.map_url || '')) {
+                const resolvedCoords = await resolveGymCoords(trimmedMapUrl);
+                coordUpdate = {
+                    latitude: resolvedCoords?.lat ?? null,
+                    longitude: resolvedCoords?.lng ?? null,
+                };
+            }
+        }
 
         // 1. Update gyms core table
         const { data: gym, error: gymError } = await supabase
@@ -272,6 +326,8 @@ export const GymService = {
                 name: formData.name,
                 description: formData.about,
                 address: formData.location,
+                ...(formData.mapUrl !== undefined ? { map_url: formData.mapUrl.trim() || null } : {}),
+                ...coordUpdate,
                 image_url: formData.headerUrl,
                 membership_timezone: formData.membershipTimezone?.trim() || undefined,
                 config: {
@@ -324,7 +380,7 @@ export const GymService = {
             if (deleteError) return { data: gym, error: deleteError };
         }
 
-        return { data: gym, error: null };
+        return { data: gym, error: null, mapLocationUnresolved: !!formData.mapUrl?.trim() && coordUpdate.latitude === null };
     },
 
     async submitReview(gymId: string, rating: number, content: string) {

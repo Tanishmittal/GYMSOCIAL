@@ -165,14 +165,14 @@ export function HubPage() {
                         />
 
                         <HubTile
-                            icon="trophy.fill"
-                            title="Arena Competitions"
-                            subtitle="Challenges, leaderboards & community meets"
-                            badge="COMPETE"
+                            icon="calendar"
+                            title="Events & Meets"
+                            subtitle="Local gym meets, workshops & community sessions"
+                            badge="EVENTS"
                             badgeColor="#EF4444"
                             iconColor="#EF4444"
                             iconBg="rgba(239, 68, 68, 0.1)"
-                            onPress={() => handleNavigate('/(tabs)/arena')}
+                            onPress={() => handleNavigate('/(tabs)/events')}
                         />
 
                         <HubTile
