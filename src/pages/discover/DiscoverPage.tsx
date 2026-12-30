@@ -8,7 +8,6 @@ import { DiscoverPostCard } from './_widgets/discover-post-card';
 import { DiscoverSkeleton } from './_widgets/discover-skeleton';
 import { FilterChips } from './_widgets/filter-chips';
 import { GymCard } from './_widgets/gym-card';
-import { HeroSpotlight } from './_widgets/hero-spotlight';
 import { PersonCard } from './_widgets/person-card';
 import { SearchBar } from './_widgets/search-bar';
 import { SectionHeader } from './_widgets/section-header';
@@ -35,7 +34,6 @@ export function DiscoverPage() {
         suggestedPeople = [],
         workouts = [],
         trendingPosts = [],
-        featuredEvent,
         followingIds,
         toggleFollow,
         searchQuery,
@@ -114,7 +112,7 @@ export function DiscoverPage() {
         );
     };
 
-    const hasAnyExploreData = Boolean(featuredEvent) || gyms.length > 0 || suggestedPeople.length > 0 || workouts.length > 0 || trendingPosts.length > 0;
+    const hasAnyExploreData = gyms.length > 0 || suggestedPeople.length > 0 || workouts.length > 0 || trendingPosts.length > 0;
 
     return (
         <AppShell hideHeaderOnMobile={true} background={backgroundLayer}>
@@ -146,15 +144,7 @@ export function DiscoverPage() {
                                 }
                             >
 
-                                {featuredEvent && (
-                                    <HeroSpotlight
-                                        category="UPCOMING EVENT"
-                                        title={featuredEvent.title}
-                                        subtitle={featuredEvent.description}
-                                        participantsCount={featuredEvent.attendeeCount}
-                                        eventId={featuredEvent.id}
-                                    />
-                                )}
+
 
                                 {gyms.length > 0 && (
                                     <>

@@ -1,5 +1,4 @@
 import { useAuth } from '@/services/auth-context';
-import { EventService } from '@/services/event.service';
 import { FitnessService } from '@/services/fitness.service';
 import { GymService } from '@/services/gym.service';
 import { LocationService } from '@/services/location.service';
@@ -10,12 +9,7 @@ import { haversineKm } from '@/utils/map-coords';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
-export interface DiscoverEvent {
-    id: string;
-    title: string;
-    description?: string;
-    attendeeCount?: number;
-}
+
 
 export const FILTERS = ['All', 'Gyms', 'People', 'Workouts', 'Posts'] as const;
 export type DiscoverFilter = (typeof FILTERS)[number];
@@ -31,7 +25,6 @@ export function useDiscoverPage() {
     const [suggestedUsers, setSuggestedUsers] = useState<FollowableUser[]>([]);
     const [workouts, setWorkouts] = useState<Workout[]>([]);
     const [trendingPosts, setTrendingPosts] = useState<Post[]>([]);
-    const [featuredEvent, setFeaturedEvent] = useState<DiscoverEvent | null>(null);
     const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
 
     const [searchQuery, setSearchQuery] = useState('');
@@ -56,14 +49,13 @@ export function useDiscoverPage() {
 
         try {
             const locationPromise = LocationService.getApproxLocation();
-            const [gymsRes, usersRes, workoutsRes, postsRes, eventsRes, followingRes, approxLoc] = await Promise.all([
+            const [gymsRes, usersRes, workoutsRes, postsRes, followingRes, approxLoc] = await Promise.all([
                 locationPromise.then(loc => loc?.lat != null && loc?.lng != null
                     ? GymService.getNearbyGymsForLocation(loc.lat, loc.lng, 8)
                     : GymService.getNearbyGyms(8)),
                 ProfileService.getSuggestedUsers(userId, 10),
                 FitnessService.getPopularWorkouts(8),
                 SocialService.getFeed(24),
-                EventService.getEvents(1),
                 userId ? SocialService.getFollowingUserIds(userId) : Promise.resolve({ data: new Set<string>(), error: null }),
                 locationPromise,
             ]);
@@ -118,11 +110,7 @@ export function useDiscoverPage() {
                 setTrendingPosts(postsRes.data);
             }
 
-            if (eventsRes.data && eventsRes.data.length > 0) {
-                setFeaturedEvent(eventsRes.data[0]);
-            } else {
-                setFeaturedEvent(null);
-            }
+
 
             if (followingRes.data) {
                 setFollowingIds(new Set(followingRes.data));
@@ -248,7 +236,6 @@ export function useDiscoverPage() {
         suggestedPeople,
         workouts,
         trendingPosts,
-        featuredEvent,
         followingIds,
         toggleFollow,
         searchQuery,

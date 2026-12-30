@@ -1,3 +1,4 @@
+import { parseMapCoords } from '@/utils/map-coords';
 import { aggregateCount } from '@/utils/aggregate-count';
 import { supabase } from './client';
 
@@ -8,44 +9,88 @@ function normalizeEventImages(row: { image_urls?: string[] | null; image_url?: s
     return row.image_url ? [row.image_url] : [];
 }
 
+function mapEvent(e: any, isAttending: boolean) {
+    const attendeeCount = aggregateCount(e.attendee_count);
+    const imageUrls = normalizeEventImages(e);
+    return {
+        id: e.id,
+        gymId: e.gym_id,
+        gymOwnerId: e.gym?.owner_id || null,
+        title: e.title,
+        description: e.description,
+        imageUrl: imageUrls[0] || null,
+        imageUrls,
+        startsAt: e.starts_at,
+        endsAt: e.ends_at,
+        location: e.location,
+        mapUrl: e.map_url || null,
+        coords: parseMapCoords(e.map_url) ?? parseMapCoords(e.gym?.map_url),
+        maxCapacity: e.max_capacity ?? 30,
+        gymName: e.gym?.name || '',
+        gymImageUrl: e.gym?.config?.logoUrl || e.gym?.image_url || null,
+        attendeeCount,
+        isAttending: isAttending,
+    };
+}
+
 export const EventService = {
-    async getEvents(limit = 20) {
+    async getEvents(limit = 20, offset = 0, userId?: string) {
         const { data, error } = await supabase
             .from('events')
             .select(`
                 *,
-                gym:gyms(name, image_url, owner_id, config),
+                gym:gyms(name, image_url, owner_id, config, map_url),
                 attendee_count:event_attendees(count)
             `)
-            .gte('starts_at', new Date().toISOString())
+            .or(`starts_at.gte.${new Date().toISOString()},ends_at.gt.${new Date().toISOString()}`)
             .order('starts_at', { ascending: true })
-            .limit(limit);
+            .order('id', { ascending: true })
+            .range(offset, offset + limit - 1);
 
         if (error) return { data: null, error };
 
-        const events = (data || []).map((e: any) => {
-            const attendeeCount = aggregateCount(e.attendee_count);
-            const imageUrls = normalizeEventImages(e);
-            return {
-                id: e.id,
-                gymId: e.gym_id,
-                gymOwnerId: e.gym?.owner_id || null,
-                title: e.title,
-                description: e.description,
-                imageUrl: imageUrls[0] || null,
-                imageUrls,
-                startsAt: e.starts_at,
-                endsAt: e.ends_at,
-                location: e.location,
-                mapUrl: e.map_url || null,
-                maxCapacity: e.max_capacity ?? 30,
-                gymName: e.gym?.name || '',
-                gymImageUrl: e.gym?.config?.logoUrl || e.gym?.image_url || null,
-                attendeeCount,
-            };
-        });
+        const joined = new Set<string>();
+        if (userId && data?.length) {
+            const result = await supabase.from('event_attendees').select('event_id')
+                .eq('user_id', userId).in('event_id', data.map(e => e.id));
+            if (result.error) return { data: null, error: result.error };
+            result.data?.forEach(row => joined.add(row.event_id));
+        }
+        const events = (data || []).map(e => mapEvent(e, joined.has(e.id)));
 
         return { data: events, error: null };
+    },
+
+    async getCreatedEvents(userId: string, limit = 30, offset = 0) {
+        const result = await supabase.from('events').select(`
+            *, gym:gyms!inner(name, image_url, owner_id, config, map_url),
+            attendee_count:event_attendees(count)
+        `).eq('gym.owner_id', userId).order('starts_at', { ascending: false })
+            .order('id', { ascending: true }).range(offset, offset + limit - 1);
+        if (result.error) return { data: null, error: result.error };
+        const rows = result.data ?? [];
+        if (!rows.length) return { data: [], error: null };
+        const memberships = await supabase.from('event_attendees').select('event_id')
+            .eq('user_id', userId).in('event_id', rows.map(row => row.id));
+        if (memberships.error) return { data: null, error: memberships.error };
+        const joined = new Set((memberships.data ?? []).map(row => row.event_id));
+        return { data: rows.map(row => mapEvent(row, joined.has(row.id))), error: null };
+    },
+
+    async getMyEvents(userId: string, limit = 30, offset = 0) {
+        const memberships = await supabase.from('event_attendees').select('event_id')
+            .eq('user_id', userId).order('created_at', { ascending: false })
+            .range(offset, offset + limit - 1);
+        if (memberships.error) return { data: null, error: memberships.error };
+        const ids = (memberships.data ?? []).map(row => row.event_id);
+        if (!ids.length) return { data: [], error: null };
+        const result = await supabase.from('events').select(`
+            *, gym:gyms(name, image_url, owner_id, config, map_url),
+            attendee_count:event_attendees(count)
+        `).in('id', ids);
+        if (result.error) return { data: null, error: result.error };
+        return { data: (result.data ?? []).map(row => mapEvent(row, true))
+            .sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt)), error: null };
     },
 
     async getEvent(id: string, userId?: string) {
@@ -53,7 +98,7 @@ export const EventService = {
             .from('events')
             .select(`
                 *,
-                gym:gyms(name, image_url, owner_id, config),
+                gym:gyms(name, image_url, owner_id, config, map_url),
                 attendees:event_attendees(user_id, created_at, profile:profiles(avatar_url, full_name)),
                 attendee_count:event_attendees(count)
             `)
@@ -132,7 +177,7 @@ export const EventService = {
         return { data, error };
     },
 
-    async createEvent(gymId: string, data: { title: string; description?: string; startsAt: string; endsAt?: string; location?: string; mapUrl?: string | null; imageUrl?: string; imageUrls?: string[]; maxCapacity?: number }) {
+    async createEvent(gymId: string, data: { title: string; description?: string; startsAt: string; endsAt?: string | null; location?: string; mapUrl?: string | null; imageUrl?: string; imageUrls?: string[]; maxCapacity?: number }) {
         const urls = data.imageUrls?.length ? data.imageUrls : (data.imageUrl ? [data.imageUrl] : []);
         const { data: created, error } = await supabase
             .from('events')
@@ -153,7 +198,7 @@ export const EventService = {
         return { data: created, error };
     },
 
-    async updateEvent(eventId: string, data: Partial<{ title: string; description: string; startsAt: string; endsAt: string; location: string; mapUrl: string | null; imageUrl: string | null; imageUrls: string[]; maxCapacity: number }>) {
+    async updateEvent(eventId: string, data: Partial<{ title: string; description: string; startsAt: string; endsAt: string | null; location: string; mapUrl: string | null; imageUrl: string | null; imageUrls: string[]; maxCapacity: number }>) {
         const payload: any = {};
         if (data.title !== undefined) payload.title = data.title;
         if (data.description !== undefined) payload.description = data.description;

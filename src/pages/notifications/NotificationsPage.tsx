@@ -88,7 +88,7 @@ export function NotificationsPage() {
             router.push({ pathname: '/post/[id]', params: { id: item.data.postId } });
             return;
         }
-        if (item.data?.type === 'gym_event' && item.data.eventId) {
+        if ((item.data?.type === 'gym_event' || item.data?.type === 'event_update') && item.data.eventId && !item.data.cancelled) {
             router.push({ pathname: '/event/[id]', params: { id: item.data.eventId } });
             return;
         }
@@ -238,7 +238,7 @@ export function NotificationsPage() {
             >
                 <View style={styles.listContainer}>
                     {filteredItems.map((item) => {
-                        const icon = item.data?.type === 'gym_event' ? { name: 'calendar.fill', color: primaryColor }
+                        const icon = (item.data?.type === 'gym_event' || item.data?.type === 'event_update') ? { name: 'calendar.fill', color: primaryColor }
                             : item.data?.type === 'gym_post' ? { name: 'building.2.fill', color: primaryColor }
                             : getIcon(item.type as NotificationType);
                         const isItemUnread = item.isUnread;

@@ -60,8 +60,9 @@ test('owners must choose a gym and enter a valid capacity before event publicati
     expect(EventService.createEvent).not.toHaveBeenCalled();
     expect(text(root.container)).toContain('Enter a max capacity between 1 and 10000.');
     await type('Max capacity', '30');
+    await type('Duration in minutes', '60');
     EventService.createEvent.mockResolvedValue({ data: { id: 'event' } });
     await press('Publish event');
-    expect(EventService.createEvent).toHaveBeenCalledWith('b', expect.objectContaining({ title: 'Meet' }));
+    expect(EventService.createEvent).toHaveBeenCalledWith('b', expect.objectContaining({ title: 'Meet', endsAt: expect.any(String) }));
     expect(created).toHaveBeenCalled();
 });

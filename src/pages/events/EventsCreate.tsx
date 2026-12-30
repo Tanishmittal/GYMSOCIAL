@@ -14,12 +14,14 @@ export type EditableEvent = {
     id: string;
     gymId?: string | null;
     title: string;
+    attendeeCount?: number;
     description?: string | null;
     imageUrl?: string | null;
     imageUrls?: string[];
     location?: string | null;
     mapUrl?: string | null;
     startsAt?: string | null;
+    endsAt?: string | null;
     maxCapacity?: number | null;
 };
 
@@ -129,6 +131,11 @@ function CreateSheet({ userId, event, onCreated, close }: Props & { event?: Edit
     const [mapUrl, setMapUrl] = useState(event?.mapUrl ?? '');
     const [maxCapacity, setMaxCapacity] = useState(event?.maxCapacity != null ? String(event.maxCapacity) : '');
     const [startsAt, setStartsAt] = useState<Date>(initialDate);
+    const [duration, setDuration] = useState(() => {
+        const minutes = event?.endsAt && event.startsAt
+            ? (Date.parse(event.endsAt) - Date.parse(event.startsAt)) / 60000 : 0;
+        return minutes > 0 ? String(minutes) : '';
+    });
     const [calendarMonth, setCalendarMonth] = useState<Date>(
         () => new Date(initialDate.getFullYear(), initialDate.getMonth(), 1),
     );
@@ -273,6 +280,11 @@ function CreateSheet({ userId, event, onCreated, close }: Props & { event?: Edit
             }
             parsedCapacity = num;
         }
+        const durationMinutes = duration ? Number(duration) : 0;
+        if (duration && (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 10080)) {
+            return setError('Enter a duration between 1 and 10080 minutes.');
+        }
+        const endsAt = durationMinutes ? new Date(startsAt.getTime() + durationMinutes * 60000).toISOString() : null;
         const trimmedMapUrl = mapUrl.trim();
         if (trimmedMapUrl && !/^https?:\/\//i.test(trimmedMapUrl)) {
             return setError('Map link must start with https:// or http://');
@@ -302,6 +314,7 @@ function CreateSheet({ userId, event, onCreated, close }: Props & { event?: Edit
                     location: details.trim(),
                     mapUrl: trimmedMapUrl || null,
                     startsAt: startsAt.toISOString(),
+                    endsAt,
                     maxCapacity: parsedCapacity ?? 30,
                 })
                 : await EventService.createEvent(gymId!, {
@@ -311,6 +324,7 @@ function CreateSheet({ userId, event, onCreated, close }: Props & { event?: Edit
                     location: details.trim(),
                     mapUrl: trimmedMapUrl || null,
                     startsAt: startsAt.toISOString(),
+                    endsAt,
                     maxCapacity: parsedCapacity,
                 });
             if (result.error || !result.data) {
@@ -335,7 +349,7 @@ function CreateSheet({ userId, event, onCreated, close }: Props & { event?: Edit
         if (!event || lock.current) return;
         Alert.alert(
             'Delete event',
-            `Are you sure you want to delete "${event.title}"?`,
+            event.attendeeCount ? `This event has ${event.attendeeCount} attendees. Delete "${event.title}"?` : `Are you sure you want to delete "${event.title}"?`,
             [
                 { text: 'Cancel', style: 'cancel' },
                 {
@@ -585,10 +599,24 @@ function CreateSheet({ userId, event, onCreated, close }: Props & { event?: Edit
                                 </Pressable>
                             </View>
                         </View>
+                        <View style={styles.fieldGroup}>
+                            <ThemedText style={styles.fieldLabel}>Duration in minutes (optional)</ThemedText>
+                            <TextInput accessibilityLabel="Duration in minutes" placeholder="e.g. 60"
+                                placeholderTextColor={secondary} style={input} keyboardType="number-pad"
+                                value={duration} editable={!saving}
+                                onChangeText={value => setDuration(value.replace(/[^0-9]/g, ''))} />
+                        </View>
                         {!isEditing && (
                             <ThemedText style={{ color: secondary }}>Gym followers will receive an in-app update.</ThemedText>
                         )}
                         {!!error && <ThemedText accessibilityRole="alert">{error}</ThemedText>}
+                        {!isEditing && <Pressable accessibilityRole="button" disabled={saving} onPress={() =>
+                            Alert.alert(title.trim() || 'Event preview',
+                                `${startsAt.toLocaleString()}\n${details || 'Location not set'}\n${description}`,
+                                [{ text: 'Back to editing', style: 'cancel' }, { text: 'Publish', onPress: () => void publish() }])
+                        } style={[styles.deleteBtn, { borderColor }]}>
+                            <ThemedText style={{ color: primary, fontWeight: '700' }}>Preview event</ThemedText>
+                        </Pressable>}
                         <Pressable accessibilityRole="button" disabled={saving} onPress={publish}
                             style={[styles.publish, { backgroundColor: primary }]}>
                             <ThemedText style={{ color: '#fff', fontWeight: '700' }}>

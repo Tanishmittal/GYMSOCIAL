@@ -134,8 +134,12 @@ test('Events reads the aggregate value for each event', async () => {
     const counts = [0, 12, 30];
     const data = counts.map(count => ({ attendee_count: [{ count }] }));
     jest.mocked(supabase.from).mockReturnValue({
-        select: jest.fn().mockReturnThis(), order: jest.fn().mockReturnThis(),
-        gte: jest.fn().mockReturnThis(), limit: async () => ({ data, error: null }),
+        select: jest.fn().mockReturnThis(),
+        or: jest.fn().mockReturnThis(),
+        order: jest.fn().mockReturnThis(),
+        gte: jest.fn().mockReturnThis(),
+        range: async () => ({ data, error: null }),
+        limit: async () => ({ data, error: null }),
     } as any);
     expect((await EventService.getEvents()).data?.map(e => e.attendeeCount)).toEqual(counts);
 });

@@ -30,6 +30,8 @@ export function PushNotifications() {
             const data = request.content.data ?? {};
             if (data.screen === 'chat' && typeof data.id === 'string' && /^[0-9a-f-]{36}$/i.test(data.id)) {
                 router.push({ pathname: '/messages/[id]', params: { id: data.id } });
+            } else if (data.screen === 'event' && typeof data.id === 'string' && /^[0-9a-f-]{36}$/i.test(data.id)) {
+                router.push({ pathname: '/event/[id]', params: { id: data.id } });
             } else if (data.screen === 'notifications') router.push('/notifications');
         };
         const listener = Notifications.addNotificationResponseReceivedListener(open);
